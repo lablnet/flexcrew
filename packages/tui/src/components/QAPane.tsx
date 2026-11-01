@@ -8,10 +8,35 @@ export const QAPane: React.FC<QAPaneProps> = ({ questions, onSubmit }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const currentQuestion = questions[qIdx];
-  const options = currentQuestion ? currentQuestion.options : [];
+  const options = currentQuestion?.options ?? [];
+  const isText = Boolean(currentQuestion && options.length === 0);
+  const textValue = currentQuestion ? (answers[currentQuestion.id] ?? '') : '';
 
   useInput((input, key) => {
     if (!currentQuestion) return;
+
+    if (isText) {
+      if (key.return) {
+        const trimmed = textValue.trim();
+        if (!currentQuestion.optional && trimmed.length === 0) return;
+        const newAnswers = { ...answers, [currentQuestion.id]: trimmed };
+        setAnswers(newAnswers);
+        if (qIdx < questions.length - 1) {
+          setQIdx(prev => prev + 1);
+          setOptIdx(0);
+        } else {
+          onSubmit(newAnswers);
+        }
+      } else if (key.backspace || key.delete) {
+        setAnswers(prev => ({ ...prev, [currentQuestion.id]: textValue.slice(0, -1) }));
+      } else if (key.leftArrow && textValue.length === 0) {
+        setQIdx(prev => Math.max(0, prev - 1));
+        setOptIdx(0);
+      } else if (input && !key.ctrl && !key.meta) {
+        setAnswers(prev => ({ ...prev, [currentQuestion.id]: textValue + input }));
+      }
+      return;
+    }
 
     if (key.upArrow) {
       setOptIdx(prev => (prev - 1 + options.length) % options.length);
@@ -75,33 +100,47 @@ export const QAPane: React.FC<QAPaneProps> = ({ questions, onSubmit }) => {
         <Text bold color="yellow">Question [{qIdx + 1}/{questions.length}]: {currentQuestion.question}</Text>
       </Box>
 
-      {/* Render options list */}
-      <Box flexDirection="column" marginBottom={1}>
-        {options.map((opt, idx) => {
-          const isSelected = idx === optIdx;
-          const isAnswered = answers[currentQuestion.id] === opt;
-          
-          let prefix = '○ ';
-          if (isSelected) prefix = '● ';
-          if (isAnswered) prefix = '✓ ';
+      {isText ? (
+        <Box paddingLeft={2} marginBottom={1}>
+          <Text color="cyan">&gt; </Text>
+          {textValue ? (
+            <Text>{textValue}</Text>
+          ) : (
+            <Text dimColor>{currentQuestion.placeholder || (currentQuestion.optional ? 'Optional — press Enter to skip' : 'Type your answer...')}</Text>
+          )}
+        </Box>
+      ) : (
+        <Box flexDirection="column" marginBottom={1}>
+          {options.map((opt, idx) => {
+            const isSelected = idx === optIdx;
+            const isAnswered = answers[currentQuestion.id] === opt;
+            
+            let prefix = '○ ';
+            if (isSelected) prefix = '● ';
+            if (isAnswered) prefix = '✓ ';
 
-          let color = 'gray';
-          if (isSelected) color = 'cyan';
-          else if (isAnswered) color = 'green';
+            let color = 'gray';
+            if (isSelected) color = 'cyan';
+            else if (isAnswered) color = 'green';
 
-          return (
-            <Box key={idx} paddingLeft={2}>
-              <Text color={color} bold={isSelected}>
-                {prefix}{idx + 1} {opt}
-              </Text>
-            </Box>
-          );
-        })}
-      </Box>
+            return (
+              <Box key={idx} paddingLeft={2}>
+                <Text color={color} bold={isSelected}>
+                  {prefix}{idx + 1} {opt}
+                </Text>
+              </Box>
+            );
+          })}
+        </Box>
+      )}
 
       <Box justifyContent="space-between" marginTop={1}>
-        <Text dimColor>↑/↓: navigate options  •  ←/→: switch questions  •  Enter: select</Text>
-        {answers[currentQuestion.id] && (
+        <Text dimColor>
+          {isText
+            ? `Type answer  •  Enter: ${currentQuestion.optional ? 'submit/skip' : 'submit'}`
+            : '↑/↓: navigate options  •  ←/→: switch questions  •  Enter: select'}
+        </Text>
+        {!isText && answers[currentQuestion.id] && (
           <Text color="green" bold>Saved: {answers[currentQuestion.id]}</Text>
         )}
       </Box>

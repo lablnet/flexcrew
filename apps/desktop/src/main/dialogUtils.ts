@@ -56,3 +56,16 @@ export async function pickDirectoryWithParent(
   if (result.canceled || result.filePaths.length === 0) return null;
   return result.filePaths[0]!;
 }
+
+/** Shows a native single-file picker (including dotfiles such as `~/.ssh/*`) and returns the chosen path. */
+export async function pickFileFromEvent(
+  event: IpcMainInvokeEvent,
+  title: string,
+): Promise<string | null> {
+  const result = await showOpenDialog(parentFromEvent(event), {
+    title,
+    properties: ['openFile', 'showHiddenFiles'],
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0]!;
+}

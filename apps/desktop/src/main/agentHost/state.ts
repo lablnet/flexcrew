@@ -4,7 +4,9 @@ import { ZERO_USAGE, describeBudgetBreach } from '@flexcrew/core/services/budget
 import type { BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
 import { listWorkspaceArtifacts } from '@flexcrew/core/services/skills/SkillArtifacts.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentConfig,ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -60,21 +62,48 @@ function getAgentContextUsage(agent: AgentInstance): ContextUsage {
   };
 }
 
-function extractContextFiles(messages: ChatMessage[]): Array<{ name: string; path: string; type: string }> {
+/**
+ * Resolves `candidate` against the chat's local workspace roots and returns the absolute path
+ * only when it points to an existing local file inside one of those roots. Rejects tool labels
+ * (like "Remote machines"), remote server paths (like `/var/log/auth.log`), and missing files.
+ */
+function resolveLocalContextFile(candidate: string, allowedRoots: readonly string[]): string | null {
+  const trimmed = candidate.trim();
+  if (!trimmed || /[\u0000-\u001f]/.test(trimmed)) return null;
+  for (const root of allowedRoots) {
+    if (!root) continue;
+    const resolvedRoot = path.resolve(root);
+    const resolved = path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(resolvedRoot, trimmed);
+    if (resolved !== resolvedRoot && !resolved.startsWith(resolvedRoot + path.sep)) continue;
+    try {
+      if (fs.statSync(resolved).isFile()) return resolved;
+    } catch { /* missing or unreadable */ }
+  }
+  return null;
+}
+
+export function extractContextFiles(
+  messages: ChatMessage[],
+  allowedRoots: readonly string[],
+): Array<{ name: string; path: string; type: string }> {
   const seen = new Set<string>();
   const out: Array<{ name: string; path: string; type: string }> = [];
 
-  const add = (filePath: string) => {
-    const normalized = filePath.trim();
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    const name = path.basename(normalized);
+  const add = (candidate: string) => {
+    const resolved = resolveLocalContextFile(candidate, allowedRoots);
+    if (!resolved || seen.has(resolved)) return;
+    seen.add(resolved);
+    const name = path.basename(resolved);
     const ext = path.extname(name).slice(1).toLowerCase() || 'file';
-    out.push({ name, path: normalized, type: ext });
+    out.push({ name, path: resolved, type: ext });
   };
 
   for (const msg of messages) {
-    if (msg.meta) add(msg.meta);
+    // Only diff messages carry a file path in `meta`; tool outputs carry human labels like "Remote machines".
+    if (msg.kind === 'diff') {
+      const parsed = parseFileChange(msg.content);
+      if (!parsed.machine) add(msg.meta || parsed.filePath);
+    }
     const matches = msg.content.match(/(?:^|\s)([\w./-]+\.\w{1,8})(?:\s|$|:)/g);
     if (matches) {
       for (const m of matches) add(m.trim());
@@ -201,7 +230,10 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     schedules: listGlobalSchedules(),
     permissionMode: config.permissionMode ?? getCoworkPermissionMode(),
     workspaceFiles: workspaceFilesForMode(mode),
-    contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
+    contextFiles: mergeContextFiles(
+      extractContextFiles(messages, mode === 'cowork' ? [workspaceDir, ...coworkWorkspaceRoots()] : [workspaceDir]),
+      workspaceContextFiles(mode),
+    ),
     // A booted chat keeps its task list in its own scope; the process-wide list is the fallback.
     todos: agent.scope ? [...agent.scope.todos] : getSessionTodos(),
     usage: sessionUsage(config.sessionName),

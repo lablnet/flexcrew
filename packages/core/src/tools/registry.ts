@@ -31,6 +31,7 @@ import { FinanceMarketTool } from './finance/market.js';
 import { DESIGN_TOOLS } from './design/index.js';
 import { DIAGRAM_TOOLS } from './diagram/index.js';
 import { SKILL_TOOLS } from './skills/index.js';
+import { SERVER_TOOLS } from './server/index.js';
 import {
   DataHubBrowserTool,
   SaveTemplateTool,
@@ -54,6 +55,7 @@ const FINANCE_WORKSPACE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEdi
  * Finance agent (agent/graph/builder.ts) and is deliberately not part of the global tool list.
  */
 export const FINANCE_TOOLS = [...FINANCE_WORKSPACE_TOOLS, new FinanceMarketTool()];
+
 
 export const DATAHUB_TOOLS = [
   new DataHubBrowserTool(),
@@ -99,6 +101,8 @@ const ALL_TOOLS_RAW = [
   ...DATAHUB_TOOLS,
   ...FINANCE_WORKSPACE_TOOLS,
   ...SKILL_TOOLS,
+  // Saved remote machines (`docs/server-agent.md`): every change asks through `server_change`.
+  ...SERVER_TOOLS,
   askMultipleChoiceTool,
 ];
 

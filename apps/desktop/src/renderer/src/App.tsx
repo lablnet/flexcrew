@@ -34,6 +34,7 @@ import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { openChatPlace } from './lib/chatProjects.js';
 import { ShellRail } from './components/shell/ShellRail.js';
+import { dispatchAppCommand } from './lib/appCommands.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
 import { SessionNotesBanner } from './components/shell/SessionNotesBanner.js';
 import { useStartTask } from './hooks/useStartTask.js';
@@ -431,6 +432,10 @@ export function App() {
               onOpenDatahub={navigation.openDatahub}
               onOpenFinance={navigation.openFinance}
               onNavigatePage={navigateToPage}
+              onOpenArtifacts={() => {
+                if (dockAvailable) showPane('deliverables');
+                else dispatchAppCommand({ type: 'open-artifacts' });
+              }}
               onOpenSettings={() => settings.show()}
               crewVisible={crewWindow.visible}
               onToggleCrew={crewWindow.toggle}

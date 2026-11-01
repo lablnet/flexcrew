@@ -34,7 +34,7 @@ const ENTRIES: readonly PaneEntry[] = [
 /** Only in a Code chat; Cowork chats have no Git project. */
 const CODE_ONLY: readonly PaneId[] = ['timeline', 'tests', 'project'];
 /** Only in a Cowork chat. */
-const COWORK_ONLY: readonly PaneId[] = ['schedule', 'deliverables'];
+const COWORK_ONLY: readonly PaneId[] = ['schedule'];
 
 /** Whether a pane belongs in this kind of chat. The dock and the menu agree through this. */
 export function paneAllowed(pane: PaneId, kind: 'code' | 'cowork'): boolean {

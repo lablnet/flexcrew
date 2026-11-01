@@ -51,7 +51,10 @@ export function ShellRail(props: ShellRailProps) {
       <div className={cn('my-1 h-px bg-white/[0.08]', wide ? 'mx-2' : 'w-6')} />
       <RailButton {...rb} icon={FolderKanban} label="Projects" active={mainView === 'projects'} onClick={() => props.onNavigatePage('projects')} />
       <RailButton {...rb} icon={FileText} label="Artifacts" badge={deliverables.length || undefined}
-        onClick={() => { if (deliverables.length > 0) openFile(deliverables[deliverables.length - 1].path); props.onOpenArtifacts?.(); }} />
+        onClick={() => {
+          if (props.onOpenArtifacts) props.onOpenArtifacts();
+          else if (deliverables.length > 0) openFile(deliverables[deliverables.length - 1].path);
+        }} />
       <RailButton {...rb} icon={Clock} label="Scheduled" active={mainView === 'schedule'} badge={props.schedulesCount || undefined} onClick={() => props.onNavigatePage('schedule')} />
       <div className="min-h-0 flex-1" />
       {!!props.waitingCount && (

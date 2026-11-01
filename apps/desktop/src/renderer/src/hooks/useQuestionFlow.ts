@@ -1,10 +1,12 @@
-import type { KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { PendingQA } from '../../../shared/types/qa.js';
 import type { QuestionProgress } from '../contexts/InlinePromptsContext.js';
 import {
   canSubmitText,
+  chooseCustomAnswer,
   chooseOption,
   goToQuestion,
+  isCustomAnswer,
   isFileQuestion,
   isTextQuestion,
   setTextAnswer,
@@ -26,11 +28,30 @@ export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string
   const textValue = isText && current ? (state.answers[current.id] ?? '') : '';
   const isLast = state.index === total - 1;
   const textReady = isText && current ? canSubmitText(current, textValue) : false;
+  const selectedIsCustom = isCustomAnswer(current, selected);
 
-  const choose = (option: string) => {
-    const result = chooseOption(qa.questions, state, option);
+  const [otherOpen, setOtherOpen] = useState(selectedIsCustom);
+  const [otherText, setOtherText] = useState(selectedIsCustom && selected ? selected : '');
+
+  // Keep the custom input in sync when stepping between questions.
+  useEffect(() => {
+    const custom = isCustomAnswer(current, selected);
+    setOtherOpen(custom);
+    setOtherText(custom && selected ? selected : '');
+  }, [qa.id, state.index]);
+
+  const applyResult = (result: ReturnType<typeof chooseOption>) => {
     if (result.done) onSubmit(result.answers);
     else setState(result.state);
+  };
+
+  const choose = (option: string) => {
+    setOtherOpen(false);
+    applyResult(chooseOption(qa.questions, state, option));
+  };
+
+  const submitOther = () => {
+    applyResult(chooseCustomAnswer(qa.questions, state, otherText));
   };
 
   const setText = (value: string) => {
@@ -38,9 +59,7 @@ export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string
   };
 
   const submitText = (override?: string) => {
-    const result = submitTextAnswer(qa.questions, state, override);
-    if (result.done) onSubmit(result.answers);
-    else setState(result.state);
+    applyResult(submitTextAnswer(qa.questions, state, override));
   };
 
   const onTextKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -59,11 +78,20 @@ export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string
     current,
     index: state.index,
     total,
+    isLast,
     isText,
     isFile,
     selected,
+    selectedIsCustom,
     textValue,
     choose,
+    otherOpen,
+    otherText,
+    openOther: () => setOtherOpen(true),
+    closeOther: () => setOtherOpen(false),
+    setOtherText,
+    canSubmitOther: otherText.trim().length > 0,
+    submitOther,
     setText,
     browseFile,
     onTextKeyDown,
@@ -79,7 +107,9 @@ export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string
     canFinish: isLast && (isText ? textReady : !!selected),
     finish: () => {
       if (isText) submitText();
-      else if (selected) choose(selected);
+      else if (!selected) return;
+      else if (selectedIsCustom) applyResult(chooseCustomAnswer(qa.questions, state, selected));
+      else choose(selected);
     },
   };
 }

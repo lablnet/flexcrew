@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import electron from 'electron';
 
 /**
  * The `server` group of the Code workspace real-app test (`../test-code-workspace.mjs`): the server
@@ -16,7 +17,7 @@ import { execFileSync } from 'node:child_process';
  * page and puts it back at the end. Never point it at a machine other people use.
  */
 export default async function server(t) {
-  const { S, api, evaluate, idle, say, setComposer, shot, showCodeChat, step, toolResults, userPrompts, waitFor } = t;
+  const { S, api, evaluate, idle, say, setComposer, shot, showCodeChat, sleep, step, textFit, toolResults, userPrompts, waitFor } = t;
   await showCodeChat(S.codeChat);
 
   // A password for a machine is taken out before the message goes anywhere; the rest is sent.
@@ -123,6 +124,36 @@ export default async function server(t) {
     await waitFor(() => evaluate(`!!${dialog} && ${dialog}.textContent.includes('flexcrew-test-emerg')`), 'The Log watches dialog did not show the alert');
     await shot('server-log-watches');
     await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+
+    // Settings → Remote machines shows the machine, its watch and the alert, and its text fits at a wide and a narrow window.
+    await evaluate(`document.querySelector('button[aria-label="Settings"]').click(); true`);
+    await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not open');
+    await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button')).find(b => b.textContent.trim() === 'Remote machines').click(); true`);
+    await waitFor(() => evaluate(`!!document.querySelector('ul[aria-label="Saved remote machines"]') && document.body.textContent.includes('flexcrew-test-emerg')`), 'Settings → Remote machines did not list the machine and the alert');
+    const size = S.win.getSize();
+    try {
+      for (const [width, height] of [[1280, 820], [900, 600]]) {
+        S.win.setSize(width, height);
+        await sleep(300);
+        assert.deepEqual(await textFit(), [], `Text fits on Settings → Remote machines at ${width}x${height}`);
+        await shot(`server-settings-${width}`);
+      }
+      // The light theme too (the test home's theme follows the system).
+      electron.nativeTheme.themeSource = 'light';
+      await waitFor(() => evaluate(`document.documentElement.classList.contains('light')`), 'The light theme did not apply');
+      await sleep(300);
+      await shot('server-settings-light');
+      electron.nativeTheme.themeSource = 'system';
+      await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Add machine').click(); true`);
+      await waitFor(() => evaluate(`!!document.querySelector('input[aria-label="Private key file"]')`), 'The add machine form did not open');
+      assert.deepEqual(await textFit(), [], 'Text fits in the add machine form at 900x600');
+      await shot('server-settings-add');
+      await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Cancel').click(); true`);
+    } finally {
+      S.win.setSize(...size);
+      electron.nativeTheme.themeSource = 'system';
+      await evaluate(`document.querySelector('nav[aria-label="Settings sections"] button[aria-label="Back to app"]')?.click(); true`);
+    }
     await api('removeLogWatch', watch.id);
     step('server: in a Code chat the agent saved a real machine from the chat, read it, changed a file with a backup, ran nginx -t, had a restart denied, reloaded nginx and set up a log watch that fired, and Act mode asked for every change');
   } finally {

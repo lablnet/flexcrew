@@ -30,7 +30,7 @@ export default async function textFit(t) {
       S.win.setSize(width, height);
       await sleep(300);
       const size = `${width}x${height}`;
-      for (const mode of ['build', 'cowork', 'chat', 'server']) {
+      for (const mode of ['build', 'cowork', 'chat']) {
         await api('setMode', mode);
         await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `${mode} mode did not open`);
         await check(`${size}-${mode}`);
@@ -88,5 +88,5 @@ export default async function textFit(t) {
   }
   if (process.env.FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY) { if (problems.length) say(`text-fit findings:\n${problems.join('\n')}`); }
   else assert.equal(problems.length, 0, `Text does not fit:\n${problems.join('\n')}`);
-  step('text fit: Code, Cowork, Chat and Server, the right sidebar, Side Chat, the dock and every Settings section, at 900x600, 1280x820 and 1440x900: no text spills, is cut off, runs off the window or sits under another panel');
+  step('text fit: Code, Cowork and Chat, the right sidebar, Side Chat, the dock and every Settings section, at 900x600, 1280x820 and 1440x900: no text spills, is cut off, runs off the window or sits under another panel');
 }

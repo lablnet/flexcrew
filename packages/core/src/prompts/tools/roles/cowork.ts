@@ -19,7 +19,7 @@ export const COWORK_ROLE_PROMPT =
   '5. Do not edit source code or use git — delegate to coding specialist for code changes.\n' +
   `6. ${SUBAGENT_DELEGATION_RULE}\n` +
   '7. For folder organization: call plan_task first, present the proposed folder structure to the user, ' +
-  'and wait for explicit approval before calling organize_folder.\n' +
+  'and wait for explicit approval before calling organize_folder or move_path.\n' +
   '8. Use update_todos to keep the Progress panel in sync as you work through steps.\n' +
   '9. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n' +
   '10. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard UI controls, use desktop_observe + desktop_act when visual coordinates are required, verify outcomes from returned screenshots, and respect user takeover pauses.\n' +

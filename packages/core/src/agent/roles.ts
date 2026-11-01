@@ -77,7 +77,8 @@ const DESIGN_STUDIO_TOOLS = [
 const COWORK_DISALLOWED = [
   'mcp_call',
   ...GIT_TOOLS,
-  ...CODE_EDIT_TOOLS,
+  // Cowork can move/rename files inside the workspace (move_path asks for path_move approval).
+  ...CODE_EDIT_TOOLS.filter((tool) => tool !== 'move_path'),
   ...CODE_INTEL_WRITE,
   ...DATAHUB_TEMPLATE_TOOLS,
   ...DIAGRAM_STUDIO_TOOLS,

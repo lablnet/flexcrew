@@ -60,6 +60,36 @@ export function changedWithoutChecking(toolCalls: readonly string[]): boolean {
   return lastChange >= 0 && !toolCalls.slice(lastChange + 1).some((name) => CHECKING_TOOLS.has(name));
 }
 
+/** Strip fenced and inline code so `?` in operators/URLs or prose inside snippets does not count as waiting on the user. */
+function stripCode(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+}
+
+/** Phrases that clearly hand control back to the user for approval, confirmation, or a choice. */
+const WAITING_FOR_USER_PATTERNS: readonly RegExp[] = [
+  /\b(?:let me know|waiting for (?:your|you)|awaiting (?:your )?(?:approval|confirmation|input|response|feedback|decision))\b/i,
+  /\b(?:before (?:you |i )?(?:approve|proceed|continue|run|apply|delete|move|execute)|once you (?:approve|confirm|review|decide))\b/i,
+  /\b(?:please (?:confirm|review|approve|let me know|tell me|advise|choose|pick|clarify))\b/i,
+  /\b(?:if you(?:'d| would)? (?:want|like|prefer)|would you like|do you want|should i|shall i|want me to)\b/i,
+  /\b(?:ready for (?:your )?(?:approval|review|confirmation|go-ahead)|confirm (?:whether|if|before|to proceed)|approve (?:this|the) plan|give (?:me )?the go-ahead|tell me (?:which|what|how|if))\b/i,
+];
+
+/**
+ * Whether the agent's reply is waiting for the user (asked a question, offered an optional next
+ * step, or requested approval/confirmation) rather than stopping mid-task on its own.
+ */
+export function isWaitingForUser(finalReply: string): boolean {
+  const prose = stripCode(finalReply).trim();
+  if (!prose) return false;
+  if (/\?[\s"'*_)\]]*$/.test(prose)) return true;
+
+  const closing = prose.slice(-600);
+  // A direct question in the closing section (ignoring URL query strings like `?foo=bar`).
+  if (/(?:^|\s)[^\s?]*\?(?:\s|$|["'*_)\]])/.test(closing)) return true;
+
+  return WAITING_FOR_USER_PATTERNS.some((pattern) => pattern.test(prose));
+}
+
 /**
  * The message to send, or null when no check is due.
  *
@@ -70,8 +100,8 @@ export function decideFinishCheck(input: FinishCheckInput): string | null {
   // One check per message of the user: the turn our own message started is never checked again.
   // Nor is a turn another automatic message started (the design check): one nudge per message of the user in all.
   if (isFinishCheckMessage(input.turnMessage) || isAutoCheckMessage(input.turnMessage) || input.turnMessage.trimStart().startsWith('/')) return null;
-  // The agent ended on a question: it is waiting for the user, not finished.
-  if (/\?\s*$/.test(input.finalReply.trim())) return null;
+  // The agent asked a question or handed control back for approval/input: it is waiting for the user, not finished.
+  if (isWaitingForUser(input.finalReply)) return null;
 
   const open = input.todos.filter((todo) => todo.status === 'pending' || todo.status === 'in_progress');
   const unchecked = changedWithoutChecking(input.toolCalls);

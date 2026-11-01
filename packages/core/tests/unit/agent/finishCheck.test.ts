@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINISH_CHECK_PREFIX, changedWithoutChecking, decideFinishCheck, finishCheckSummary, isFinishCheckMessage, type FinishCheckInput } from '../../../src/services/agent/finishCheck.js';
+import { FINISH_CHECK_PREFIX, changedWithoutChecking, decideFinishCheck, finishCheckSummary, isFinishCheckMessage, isWaitingForUser, type FinishCheckInput } from '../../../src/services/agent/finishCheck.js';
 import { automaticMessageSummary, isAutomaticMessage } from '../../../src/services/agent/automaticMessages.js';
 
 const base: FinishCheckInput = { enabled: true, isCodeChat: true, todos: [], toolCalls: [], turnMessage: 'add a login page', finalReply: 'Done.', planMode: false };
@@ -63,7 +63,22 @@ describe('decideFinishCheck', () => {
     expect(decideFinishCheck({ ...open, turnMessage: '/compact' })).toBeNull();
     expect(decideFinishCheck({ ...open, turnMessage: '[Automatic design check] Run compare_to_design.' })).toBeNull();
     expect(decideFinishCheck({ ...open, finalReply: 'Which database should I use?  ' })).toBeNull();
+    expect(decideFinishCheck({ ...open, finalReply: 'The CSV has markdown fences. I can remove them if you want.\n\nBefore you approve it, I would regenerate it from the current folder.' })).toBeNull();
+    expect(decideFinishCheck({ ...open, finalReply: 'Let me know how you want to proceed.' })).toBeNull();
+    expect(decideFinishCheck({ ...open, finalReply: 'Should I keep the old route?\n\n- Option A: keep\n- Option B: remove' })).toBeNull();
+    expect(decideFinishCheck({ ...open, finalReply: 'Updated `foo?.bar` and saved the file.' })).not.toBeNull();
     expect(decideFinishCheck(open)).not.toBeNull();
+  });
+});
+
+describe('isWaitingForUser', () => {
+  it('recognizes questions, approval requests, and handoffs while ignoring code syntax', () => {
+    expect(isWaitingForUser('Which option do you prefer?')).toBe(true);
+    expect(isWaitingForUser('**Ready to proceed?**')).toBe(true);
+    expect(isWaitingForUser('Please review the plan before I apply it.')).toBe(true);
+    expect(isWaitingForUser('I can clean those up if you want.')).toBe(true);
+    expect(isWaitingForUser('Done. Updated `const x = a ? b : c` and `http://localhost:3000?tab=1`.')).toBe(false);
+    expect(isWaitingForUser('```ts\nconst ok = flag ? 1 : 2;\n```\nFinished refactoring.')).toBe(false);
   });
 });
 

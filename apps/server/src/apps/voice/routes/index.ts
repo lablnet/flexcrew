@@ -4,6 +4,7 @@ import type { Container } from '../../../core/container.js';
 import { ApiError } from '../../../core/errors/ApiError.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated, validateZod } from '../../../core/middleware/validateZod.js';
+import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 import { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
 
 const realtimeBody = z.object({
@@ -38,8 +39,10 @@ export function createVoiceRouter(container: Container): Router {
     if (!creds.apiKey) throw ApiError.badRequest('Add your OpenAI API key in Settings to use Realtime Voice.');
 
     const baseUrl = (creds.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
+    await assertSafeModelUrl(baseUrl, container.env.ALLOW_PRIVATE_MODEL_HOSTS);
     const response = await fetch(`${baseUrl}/realtime/sessions`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${creds.apiKey}`,
         'Content-Type': 'application/json',
@@ -74,8 +77,10 @@ export function createVoiceRouter(container: Container): Router {
     form.append('model', 'whisper-1');
 
     const baseUrl = (creds.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
+    await assertSafeModelUrl(baseUrl, container.env.ALLOW_PRIVATE_MODEL_HOSTS);
     const response = await fetch(`${baseUrl}/audio/transcriptions`, {
       method: 'POST',
+      redirect: 'error',
       headers: { Authorization: `Bearer ${creds.apiKey}` },
       body: form,
     });
@@ -90,8 +95,10 @@ export function createVoiceRouter(container: Container): Router {
     if (!creds.apiKey) throw ApiError.badRequest('Add your OpenAI API key in Settings for server TTS.');
 
     const baseUrl = (creds.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
+    await assertSafeModelUrl(baseUrl, container.env.ALLOW_PRIVATE_MODEL_HOSTS);
     const response = await fetch(`${baseUrl}/audio/speech`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${creds.apiKey}`,
         'Content-Type': 'application/json',

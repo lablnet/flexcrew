@@ -46,6 +46,10 @@ export interface HoldingRecord { id: string; symbol: string; shares: number; avg
 export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }
 export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; enabled: boolean; createdAt: string; updatedAt: string }
 export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
+export interface MemoryRecord { id: string; content: string; scope: 'global' | 'workspace'; createdAt: string; updatedAt: string }
+export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean }
+export interface ProjectRecord { id: string; name: string; description: string; instructions: string; createdAt: string; updatedAt: string }
+export interface RaceResultItem { model: string; text: string; durationMs: number; error: string | null }
 
 /** Events a run streams (see the server's RunManager). */
 export type RunEvent =

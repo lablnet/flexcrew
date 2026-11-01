@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { AudioLines, Cpu, History, Paintbrush, Plug, Sparkles, Upload, User } from 'lucide-react';
+import { AudioLines, Brain, Cpu, History, Paintbrush, Plug, Settings2, Sparkles, Upload, User } from 'lucide-react';
 import { AppearanceSettings, InlineError, SettingsLayout, Skeleton, type SettingsNavGroup } from '@flexcrew/ui';
 import type { ShellContext } from '../components/layout/AppShell.js';
 import { AccountCard } from '../components/settings/AccountCard.js';
+import { AgentMemorySection } from '../components/settings/AgentMemorySection.js';
 import { ChatHistorySection } from '../components/settings/ChatHistorySection.js';
 import { ChatImportSection } from '../components/settings/ChatImportSection.js';
+import { PreferencesSection } from '../components/settings/PreferencesSection.js';
 import { ProviderCard } from '../components/settings/ProviderCard.js';
 import { WebConnectorsSection } from '../components/settings/WebConnectorsSection.js';
 import { WebSkillsSection } from '../components/settings/WebSkillsSection.js';
@@ -13,7 +15,7 @@ import { WebVoiceSection } from '../components/settings/WebVoiceSection.js';
 import { useProviderKeys } from '../hooks/useProviderKeys.js';
 import { PROVIDERS } from '../lib/models.js';
 
-type WebSettingsSection = 'appearance' | 'providers' | 'history' | 'import' | 'voice' | 'connectors' | 'skills' | 'account';
+type WebSettingsSection = 'appearance' | 'providers' | 'agent' | 'memory' | 'history' | 'import' | 'voice' | 'connectors' | 'skills' | 'account';
 
 const GROUPS: readonly SettingsNavGroup<WebSettingsSection>[] = [
   {
@@ -21,6 +23,7 @@ const GROUPS: readonly SettingsNavGroup<WebSettingsSection>[] = [
     items: [
       { id: 'appearance', name: 'Appearance', icon: Paintbrush },
       { id: 'voice', name: 'Voice', icon: AudioLines },
+      { id: 'memory', name: 'Agent memory', icon: Brain },
       { id: 'history', name: 'Chat history', icon: History },
       { id: 'import', name: 'Import data', icon: Upload },
       { id: 'account', name: 'Account & privacy', icon: User },
@@ -30,6 +33,7 @@ const GROUPS: readonly SettingsNavGroup<WebSettingsSection>[] = [
     title: 'Models',
     items: [
       { id: 'providers', name: 'Models & providers', icon: Cpu },
+      { id: 'agent', name: 'Agent & generation', icon: Settings2 },
     ],
   },
   {
@@ -106,6 +110,8 @@ export function SettingsPage({ email, onAccountDeleted }: { email: string | unde
         <ChatImportSection onImported={() => void chatList.refresh()} />
       )}
 
+      {section === 'agent' && <PreferencesSection />}
+      {section === 'memory' && <AgentMemorySection />}
       {section === 'voice' && <WebVoiceSection />}
       {section === 'connectors' && <WebConnectorsSection />}
       {section === 'skills' && <WebSkillsSection />}

@@ -1,7 +1,8 @@
 import { env } from './env.js';
 import type {
   Chat, ChatMessage, ConnectorRecord, DatasetRecord, DesignNode, DesignRecord, DiagramRecord, ExecResult,
-  FileListing, HoldingRecord, ProviderId, ProviderKeyView, ScheduleRecord, SkillRecord, Workspace,
+  FileListing, HoldingRecord, MemoryRecord, ProjectRecord, ProviderId, ProviderKeyView, RaceResultItem,
+  ScheduleRecord, SkillRecord, UserPreferences, Workspace,
 } from './types.js';
 
 /** A failed API call. `message` is safe to show to the user. */
@@ -154,4 +155,28 @@ export class ApiClient {
     this.request<{ text: string }>('POST', '/api/voice/transcribe', { mime, data });
   synthesizeSpeech = (text: string, voice = 'alloy') =>
     this.request<{ mime: string; data: string }>('POST', '/api/voice/synthesize', { text, voice });
+
+  // Memories
+  listMemories = () => this.request<{ memories: MemoryRecord[] }>('GET', '/api/memories').then((r) => r.memories);
+  createMemory = (content: string, scope: 'global' | 'workspace' = 'global') =>
+    this.request<MemoryRecord>('POST', '/api/memories', { content, scope });
+  deleteMemory = (id: string) => this.request<void>('DELETE', `/api/memories/${id}`);
+
+  // Agent Preferences
+  getPreferences = () => this.request<UserPreferences>('GET', '/api/preferences');
+  savePreferences = (patch: Partial<UserPreferences>) => this.request<UserPreferences>('PUT', '/api/preferences', patch);
+
+  // Cowork Projects
+  listProjects = () => this.request<{ projects: ProjectRecord[] }>('GET', '/api/projects').then((r) => r.projects);
+  createProject = (input: { name: string; description: string; instructions: string }) =>
+    this.request<ProjectRecord>('POST', '/api/projects', input);
+  updateProject = (id: string, patch: { name?: string; description?: string; instructions?: string }) =>
+    this.request<ProjectRecord>('PATCH', `/api/projects/${id}`, patch);
+  deleteProject = (id: string) => this.request<void>('DELETE', `/api/projects/${id}`);
+
+  // Quick (Side Chat / Private Mode / Race)
+  quickChat = (input: { model: string; message: string; system?: string }) =>
+    this.request<{ text: string; durationMs: number }>('POST', '/api/quick/chat', input);
+  quickRace = (input: { prompt: string; models: string[] }) =>
+    this.request<{ results: RaceResultItem[] }>('POST', '/api/quick/race', input).then((r) => r.results);
 }

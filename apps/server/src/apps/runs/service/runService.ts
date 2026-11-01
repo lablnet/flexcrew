@@ -219,13 +219,25 @@ export class RunService {
     };
 
     try {
+      // Load user's custom preferences and saved memories (gracefully ignored if tables don't exist in older test DBs).
+      const [prefs] = await db.query<{ system_prompt: string; max_steps: number }>(
+        `select system_prompt, max_steps from public.user_preferences where user_id = $1`,
+        [user.id],
+      ).catch(() => []);
+      const mems = await db.query<{ content: string }>(
+        `select content from public.memories where user_id = $1 order by created_at desc limit 20`,
+        [user.id],
+      ).catch(() => []);
+      const customSystem = prefs?.system_prompt?.trim() ? `\n\nUser instructions:\n${prefs.system_prompt.trim()}` : '';
+      const memoryBlock = mems.length ? `\n\nRemembered user context:\n${mems.map((m) => `- ${m.content}`).join('\n')}` : '';
+
       const result = await runAgentLoop({
         model: chatModel,
         tools,
-        system: SYSTEM_PROMPT + MODE_PROMPTS[mode] + (workspaceId ? WORKSPACE_PROMPT : ''),
+        system: SYSTEM_PROMPT + MODE_PROMPTS[mode] + (workspaceId ? WORKSPACE_PROMPT : '') + customSystem + memoryBlock,
         history,
         signal: run.abort.signal,
-        maxSteps,
+        maxSteps: prefs?.max_steps ?? maxSteps,
         hooks: {
           onDelta: (text) => { buffer += text; run.emit('delta', { text }); },
           onInterimText: (text) => { buffer = ''; persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId }); },

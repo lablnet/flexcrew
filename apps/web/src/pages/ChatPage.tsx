@@ -1,17 +1,24 @@
-import { Code2, Download, MessageSquare, PanelRight, Phone, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
+import { RaceDialog } from '../components/chat/RaceDialog.js';
+import { SideChatPanel } from '../components/chat/SideChatPanel.js';
 import { VoiceCallOverlay } from '../components/voice/VoiceCallOverlay.js';
 import { useChatPage } from '../hooks/useChatPage.js';
+import { useProviderKeys } from '../hooks/useProviderKeys.js';
 import { useVoiceCall } from '../hooks/useVoiceCall.js';
 
 /** A conversation, or the empty "new chat" screen when there is no chat id yet. */
 export function ChatPage() {
   const page = useChatPage();
+  const keys = useProviderKeys();
   const voiceCall = useVoiceCall({ onCascadeSend: page.onSend });
+  const [sideChatOpen, setSideChatOpen] = useState(false);
+  const [raceOpen, setRaceOpen] = useState(false);
   const { session, choice, workspace, attachments } = page;
   const HeaderIcon = page.mode === 'code' ? Code2 : page.mode === 'cowork' ? Sparkles : MessageSquare;
   const canShowDock = Boolean(workspace.value);
@@ -35,6 +42,28 @@ export function ChatPage() {
               >
                 <Phone className="h-3.5 w-3.5 text-brand-lighter" />
                 <span className="hidden sm:inline">Call</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRaceOpen(true)}
+                title="Race Mode: compare models side by side"
+                aria-label="Race models"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-subtle-light hover:bg-white/[0.08] hover:text-white"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Race</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSideChatOpen((open) => !open)}
+                title="Toggle Side Chat"
+                aria-label="Toggle Side Chat"
+                className={`hidden cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition lg:inline-flex ${
+                  sideChatOpen ? 'border-brand/40 bg-brand/15 text-white' : 'border-white/10 bg-white/[0.04] text-subtle-light hover:bg-white/[0.08] hover:text-white'
+                }`}
+              >
+                <MessageSquareDashed className="h-3.5 w-3.5" />
+                <span>Side Chat</span>
               </button>
               {session.messages.length > 0 && (
                 <button
@@ -132,9 +161,22 @@ export function ChatPage() {
         />
       </div>
 
-      {canShowDock && page.dockOpen && (
+      {sideChatOpen && (
+        <SideChatPanel
+          model={choice.model}
+          onSendToMain={(text) => { page.onSend(text); setSideChatOpen(false); }}
+          onClose={() => setSideChatOpen(false)}
+        />
+      )}
+      {canShowDock && page.dockOpen && !sideChatOpen && (
         <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} />
       )}
+      <RaceDialog
+        open={raceOpen}
+        keys={keys.keys}
+        onClose={() => setRaceOpen(false)}
+        onPickWinner={(prompt, winner) => { page.onSend(`Based on this comparison for "${prompt}", continue from:\n\n${winner}`); }}
+      />
       <VoiceCallOverlay call={voiceCall} />
     </div>
   );

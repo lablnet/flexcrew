@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Plus, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { PageHeader, SegmentedControl } from '@flexcrew/ui';
+import { ScenarioPanel } from '../components/finance/ScenarioPanel.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useFinance } from '../hooks/useFinance.js';
 
@@ -80,6 +81,8 @@ export function FinancePage() {
             </div>
           </div>
         )}
+
+        <ScenarioPanel positions={fin.rows.map((r) => ({ symbol: r.symbol, currency: r.currency, valueBase: r.valueBase }))} format={fmt} />
 
         <form onSubmit={submit} className="grid gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-6">
           <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="Ticker (NVDA)"

@@ -66,4 +66,4 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 - Connectors: Bearer tokens or OAuth 2.0 authorization code with PKCE (you enter the provider's authorization and token URLs and client; no dynamic client registration or discovery), over HTTP/SSE only (no stdio servers, which cannot run on a shared server). Tokens are encrypted and refreshed before they expire.
 - Voice calls (OpenAI Realtime) can start a task in a new chat through `run_flexcrew_task` and leave a summary in the chat they began in (`POST /api/runs/chats/:chatId/call-summary`, calls of 4+ lines). The Cascade engine does not start tasks.
 - Rate limits are per instance; `SECRETS_MASTER_KEY` rotation is not implemented.
-- Chat title is the first message (no LLM-generated titles); no per-message token/cost display.
+- New chats get the first message as a title, then a short model-written one (best effort, skipped if you renamed it). No per-message token/cost display.

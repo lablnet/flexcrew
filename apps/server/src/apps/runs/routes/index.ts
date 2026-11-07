@@ -14,7 +14,7 @@ import { RunManager } from '../service/runManager.js';
 import { RunSupervisor } from '../service/runSupervisor.js';
 import { RunService, type StartRunInput } from '../service/runService.js';
 import { WAKE_PREFIX, WakeUpSupervisor } from '../service/wakeUps.js';
-import { callSummaryBody, chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
+import { callSummaryBody, chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody, steerBody } from '../validations/index.js';
 
 export interface RunsModule {
   /** Mounted at `/api`: `POST /chats/:chatId/runs`, `GET /runs/:runId/events`, `POST /runs/:runId/cancel`. */
@@ -61,6 +61,7 @@ export function createRunsModule(container: Container, workspaceService = create
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);
   router.get('/runs/:runId/events', validateZod({ params: runParams, query: eventsQuery }), c.events);
   router.post('/runs/:runId/interactions/:interactionId', validateZod({ params: interactionParams, body: interactionBody }), c.answer);
+  router.post('/runs/:runId/steer', validateZod({ params: runParams, body: steerBody }), c.steer);
   router.post('/runs/:runId/cancel', validateZod({ params: runParams }), c.cancel);
   const supervisor = new RunSupervisor(container.db, manager, container.logger, [() => attachmentService.purgeUnsent(24)]);
   const wakeups = new WakeUpSupervisor(container.db, container.logger, async (wake) => {

@@ -185,6 +185,7 @@ export function ChatPage() {
           onSend={page.onSend}
           onSendNow={page.onSendNow}
           onStop={page.queue.stop}
+          onSteer={session.steer}
         />
       </div>
 

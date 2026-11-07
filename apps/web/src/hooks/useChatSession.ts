@@ -40,6 +40,8 @@ export interface ChatSessionApi {
   /** Approvals and questions the running reply is waiting on, and how to answer one. */
   interactions: Interaction[];
   answerInteraction: (interactionId: string, answer: string) => Promise<void>;
+  /** Adds a message to the running reply; the agent reads it before its next step. True when it was accepted. */
+  steer: (text: string) => Promise<boolean>;
 }
 
 interface Options {
@@ -186,5 +188,11 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     catch (error) { dispatch({ type: 'fail', message: errorMessage(error) }); }
   }, [api]);
 
-  return { edit, switchVersion, refreshChat, reloadMessages, interactions: state.interactions, answerInteraction, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
+  const steer = useCallback(async (text: string): Promise<boolean> => {
+    if (!runId.current) return false;
+    try { await api.steerRun(runId.current, text); return true; }
+    catch (error) { dispatch({ type: 'fail', message: errorMessage(error) }); return false; }
+  }, [api]);
+
+  return { steer, edit, switchVersion, refreshChat, reloadMessages, interactions: state.interactions, answerInteraction, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
 }

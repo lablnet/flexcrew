@@ -1,5 +1,5 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { AIMessage, SystemMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
+import { AIMessage, HumanMessage, SystemMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 
 export interface AgentTool {
@@ -20,6 +20,8 @@ export interface AgentLoopHooks {
   onToolStart(call: { id: string; name: string; label: string }): void;
   onToolEnd(call: { id: string; name: string; label: string; content: string }): void;
   /** Asks the user before a tool that has `approval` runs. Without it such tools run unasked. */
+  /** Text the user added while the turn runs; asked before every model call. Each message is returned once. */
+  takeSteering?(): Promise<string[]>;
   confirm?(call: { name: string; label: string; details: string }): Promise<boolean>;
 }
 
@@ -65,6 +67,8 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
 
   for (let step = 0; step < input.maxSteps; step += 1) {
     signal.throwIfAborted();
+
+    for (const note of (await hooks.takeSteering?.()) ?? []) messages.push(new HumanMessage(note));
 
     let aggregate: Awaited<ReturnType<typeof runnable.invoke>> | undefined;
     for await (const chunk of await runnable.stream(messages, { signal })) {

@@ -26,6 +26,7 @@ import { buildWorkspaceTools } from './workspaceTools.js';
 import { buildStudioTools, STUDIO_MODES, STUDIO_PROMPTS, type StudioMode } from './studioTools.js';
 import { ALWAYS_ALLOW, ApprovalRules, canAlwaysAllow } from './approvalRules.js';
 import { InteractionService, APPROVED } from './interactions.js';
+import { SteeringService } from './steering.js';
 import { UsageMeter } from './usageMeter.js';
 import { PLAN_PROMPT, planModeTools } from './planMode.js';
 import { buildUserTools } from './userTools.js';
@@ -124,9 +125,11 @@ export interface StartRunInput { message: string; model?: string; editMessageId?
 export class RunService {
   private readonly interactions: InteractionService;
   readonly usage: UsageMeter;
+  private readonly steering: SteeringService;
 
   constructor(private readonly deps: RunServiceDeps) {
     this.interactions = new InteractionService(deps.db);
+    this.steering = new SteeringService(deps.db);
     this.usage = new UsageMeter(deps.db, deps.dailyTokenLimit ?? 0);
   }
 
@@ -177,6 +180,11 @@ export class RunService {
 
   async cancelWakeUp(user: AuthUser, chatId: string): Promise<void> {
     await this.deps.db.query(`update public.chat_wakeups set status = 'cancelled' where chat_id = $1 and user_id = $2 and status = 'pending'`, [chatId, user.id]);
+  }
+
+  /** Adds a message to a turn that is still running; the agent reads it before its next step. */
+  async steer(user: AuthUser, runId: string, text: string): Promise<void> {
+    if (!(await this.steering.add(user.id, runId, text))) throw ApiError.conflict('That reply is not running any more, or too many messages are already waiting.');
   }
 
   /** Records the user's answer to an approval or question a run is waiting on. */
@@ -321,6 +329,7 @@ export class RunService {
     const mcpTools = secretBox ? await loadUserMcpTools(db, secretBox, user.id, allowPrivateHosts) : [];
     const interactions = this.interactions;
     const rules = new ApprovalRules(db);
+    const steering = this.steering;
     const ctx = { id: run.id, userId: user.id, signal: run.abort.signal, emit: run.emit.bind(run) };
     const baseTools: AgentTool[] = [
       ...(workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : []),
@@ -374,6 +383,11 @@ export class RunService {
               return answer === APPROVED;
             },
           } : {}),
+          takeSteering: async () => {
+            const notes = await steering.take(user.id, run.id);
+            for (const note of notes) persist({ role: 'user', kind: 'text', content: note });
+            return notes;
+          },
           onDelta: (text) => { buffer += text; run.emit('delta', { text }); },
           onInterimText: (text) => { buffer = ''; persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId }); },
           onToolStart: (call) => persist({ role: 'activity', kind: 'text', content: call.label }),

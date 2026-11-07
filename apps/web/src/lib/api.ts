@@ -196,6 +196,7 @@ export class ApiClient {
     this.request<{ message: unknown }>('POST', `/api/chats/${chatId}/call-summary`, { transcript, ...(model ? { model } : {}) });
   getWakeUp = (chatId: string) => this.request<{ wakeUp: { id: string; note: string; dueAt: string } | null }>('GET', `/api/chats/${chatId}/wakeup`).then((r) => r.wakeUp);
   cancelWakeUp = (chatId: string) => this.request<void>('DELETE', `/api/chats/${chatId}/wakeup`);
+  steerRun = (runId: string, text: string) => this.request<void>('POST', `/api/runs/${runId}/steer`, { text });
   answerInteraction = (runId: string, interactionId: string, answer: string) =>
     this.request<void>('POST', `/api/runs/${runId}/interactions/${interactionId}`, { answer });
   compactChat = (chatId: string, model?: string) =>

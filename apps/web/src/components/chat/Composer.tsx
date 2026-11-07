@@ -22,10 +22,12 @@ interface ComposerProps {
   /** Stops the current reply and sends the draft next, ahead of the queue. */
   onSendNow: (text: string) => boolean;
   onStop: () => void;
+  /** Hands the draft to the running reply instead of queueing it. True when accepted. */
+  onSteer?: (text: string) => Promise<boolean>;
 }
 
 /** The message box with slash command autocomplete, voice dictation, attachments, and queue support. */
-export function Composer({ processing, blockedReason, attachments, skills = [], queue, onSend, onSendNow, onStop }: ComposerProps) {
+export function Composer({ processing, blockedReason, attachments, skills = [], queue, onSend, onSendNow, onStop, onSteer }: ComposerProps) {
   const composer = useComposer<string>({
     onSend,
     queue: { sendNow: onSendNow, remove: queue.remove },
@@ -171,6 +173,12 @@ export function Composer({ processing, blockedReason, attachments, skills = [], 
             className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 transition ${dictation.listening ? 'bg-red-500/20 text-red-300' : 'bg-transparent text-subtle hover:text-white'}`}
           >
             {dictation.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
+        {processing && onSteer && composer.text.trim() && attachments.readyIds.length === 0 && (
+          <button type="button" onClick={() => void onSteer(composer.text.trim()).then((ok) => { if (ok) composer.setText(''); })}
+            title="Add this message to the reply that is running now" className="shrink-0 cursor-pointer rounded-full border border-white/15 bg-transparent px-2.5 py-1 text-xs text-subtle-light hover:text-white">
+            Add to this turn
           </button>
         )}
         {processing && (

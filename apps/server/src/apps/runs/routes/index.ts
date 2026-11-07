@@ -1,3 +1,4 @@
+import { PostgresRateStore } from '../../../core/middleware/postgresRateStore.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { Router } from 'express';
 import type { Container } from '../../../core/container.js';
@@ -48,7 +49,7 @@ export function createRunsModule(container: Container, workspaceService = create
   const c = createRunController(service, manager, chats);
 
   const router = Router();
-  router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE }), validateZod({ params: chatParams, body: startRunBody }), c.start);
+  router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE, ...(container.env.RATE_LIMIT_STORE === 'postgres' ? { store: new PostgresRateStore(container.db), scope: 'run-start' } : {}) }), validateZod({ params: chatParams, body: startRunBody }), c.start);
   router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
   router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
   router.post('/chats/:chatId/call-summary', validateZod({ params: chatParams, body: callSummaryBody }), c.callSummary);

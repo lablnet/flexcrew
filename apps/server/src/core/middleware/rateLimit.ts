@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { ApiError } from '../errors/ApiError.js';
+import type { RateStore } from './postgresRateStore.js';
 
 export interface RateLimitOptions {
   windowMs: number;
@@ -8,6 +9,9 @@ export interface RateLimitOptions {
   key?: (req: Parameters<RequestHandler>[0]) => string;
   /** Injectable clock for tests. */
   now?: () => number;
+  /** With a shared store the count is kept across instances; `scope` keeps different limiters apart. */
+  store?: RateStore;
+  scope?: string;
 }
 
 /**
@@ -24,6 +28,19 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
 
   return (req, res, next) => {
     const time = now();
+    if (options.store) {
+      const bucket = `${options.scope ?? 'default'}:${options.key?.(req) ?? req.user?.id ?? req.ip ?? 'unknown'}`;
+      // A failing store must not take the API down: let the request through and rely on the other limits.
+      options.store.hit(bucket, options.windowMs, time).then(({ count, resetAt }) => {
+        res.setHeader('RateLimit-Limit', String(options.max));
+        res.setHeader('RateLimit-Remaining', String(Math.max(0, options.max - count)));
+        if (count > options.max) {
+          res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAt - time) / 1000))));
+          next(new ApiError('Too many requests. Please slow down.', 429, 'rate_limited'));
+        } else next();
+      }, () => next());
+      return;
+    }
     if (time >= nextSweep || buckets.size >= MAX_BUCKETS) {
       for (const [key, bucket] of buckets) if (bucket.resetAt <= time) buckets.delete(key);
       nextSweep = time + options.windowMs;

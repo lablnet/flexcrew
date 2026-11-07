@@ -24,6 +24,7 @@ import type { RunEventPersister } from './runPersistence.js';
 import { buildSubagentTool } from './subagentTool.js';
 import { buildWorkspaceTools } from './workspaceTools.js';
 import { buildStudioTools, STUDIO_MODES, STUDIO_PROMPTS, type StudioMode } from './studioTools.js';
+import { ALWAYS_ALLOW, ApprovalRules, canAlwaysAllow } from './approvalRules.js';
 import { InteractionService, APPROVED } from './interactions.js';
 import { buildUserTools } from './userTools.js';
 import { buildWakeTool } from './wakeUps.js';
@@ -312,6 +313,7 @@ export class RunService {
     const { chats, workspaces, sandbox, secretBox, allowPrivateHosts = false, manager, db, logger, maxSteps } = this.deps;
     const mcpTools = secretBox ? await loadUserMcpTools(db, secretBox, user.id, allowPrivateHosts) : [];
     const interactions = this.interactions;
+    const rules = new ApprovalRules(db);
     const ctx = { id: run.id, userId: user.id, signal: run.abort.signal, emit: run.emit.bind(run) };
     const baseTools: AgentTool[] = [
       ...(workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : []),
@@ -357,8 +359,12 @@ export class RunService {
         maxSteps: prefs?.max_steps ?? maxSteps,
         hooks: {
           ...((prefs?.approval_mode ?? 'ask') === 'ask' ? {
-            confirm: async (call: { name: string; label: string; details: string }) =>
-              (await interactions.ask(ctx, { kind: 'approval', title: call.label, details: call.details })) === APPROVED,
+            confirm: async (call: { name: string; label: string; details: string }) => {
+              if (await rules.has(user.id, call.name)) return true;
+              const answer = await interactions.ask(ctx, { kind: 'approval', title: call.label, details: call.details, ...(canAlwaysAllow(call.name) ? { allowAlways: true } : {}) });
+              if (answer === ALWAYS_ALLOW) { await rules.add(user.id, call.name).catch(() => undefined); return true; }
+              return answer === APPROVED;
+            },
           } : {}),
           onDelta: (text) => { buffer += text; run.emit('delta', { text }); },
           onInterimText: (text) => { buffer = ''; persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId }); },

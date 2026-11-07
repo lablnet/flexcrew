@@ -7,6 +7,8 @@ export interface InteractionRequest {
   details?: string;
   /** Answers offered for a question. */
   options?: readonly string[];
+  /** Approvals only: the card may offer "Always allow" for this tool. */
+  allowAlways?: boolean;
 }
 
 /** What the browser is shown for one pending interaction (also the payload of the `interaction` run event). */

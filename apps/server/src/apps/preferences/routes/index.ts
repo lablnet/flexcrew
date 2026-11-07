@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { Container } from '../../../core/container.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
+import { ApprovalRules } from '../../runs/service/approvalRules.js';
 import { getValidated, validateZod } from '../../../core/middleware/validateZod.js';
 
 interface PrefsRow {
@@ -83,6 +84,14 @@ export function createPreferencesRouter(container: Container): Router {
       autoTitleEnabled: row.auto_title_enabled,
       approvalMode: row.approval_mode,
     });
+  });
+
+  const rules = new ApprovalRules(db);
+  router.get('/approval-rules', async (req, res, next) => {
+    try { res.json({ tools: await rules.list(currentUser(req).id) }); } catch (error) { next(error); }
+  });
+  router.delete('/approval-rules/:tool', async (req, res, next) => {
+    try { await rules.remove(currentUser(req).id, String(req.params.tool)); res.status(204).end(); } catch (error) { next(error); }
   });
 
   return router;

@@ -2,11 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Settings2 } from 'lucide-react';
 import { InlineError, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
+import { useApprovalRules } from '../../hooks/useApprovalRules.js';
+import { approvalRuleLabel } from '../../lib/approvalRules.js';
 import { errorMessage, useLoader } from '../../hooks/useAsync.js';
 
 /** Settings → Agent & generation: Postgres-backed custom system prompt, max tool steps, and privacy defaults. */
 export function PreferencesSection() {
   const api = useApi();
+  const rules = useApprovalRules();
   const { data, loading, error } = useLoader(() => api.getPreferences(), [api]);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [maxSteps, setMaxSteps] = useState(12);
@@ -91,6 +94,20 @@ export function PreferencesSection() {
             </span>
             <input type="checkbox" checked={approvalMode === 'ask'} onChange={(e) => { setApprovalMode(e.target.checked ? 'ask' : 'auto'); setSaved(false); }} className="h-4 w-4 accent-brand" />
           </label>
+
+          {rules.tools.length > 0 && (
+            <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">
+              <p className="m-0 font-medium">Always allowed</p>
+              <ul className="m-0 mt-1.5 list-none space-y-1 p-0">
+                {rules.tools.map((tool) => (
+                  <li key={tool} className="flex items-center justify-between gap-3 text-xs text-subtle-light">
+                    <span>{approvalRuleLabel(tool)}</span>
+                    <button type="button" onClick={() => void rules.remove(tool)} className="cursor-pointer border-0 bg-transparent text-red-300 hover:text-red-200">Ask again</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="flex items-center gap-3 pt-2">
             <button type="submit" disabled={saving}

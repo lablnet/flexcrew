@@ -14,6 +14,7 @@ export function PendingInteractions({ items, onAnswer }: { items: readonly Inter
           details={item.details ?? ''}
           onDeny={() => onAnswer(item.id, 'deny')}
           onAllowOnce={() => onAnswer(item.id, 'allow')}
+          {...(item.allowAlways ? { alwaysLabel: 'Always allow file writes', onAllowAlways: () => onAnswer(item.id, 'allow-always') } : {})}
         />
       ) : (
         <InlineQuestionView

@@ -61,6 +61,6 @@ export type RunEvent =
   | { id: number; type: 'interaction'; data: Interaction & { resolved?: boolean } };
 
 /** An approval or question a run is waiting for the user to answer. */
-export interface Interaction { id: string; kind: 'approval' | 'question'; title: string; details?: string; options?: string[] }
+export interface Interaction { id: string; kind: 'approval' | 'question'; title: string; details?: string; options?: string[]; allowAlways?: boolean }
 
 export interface OAuthConfigInput { authUrl: string; tokenUrl: string; clientId: string; clientSecret?: string; scope?: string }

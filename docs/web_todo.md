@@ -25,7 +25,7 @@ This list is what comes next.
 * [x] Code dock: per-file revert, tests pane, agent plan in Tasks
 * [ ] Code dock: review comments, timeline, PR bar
 * [ ] DataHub browser extraction, Finance market data and scenarios, Design prototype and handoff
-* [ ] Voice call tasks and call summaries
+* [x] Voice call tasks and call summaries
 * [x] Wake-ups (`wake_me_later`)
 * [ ] Background commands that outlive a call
 

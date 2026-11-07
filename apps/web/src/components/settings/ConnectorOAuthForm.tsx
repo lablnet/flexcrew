@@ -30,6 +30,9 @@ export function ConnectorOAuthForm({ connector, onUpdated, onReload }: { connect
         <input aria-label="Scope" value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Scopes (optional)" className={field} />
       </div>
       <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={oauth.busy} title="Look up the provider's settings and register automatically when it allows it"
+          onClick={() => void oauth.discover().then((found) => { if (found) { setAuthUrl(found.authUrl); setTokenUrl(found.tokenUrl); if (found.scope) setScope(found.scope); } })}
+          className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-40">Auto-detect</button>
         <button type="button" disabled={oauth.busy || !canSave}
           onClick={() => void oauth.save({ authUrl: authUrl.trim(), tokenUrl: tokenUrl.trim(), clientId: clientId.trim(), ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}), ...(scope.trim() ? { scope: scope.trim() } : {}) }).then(() => setClientSecret(''))}
           className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-40">Save settings</button>

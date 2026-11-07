@@ -139,6 +139,7 @@ export class ApiClient {
 
   // Connectors
   saveConnectorOAuth = (id: string, input: OAuthConfigInput) => this.request<ConnectorRecord>('PUT', `/api/connectors/${id}/oauth`, input);
+  discoverConnectorOAuth = (id: string, redirectUri: string) => this.request<{ registered: true; connector: ConnectorRecord } | { registered: false; authUrl: string; tokenUrl: string; scope?: string }>('POST', `/api/connectors/${id}/oauth/discover`, { redirectUri });
   startConnectorOAuth = (id: string, redirectUri: string) => this.request<{ url: string }>('POST', `/api/connectors/${id}/oauth/start`, { redirectUri });
   finishConnectorOAuth = (code: string, state: string) => this.request<{ connectorId: string }>('POST', '/api/connectors/oauth/callback', { code, state });
   disconnectConnectorOAuth = (id: string) => this.request<void>('DELETE', `/api/connectors/${id}/oauth`);

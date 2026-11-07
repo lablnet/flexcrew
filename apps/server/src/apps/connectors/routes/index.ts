@@ -6,6 +6,7 @@ import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated, validateZod } from '../../../core/middleware/validateZod.js';
 import type { SecretBox } from '../../../core/ports/secretBox.js';
 import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
+import { discoverOAuth, registerClient } from '../service/oauthDiscovery.js';
 import { buildAuthorizationUrl, createPkcePair, currentAccessToken, exchangeCode, newOAuthState, oauthStatus, readOAuth, STATE_TTL_MINUTES, writeOAuth } from '../service/oauth.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 
@@ -132,6 +133,28 @@ export function createConnectorRouter(container: Container): Router {
       [params.id, currentUser(req).id, writeOAuth(secretBox, body)]);
     if (!rows[0]) throw ApiError.notFound('Connector not found');
     res.json(toWire(rows[0], secretBox));
+  });
+
+  // Looks the provider's endpoints up and, when it allows it, registers FlexCrew as a client by itself.
+  router.post('/:id/oauth/discover', validateZod({ params: idParams, body: oauthStartBody }), async (req, res) => {
+    const { params, body } = getValidated<z.infer<typeof idParams>, unknown, z.infer<typeof oauthStartBody>>(req);
+    const [row] = await db.query<ConnectorRow>(`select id, url from public.connectors where id = $1 and user_id = $2`, [params.id, currentUser(req).id]) as ConnectorRow[];
+    if (!row) throw ApiError.notFound('Connector not found');
+    const safeFetch = createGuardedFetch(env.ALLOW_PRIVATE_MODEL_HOSTS);
+    await assertSafeModelUrl(row.url, env.ALLOW_PRIVATE_MODEL_HOSTS);
+    const found = await discoverOAuth(safeFetch, row.url);
+    if (!found) throw ApiError.badRequest('This server does not publish OAuth settings. Enter them by hand.');
+    await assertSafeModelUrl(found.authUrl, env.ALLOW_PRIVATE_MODEL_HOSTS);
+    await assertSafeModelUrl(found.tokenUrl, env.ALLOW_PRIVATE_MODEL_HOSTS);
+    if (!found.registrationUrl) { res.json({ registered: false, authUrl: found.authUrl, tokenUrl: found.tokenUrl, ...(found.scope ? { scope: found.scope } : {}) }); return; }
+    await assertSafeModelUrl(found.registrationUrl, env.ALLOW_PRIVATE_MODEL_HOSTS);
+    let client: { clientId: string; clientSecret?: string };
+    try { client = await registerClient(safeFetch, found.registrationUrl, body.redirectUri); } catch (error) { throw ApiError.badRequest(error instanceof Error ? error.message : 'Registration failed'); }
+    const rows = await db.query<ConnectorRow>(
+      `update public.connectors set oauth = $3, updated_at = now() where id = $1 and user_id = $2
+       returning id, name, transport, url, secret, oauth, enabled, created_at, updated_at`,
+      [params.id, currentUser(req).id, writeOAuth(secretBox, { authUrl: found.authUrl, tokenUrl: found.tokenUrl, clientId: client.clientId, ...(client.clientSecret ? { clientSecret: client.clientSecret } : {}), ...(found.scope ? { scope: found.scope } : {}) })]);
+    res.json({ registered: true, connector: toWire(rows[0]!, secretBox) });
   });
 
   router.post('/:id/oauth/start', validateZod({ params: idParams, body: oauthStartBody }), async (req, res) => {

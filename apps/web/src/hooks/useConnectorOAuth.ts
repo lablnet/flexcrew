@@ -18,6 +18,19 @@ export function useConnectorOAuth(connectorId: string, onUpdated: (connector: Co
 
   const save = useCallback((input: OAuthConfigInput) => run(async () => { onUpdated(await api.saveConnectorOAuth(connectorId, input)); }), [api, connectorId, onUpdated, run]);
 
+  /**
+   * Asks the server to find the provider's settings and register a client. Returns endpoints to prefill the form
+   * when the provider has no automatic registration.
+   */
+  const discover = useCallback(async (): Promise<{ authUrl: string; tokenUrl: string; scope?: string } | null> => {
+    let found: { authUrl: string; tokenUrl: string; scope?: string } | null = null;
+    await run(async () => {
+      const result = await api.discoverConnectorOAuth(connectorId, oauthRedirectUri(window.location.origin));
+      if (result.registered) onUpdated(result.connector); else found = { authUrl: result.authUrl, tokenUrl: result.tokenUrl, ...(result.scope ? { scope: result.scope } : {}) };
+    });
+    return found;
+  }, [api, connectorId, onUpdated, run]);
+
   /** Sends the browser to the provider; it returns to /oauth/callback. */
   const connect = useCallback(() => run(async () => {
     const { url } = await api.startConnectorOAuth(connectorId, oauthRedirectUri(window.location.origin));
@@ -26,5 +39,5 @@ export function useConnectorOAuth(connectorId: string, onUpdated: (connector: Co
 
   const disconnect = useCallback(() => run(async () => { await api.disconnectConnectorOAuth(connectorId); onUpdated(null); }), [api, connectorId, onUpdated, run]);
 
-  return { busy, error, save, connect, disconnect };
+  return { busy, error, save, discover, connect, disconnect };
 }

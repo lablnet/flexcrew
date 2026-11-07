@@ -38,6 +38,8 @@ export interface AgentLoopResult {
   text: string;
   /** True when the loop ended because it ran out of steps while the model still wanted tools. */
   exhausted: boolean;
+  /** Tokens used across every model call of the loop, when the provider reported them. */
+  usage?: { input: number; output: number };
 }
 
 /** Flattens LangChain content (string or blocks) to plain text. */
@@ -58,6 +60,9 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
   const byName = new Map(tools.map((entry) => [entry.tool.name, entry]));
   const messages: BaseMessage[] = [new SystemMessage(input.system), ...input.history];
 
+  const used = { input: 0, output: 0 };
+  const result = (text: string, exhausted: boolean): AgentLoopResult => ({ text, exhausted, ...(used.input || used.output ? { usage: { ...used } } : {}) });
+
   for (let step = 0; step < input.maxSteps; step += 1) {
     signal.throwIfAborted();
 
@@ -67,11 +72,14 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
       const text = textOf(chunk.content);
       if (text) hooks.onDelta(text);
     }
-    if (!aggregate) return { text: '', exhausted: false };
+    if (!aggregate) return result('', false);
+    const reported = (aggregate as AIMessage).usage_metadata;
+    used.input += reported?.input_tokens ?? 0;
+    used.output += reported?.output_tokens ?? 0;
 
     const text = textOf(aggregate.content);
     const calls = (aggregate as AIMessage).tool_calls ?? [];
-    if (!calls.length) return { text, exhausted: false };
+    if (!calls.length) return result(text, false);
 
     if (text.trim()) hooks.onInterimText(text);
     messages.push(new AIMessage({ content: aggregate.content, tool_calls: calls }));
@@ -96,5 +104,5 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
       messages.push(new ToolMessage({ content, tool_call_id: id, name: call.name }));
     }
   }
-  return { text: '', exhausted: true };
+  return result('', true);
 }

@@ -15,6 +15,8 @@ export interface ChatMessage {
   meta?: string;
   /** Provider:model captured for this reply, independent of the currently selected model. */
   model?: string;
+  /** Tokens the model used for this reply (all steps of the turn), when the provider reported them. */
+  usage?: { input: number; output: number };
   attachments?: MessageAttachment[];
   /** Id of the underlying user message; present when it can be edited. */
   sourceId?: string;

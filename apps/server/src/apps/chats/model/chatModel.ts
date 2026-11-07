@@ -22,6 +22,7 @@ export interface StoredMessage {
   content: string;
   timestamp: string;
   model?: string;
+  usage?: { input: number; output: number };
   /** Pairs a tool result with its activity label. */
   meta?: string;
   /** Files and images sent with a user message. `storedPath` is the attachment id (fetched via the attachments API). */
@@ -45,7 +46,7 @@ export interface AttachmentMeta { id: string; name: string; mime: string; kind: 
 
 interface MessageRow {
   id: string; role: StoredMessage['role']; kind: StoredMessage['kind'] | null; content: string;
-  meta: { model?: string; label?: string; attachments?: AttachmentMeta[]; modelText?: string }; created_at: Date;
+  meta: { model?: string; usage?: { input: number; output: number }; label?: string; attachments?: AttachmentMeta[]; modelText?: string }; created_at: Date;
 }
 
 /** Drops internal fields before a message leaves the API. */
@@ -61,7 +62,7 @@ const toChat = (row: ChatRow): Chat => ({
 
 const toMessage = (row: MessageRow): StoredMessage => ({
   id: row.id, role: row.role, ...(row.kind ? { kind: row.kind } : {}), content: row.content, timestamp: row.created_at.toISOString(),
-  ...(row.meta.model ? { model: row.meta.model } : {}), ...(row.meta.label ? { meta: row.meta.label } : {}),
+  ...(row.meta.model ? { model: row.meta.model } : {}), ...(row.meta.usage ? { usage: row.meta.usage } : {}), ...(row.meta.label ? { meta: row.meta.label } : {}),
   ...(row.meta.attachments?.length ? { attachments: row.meta.attachments.map((a) => ({ id: a.id, name: a.name, kind: a.kind, mimeType: a.mime, size: a.size, storedPath: a.id })) } : {}),
   ...(row.meta.modelText ? { modelText: row.meta.modelText } : {}),
 });
@@ -189,10 +190,10 @@ export async function listModelWindow(db: Queryable, userId: string, chatId: str
 /** Appends a message after the chat's current leaf and makes it the new leaf. Run inside a transaction. */
 export async function insertMessage(
   db: Queryable, userId: string, chatId: string,
-  message: { role: StoredMessage['role']; kind?: StoredMessage['kind']; content: string; model?: string; label?: string; attachments?: AttachmentMeta[]; modelText?: string },
+  message: { role: StoredMessage['role']; kind?: StoredMessage['kind']; content: string; model?: string; usage?: { input: number; output: number }; label?: string; attachments?: AttachmentMeta[]; modelText?: string },
 ): Promise<StoredMessage> {
   const meta = {
-    ...(message.model ? { model: message.model } : {}), ...(message.label ? { label: message.label } : {}),
+    ...(message.model ? { model: message.model } : {}), ...(message.usage ? { usage: message.usage } : {}), ...(message.label ? { label: message.label } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}), ...(message.modelText ? { modelText: message.modelText } : {}),
   };
   const rows = await db.query<MessageRow>(

@@ -370,7 +370,7 @@ export class RunService {
       const text = result.exhausted
         ? `I stopped after ${maxSteps} steps without finishing. Ask me to continue and I will pick up from here.`
         : result.text || '(The model returned an empty reply.)';
-      persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId });
+      persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId, ...(result.usage ? { usage: result.usage } : {}) });
     } catch (error) {
       if (run.abort.signal.aborted) status = 'cancelled';
       else {

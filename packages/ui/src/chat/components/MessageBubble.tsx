@@ -1,3 +1,4 @@
+import { formatTokenUsage } from '../lib/tokenUsage.js';
 import { UserMessageText } from './UserMessageText.js';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { MessageActions } from './MessageActions.js';
@@ -133,6 +134,9 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
               · {modelLabel ? modelLabel(message.model) : message.model.slice(message.model.indexOf(':') + 1)}
             </span>
+          )}
+          {message.role === 'assistant' && formatTokenUsage(message.usage) && (
+            <span aria-label="Tokens used" className="ml-2 font-normal text-subtle-dim">· {formatTokenUsage(message.usage)}</span>
           )}
           {supervisor && (
             <span className="ml-2 inline-flex items-center rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand-lighter ring-1 ring-brand/25">

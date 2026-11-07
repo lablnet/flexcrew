@@ -3,6 +3,7 @@ import { Check, Lock, Plug, Plus, Trash2 } from 'lucide-react';
 import { InlineError, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
 import { errorMessage, useLoader } from '../../hooks/useAsync.js';
+import { ConnectorOAuthForm } from './ConnectorOAuthForm.js';
 
 const PRESETS: ReadonlyArray<{ name: string; transport: 'http' | 'sse'; url: string; hint: string }> = [
   { name: 'GitHub MCP', transport: 'http', url: 'https://api.githubcopilot.com/mcp/', hint: 'Repos, PRs, issues, code search' },
@@ -13,7 +14,7 @@ const PRESETS: ReadonlyArray<{ name: string; transport: 'http' | 'sse'; url: str
 /** Settings → Connectors: Postgres-backed HTTP/SSE MCP connectors with encrypted tokens. */
 export function WebConnectorsSection() {
   const api = useApi();
-  const { data, loading, error, setData } = useLoader(() => api.listConnectors(), [api]);
+  const { data, loading, error, setData, reload } = useLoader(() => api.listConnectors(), [api]);
   const items = data ?? [];
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -21,6 +22,7 @@ export function WebConnectorsSection() {
   const [transport, setTransport] = useState<'http' | 'sse'>('http');
   const [actionError, setActionError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<Record<string, string>>({});
+  const [oauthOpen, setOauthOpen] = useState<string | null>(null);
 
   const probe = async (id: string) => {
     setTestResult((prev) => ({ ...prev, [id]: 'Testing…' }));
@@ -132,17 +134,22 @@ export function WebConnectorsSection() {
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
           <div className="divide-y divide-white/[0.06]">
             {items.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div key={item.id}>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="m-0 flex items-center gap-1.5 truncate text-sm font-medium text-white">
                     <span>{item.name}</span>
                     <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-subtle">{item.transport}</span>
-                    {item.hasSecret && <Lock className="h-3 w-3 text-emerald-400" />}
+                    {(item.hasSecret || item.oauth === 'connected') && <Lock className="h-3 w-3 text-emerald-400" />}
                   </p>
                   <p className="m-0 truncate font-mono text-xs text-subtle-dim">{item.url}</p>
                   {testResult[item.id] && <p className="m-0 mt-0.5 text-2xs text-brand-lighter">{testResult[item.id]}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  <button type="button" onClick={() => setOauthOpen(oauthOpen === item.id ? null : item.id)}
+                    className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-white hover:bg-white/10">
+                    OAuth
+                  </button>
                   <button type="button" onClick={() => void probe(item.id)}
                     className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-white hover:bg-white/10">
                     Test
@@ -155,6 +162,8 @@ export function WebConnectorsSection() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+              </div>
+              {oauthOpen === item.id && <ConnectorOAuthForm connector={item} onUpdated={(c) => c && setData(items.map((x) => x.id === c.id ? c : x))} onReload={() => void reload()} />}
               </div>
             ))}
           </div>

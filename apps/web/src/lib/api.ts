@@ -1,6 +1,6 @@
 import { env } from './env.js';
 import type {
-  Chat, ChatMessage, ConnectorRecord, DatasetRecord, DesignNode, DesignRecord, DiagramRecord, ExecResult,
+  Chat, ChatMessage, ConnectorRecord, DatasetRecord, OAuthConfigInput, DesignNode, DesignRecord, DiagramRecord, ExecResult,
   FileListing, HoldingRecord, MemoryRecord, ProjectRecord, ProviderId, ProviderKeyView, RaceResultItem,
   ScheduleRecord, SkillRecord, UserPreferences, Workspace,
 } from './types.js';
@@ -135,6 +135,10 @@ export class ApiClient {
   deleteSchedule = (id: string) => this.request<void>('DELETE', `/api/schedules/${id}`);
 
   // Connectors
+  saveConnectorOAuth = (id: string, input: OAuthConfigInput) => this.request<ConnectorRecord>('PUT', `/api/connectors/${id}/oauth`, input);
+  startConnectorOAuth = (id: string, redirectUri: string) => this.request<{ url: string }>('POST', `/api/connectors/${id}/oauth/start`, { redirectUri });
+  finishConnectorOAuth = (code: string, state: string) => this.request<{ connectorId: string }>('POST', '/api/connectors/oauth/callback', { code, state });
+  disconnectConnectorOAuth = (id: string) => this.request<void>('DELETE', `/api/connectors/${id}/oauth`);
   listConnectors = () => this.request<{ connectors: ConnectorRecord[] }>('GET', '/api/connectors').then((r) => r.connectors);
   createConnector = (input: { name: string; transport: 'http' | 'sse'; url: string; secret?: string }) =>
     this.request<ConnectorRecord>('POST', '/api/connectors', input);

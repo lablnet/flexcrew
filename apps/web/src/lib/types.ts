@@ -44,7 +44,7 @@ export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; 
 export interface DatasetRecord { id: string; name: string; description: string; columns: string[]; rows: Array<Record<string, string>>; createdAt: string; updatedAt: string }
 export interface HoldingRecord { id: string; symbol: string; shares: number; avgCost: number; price: number; currency: string; createdAt: string; updatedAt: string }
 export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; model: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }
-export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; enabled: boolean; createdAt: string; updatedAt: string }
+export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; oauth: 'none' | 'configured' | 'connected'; enabled: boolean; createdAt: string; updatedAt: string }
 export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
 export interface MemoryRecord { id: string; content: string; scope: 'global' | 'workspace'; createdAt: string; updatedAt: string }
 export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean; approvalMode: 'ask' | 'auto' }
@@ -62,3 +62,5 @@ export type RunEvent =
 
 /** An approval or question a run is waiting for the user to answer. */
 export interface Interaction { id: string; kind: 'approval' | 'question'; title: string; details?: string; options?: string[] }
+
+export interface OAuthConfigInput { authUrl: string; tokenUrl: string; clientId: string; clientSecret?: string; scope?: string }

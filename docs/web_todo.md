@@ -20,7 +20,8 @@ This list is what comes next.
 * [x] Scheduled tasks run the agent loop with an optional per-schedule model
 * [x] Approval cards (ask / auto) and `ask_multiple_choice`
 * [ ] Plan and Auto permission modes, "always allow" rules
-* [ ] OAuth for connectors, stdio connectors
+* [x] OAuth (code + PKCE) for connectors
+* [ ] OAuth discovery and dynamic client registration (stdio connectors are not possible on a shared server)
 * [x] Code dock: per-file revert, tests pane, agent plan in Tasks
 * [ ] Code dock: review comments, timeline, PR bar
 * [ ] DataHub browser extraction, Finance market data and scenarios, Design prototype and handoff

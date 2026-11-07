@@ -8,6 +8,7 @@ import { DataHubPage } from './pages/DataHubPage.js';
 import { DesignPage } from './pages/DesignPage.js';
 import { DiagramPage } from './pages/DiagramPage.js';
 import { FinancePage } from './pages/FinancePage.js';
+import { OAuthCallbackPage } from './pages/OAuthCallbackPage.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
 import { SchedulesPage } from './pages/SchedulesPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
@@ -37,6 +38,7 @@ export function App() {
             <Route path="/schedules" element={<SchedulesPage />} />
             <Route path="/workspaces" element={<WorkspacesPage />} />
             <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
+            <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
             <Route path="/settings" element={<SettingsPage email={auth.session?.user.email} onAccountDeleted={() => void auth.signOut()} />} />
           </Route>
         </Route>

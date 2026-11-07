@@ -2,6 +2,7 @@ import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import type { Database } from '../../../core/ports/database.js';
 import type { SecretBox } from '../../../core/ports/secretBox.js';
+import { currentAccessToken } from './oauth.js';
 import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 import type { AgentTool } from '../../runs/service/agentLoop.js';
@@ -11,6 +12,7 @@ interface ConnectorRow {
   name: string;
   url: string;
   secret: string | null;
+  oauth: string | null;
 }
 
 interface RemoteMcpTool {
@@ -37,7 +39,7 @@ export async function loadUserMcpTools(
   allowPrivate: boolean,
 ): Promise<AgentTool[]> {
   const connectors = await db.query<ConnectorRow>(
-    `select id, name, url, secret from public.connectors where user_id = $1 and enabled = true limit 10`,
+    `select id, name, url, secret, oauth from public.connectors where user_id = $1 and enabled = true limit 10`,
     [userId],
   ).catch(() => []);
 
@@ -50,7 +52,9 @@ export async function loadUserMcpTools(
     try {
       await assertSafeModelUrl(conn.url, allowPrivate);
       const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
-      if (conn.secret) headers.Authorization = `Bearer ${secretBox.decrypt(conn.secret)}`;
+      const oauthToken = await currentAccessToken(db, secretBox, safeFetch, conn.id, userId, conn.oauth);
+      if (oauthToken) headers.Authorization = `Bearer ${oauthToken}`;
+      else if (conn.secret) headers.Authorization = `Bearer ${secretBox.decrypt(conn.secret)}`;
 
       const listRes = await safeFetch(conn.url, {
         method: 'POST',

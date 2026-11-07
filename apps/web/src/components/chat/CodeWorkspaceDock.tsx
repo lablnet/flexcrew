@@ -26,7 +26,7 @@ const TABS: ReadonlyArray<readonly [DockTab, string]> = [
 interface TaskItem { id: string; text: string; done: boolean }
 
 /** Desktop-parity Code Workspace Dock: multi-tab Files + inline editor, Git Changes/Diff, Tasks, and Sandbox Terminal. */
-export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { workspaceId: string; onClose: () => void; /** The agent's latest task list (from its `update_todos` calls). */ agentTodos?: readonly AgentTodo[] }) {
+export function CodeWorkspaceDock({ workspaceId, onClose, onReview, agentTodos = [] }: { workspaceId: string; onClose: () => void; /** Sends a review comment to the chat. */ onReview?: (message: string) => boolean; /** The agent's latest task list (from its `update_todos` calls). */ agentTodos?: readonly AgentTodo[] }) {
   const api = useApi();
   const [tab, setTab] = useState<DockTab>('files');
   const [openTabs, setOpenTabs] = useState<string[]>([]);
@@ -132,7 +132,7 @@ export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { w
         </div>
       )}
 
-      {tab === 'changes' && <ChangesTab git={git} />}
+      {tab === 'changes' && <ChangesTab git={git} onReview={onReview} />}
 
       {tab === 'tests' && <TestsTab tests={tests} />}
 

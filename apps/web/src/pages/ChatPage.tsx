@@ -197,7 +197,7 @@ export function ChatPage() {
         />
       )}
       {canShowDock && page.dockOpen && !sideChatOpen && (
-        <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} agentTodos={latestAgentTodos(session.messages)} />
+        <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} onReview={page.onSend} agentTodos={latestAgentTodos(session.messages)} />
       )}
       <RaceDialog
         open={raceOpen}

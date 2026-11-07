@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { RefreshCw, Undo2 } from 'lucide-react';
 import { DiffBlock, EmptyState, InlineError } from '@flexcrew/ui';
+import { reviewMessage } from '../../lib/reviewComments.js';
 import type { GitChange } from '../../lib/gitStatus.js';
 import type { useGitChanges } from '../../hooks/useGitChanges.js';
 
 /** Changed files of the workspace with a diff for the selected one and a confirmed revert per file. */
-export function ChangesTab({ git }: { git: ReturnType<typeof useGitChanges> }) {
+export function ChangesTab({ git, onReview }: { git: ReturnType<typeof useGitChanges>; /** Sends a review comment to the chat; true when it was accepted. */ onReview?: (message: string) => boolean }) {
+  const [comment, setComment] = useState('');
   const [confirming, setConfirming] = useState<GitChange | null>(null);
   const selected = git.changes?.find((change) => change.path === git.selected) ?? null;
 
@@ -44,6 +46,13 @@ export function ChangesTab({ git }: { git: ReturnType<typeof useGitChanges> }) {
       </ul>
       {selected && git.diff && <DiffBlock filePath={selected.path} action="Edit" diffBody={git.diff} />}
       {selected && !git.diff && <p className="m-0 text-xs text-subtle">No textual diff for this file.</p>}
+      {selected && onReview && (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const text = reviewMessage(selected.path, comment, git.diff); if (text && onReview(text)) setComment(''); }}>
+          <input aria-label="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} placeholder={`Comment on ${selected.path} for the agent…`}
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand" />
+          <button type="submit" disabled={!comment.trim()} className="shrink-0 cursor-pointer rounded-md border-0 bg-brand px-2.5 py-1 text-xs font-medium text-brand-on disabled:opacity-40">Send to chat</button>
+        </form>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
+import { ListChecks, Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { latestAgentTodos } from '../lib/agentTodos.js';
@@ -72,6 +72,12 @@ export function ChatPage() {
               >
                 <MessageSquareDashed className="h-3.5 w-3.5" />
                 <span>Side Chat</span>
+              </button>
+              <button type="button" onClick={page.togglePlanMode} aria-pressed={page.planMode}
+                title="Plan mode: the agent investigates and proposes a plan without changing anything"
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition ${page.planMode ? 'border-brand/40 bg-brand/15 text-white' : 'border-white/10 bg-white/[0.04] text-subtle-light hover:bg-white/[0.08] hover:text-white'}`}>
+                <ListChecks className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Plan</span>
               </button>
               {session.chat?.id && session.messages.length > 0 && <ShareButton chatId={session.chat.id} />}
               {session.messages.length > 0 && (

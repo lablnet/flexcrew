@@ -26,6 +26,7 @@ import { buildWorkspaceTools } from './workspaceTools.js';
 import { buildStudioTools, STUDIO_MODES, STUDIO_PROMPTS, type StudioMode } from './studioTools.js';
 import { ALWAYS_ALLOW, ApprovalRules, canAlwaysAllow } from './approvalRules.js';
 import { InteractionService, APPROVED } from './interactions.js';
+import { PLAN_PROMPT, planModeTools } from './planMode.js';
 import { buildUserTools } from './userTools.js';
 import { buildWakeTool } from './wakeUps.js';
 import { buildWebTools } from './webTools.js';
@@ -115,7 +116,7 @@ const titleFrom = (message: string): string => {
   return line.length > 60 ? `${line.slice(0, 57)}…` : line;
 };
 
-export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: RunMode }
+export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: RunMode; plan?: boolean }
 
 export class RunService {
   private readonly interactions: InteractionService;
@@ -199,7 +200,7 @@ export class RunService {
         void this.refineTitle(user, chat.id, title, input.message, chatModel, run);
       }
       const history = await this.modelHistory(user, chatId, userMessage.id, content);
-      this.execute(run, user, chat.id, chat.workspaceId, modelId, chatModel, history, input.mode ?? 'chat').catch((error) => {
+      this.execute(run, user, chat.id, chat.workspaceId, modelId, chatModel, history, input.mode ?? 'chat', input.plan === true).catch((error) => {
         // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
         this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
         run.emit('error', { message: 'The run failed unexpectedly' });
@@ -308,7 +309,7 @@ export class RunService {
 
   private async execute(
     run: ActiveRun, user: AuthUser, chatId: string, workspaceId: string | null, modelId: string,
-    chatModel: Awaited<ReturnType<ModelFactory['create']>>, history: BaseMessage[], mode: RunMode,
+    chatModel: Awaited<ReturnType<ModelFactory['create']>>, history: BaseMessage[], mode: RunMode, plan = false,
   ): Promise<void> {
     const { chats, workspaces, sandbox, secretBox, allowPrivateHosts = false, manager, db, logger, maxSteps } = this.deps;
     const mcpTools = secretBox ? await loadUserMcpTools(db, secretBox, user.id, allowPrivateHosts) : [];
@@ -323,7 +324,8 @@ export class RunService {
       ...(isStudioMode(mode) ? [] : [buildWakeTool(db, user.id, chatId, modelId, mode)]),
       ...mcpTools,
     ];
-    const tools: AgentTool[] = [...baseTools, buildSubagentTool(chatModel, run.abort.signal, baseTools)];
+    const allTools: AgentTool[] = [...baseTools, buildSubagentTool(chatModel, run.abort.signal, baseTools)];
+    const tools = plan ? planModeTools(allTools) : allTools;
     let status: 'completed' | 'failed' | 'cancelled' = 'completed';
     let failure: string | null = null;
     // Text streamed since the last persisted message; saved if the run stops midway.
@@ -353,7 +355,7 @@ export class RunService {
       const result = await runAgentLoop({
         model: chatModel,
         tools,
-        system: SYSTEM_PROMPT + MODE_PROMPTS[mode] + (workspaceId ? WORKSPACE_PROMPT : '') + customSystem + memoryBlock,
+        system: SYSTEM_PROMPT + MODE_PROMPTS[mode] + (plan ? PLAN_PROMPT : '') + (workspaceId ? WORKSPACE_PROMPT : '') + customSystem + memoryBlock,
         history,
         signal: run.abort.signal,
         maxSteps: prefs?.max_steps ?? maxSteps,

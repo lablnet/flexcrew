@@ -37,6 +37,7 @@ export function useChatPage() {
     onChanged: () => void chatList.refresh(),
     onCreated: (id) => { queue.rekey(NEW_CHAT, id); rekeyTurnTimer(NEW_CHAT, id); navigate(`/c/${id}`, { replace: true }); },
   });
+  const [planMode, setPlanMode] = useState(false);
   const attachments = useAttachments();
   const choice = useModelChoice(keys.keys, session.chat?.model);
   const workspace = useWorkspaceChoice(session.chat, workspaces.data ?? [], chatId, (id) => void api.updateChat(chatId!, { workspaceId: id }).then(() => session.refreshChat()));
@@ -60,7 +61,7 @@ export function useChatPage() {
   const dispatch = async (message: QueuedMessage<string>): Promise<SendOutcome> => {
     if (!choice.model || !choice.complete) return 'not-started';
     const expanded = expandSkillMentions(message.text, skills.data ?? []);
-    const id = await session.send(expanded, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments], mode });
+    const id = await session.send(expanded, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments], mode, plan: planMode });
     return id ? 'started' : 'not-started';
   };
 
@@ -140,6 +141,8 @@ export function useChatPage() {
   return {
     title,
     mode,
+    planMode,
+    togglePlanMode: () => setPlanMode((on) => !on),
     skills: (skills.data ?? []).filter((s) => s.enabled),
     notice,
     clearNotice: () => setNotice(null),

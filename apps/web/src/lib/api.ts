@@ -74,7 +74,7 @@ export class ApiClient {
     this.request<{ imported: number; chats: Chat[] }>('POST', '/api/chats/import', { conversations });
 
   // Runs
-  startRun = (chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork' }) =>
+  startRun = (chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork'; plan?: boolean }) =>
     this.request<{ runId: string; userMessage: ChatMessage }>('POST', `/api/chats/${chatId}/runs`, input);
   selectVersion = (chatId: string, forkId: string, index: number) =>
     this.request<{ messages: ChatMessage[] }>('POST', `/api/chats/${chatId}/versions`, { forkId, index }).then((r) => r.messages);

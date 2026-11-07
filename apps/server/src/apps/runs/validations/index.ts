@@ -9,6 +9,8 @@ export const startRunBody = z.object({
   model: z.string().trim().min(3).max(200).optional(),
   /** Replace this earlier user message with `message` (creates a new version of it). */
   editMessageId: z.uuid().optional(),
+  /** Plan mode: the agent gets only tools that change nothing and replies with a plan. */
+  plan: z.boolean().optional(),
   /** Ids from `POST /api/attachments`, sent along with the message. */
   attachmentIds: z.array(z.uuid()).max(5).optional(),
   /** Optional agent mode to adapt the system prompt. */

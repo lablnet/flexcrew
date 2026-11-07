@@ -141,6 +141,7 @@ export function useChatPage() {
   return {
     title,
     mode,
+    chats: chatList.chats,
     planMode,
     togglePlanMode: () => setPlanMode((on) => !on),
     skills: (skills.data ?? []).filter((s) => s.enabled),

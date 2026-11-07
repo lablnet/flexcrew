@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { ListChecks, Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
+import { Columns2, ListChecks, Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { latestAgentTodos } from '../lib/agentTodos.js';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
 import { useWakeUp } from '../hooks/useWakeUp.js';
 import { PendingInteractions } from '../components/chat/PendingInteractions.js';
+import { BesideChatPanel } from '../components/chat/BesideChatPanel.js';
 import { ShareButton } from '../components/chat/ShareButton.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
@@ -23,6 +24,7 @@ export function ChatPage() {
   const keys = useProviderKeys();
   const [sideChatOpen, setSideChatOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
+  const [besideOpen, setBesideOpen] = useState(false);
   const { session, choice, workspace, attachments } = page;
   const reloadAfterSummary = useCallback(() => void session.reloadMessages(), [session.reloadMessages]);
   const voiceAssist = useVoiceAssist(choice.model, session.chat?.id, reloadAfterSummary);
@@ -60,6 +62,18 @@ export function ChatPage() {
               >
                 <Flag className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Race</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBesideOpen((open) => !open)}
+                title="Show another chat beside this one"
+                aria-label="Toggle chat beside"
+                className={`hidden cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition lg:inline-flex ${
+                  besideOpen ? 'border-brand/40 bg-brand/15 text-white' : 'border-white/10 bg-white/[0.04] text-subtle-light hover:bg-white/[0.08] hover:text-white'
+                }`}
+              >
+                <Columns2 className="h-3.5 w-3.5" />
+                <span>Beside</span>
               </button>
               <button
                 type="button"
@@ -196,7 +210,8 @@ export function ChatPage() {
           onClose={() => setSideChatOpen(false)}
         />
       )}
-      {canShowDock && page.dockOpen && !sideChatOpen && (
+      {besideOpen && !sideChatOpen && <BesideChatPanel chats={page.chats} currentId={session.chat?.id} onClose={() => setBesideOpen(false)} />}
+      {canShowDock && page.dockOpen && !sideChatOpen && !besideOpen && (
         <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} onReview={page.onSend} agentTodos={latestAgentTodos(session.messages)} />
       )}
       <RaceDialog

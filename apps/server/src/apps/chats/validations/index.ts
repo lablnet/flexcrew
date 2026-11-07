@@ -33,3 +33,4 @@ export type ListQuery = z.infer<typeof listQuery>;
 export type CreateChatBody = z.infer<typeof createChatBody>;
 export type UpdateChatBody = z.infer<typeof updateChatBody>;
 export type ImportChatsBody = z.infer<typeof importChatsBody>;
+export const forkBody = z.object({ messageId: z.uuid() });

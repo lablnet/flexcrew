@@ -67,6 +67,7 @@ export class ApiClient {
   getChat = (id: string) => this.request<{ chat: Chat; messages: ChatMessage[] }>('GET', `/api/chats/${id}`);
   updateChat = (id: string, patch: Partial<Pick<Chat, 'title' | 'pinned' | 'archived' | 'model' | 'workspaceId'>>) => this.request<Chat>('PATCH', `/api/chats/${id}`, patch);
   deleteChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}`);
+  forkChat = (id: string, messageId: string) => this.request<Chat>('POST', `/api/chats/${id}/fork`, { messageId });
   chatShare = (id: string) => this.request<{ share: { token: string } | null }>('GET', `/api/chats/${id}/share`);
   shareChat = (id: string) => this.request<{ token: string }>('POST', `/api/chats/${id}/share`);
   unshareChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}/share`);

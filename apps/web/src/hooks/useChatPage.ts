@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { errorMessage } from './useAsync.js';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { rekeyTurnTimer, useMessageQueue, usePersistedFlag, useTheme, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
 import type { ShellContext } from '../components/layout/AppShell.js';
@@ -142,6 +143,11 @@ export function useChatPage() {
     title,
     mode,
     chats: chatList.chats,
+    fork: async (messageId: string) => {
+      if (!chatId) return;
+      try { const forked = await api.forkChat(chatId, messageId); await chatList.refresh(); navigate(`/c/${forked.id}`); }
+      catch (error) { setNotice(errorMessage(error)); }
+    },
     planMode,
     togglePlanMode: () => setPlanMode((on) => !on),
     skills: (skills.data ?? []).filter((s) => s.enabled),

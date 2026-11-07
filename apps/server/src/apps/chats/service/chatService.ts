@@ -61,6 +61,24 @@ export class ChatService {
     });
   }
 
+  /**
+   * A new chat holding this chat's conversation up to and including `messageId` (a message on the active path).
+   * Words only: files sent with messages stay with the original chat.
+   */
+  async fork(userId: string, chatId: string, messageId: string): Promise<Chat> {
+    const source = await this.require(userId, chatId);
+    const path = await listMessages(this.db, userId, chatId);
+    const end = path.findIndex((m) => m.id === messageId);
+    if (end < 0) throw ApiError.notFound('Message not found');
+    return this.db.transaction(async (tx) => {
+      const chat = await createChat(tx, userId, { title: `Fork of ${source.title}`.slice(0, 120), model: source.model, workspaceId: source.workspaceId });
+      for (const m of path.slice(0, end + 1)) {
+        await insertMessage(tx, userId, chat.id, { role: m.role, ...(m.kind ? { kind: m.kind } : {}), content: m.content, ...(m.model ? { model: m.model } : {}), ...(m.usage ? { usage: m.usage } : {}), ...(m.meta ? { label: m.meta } : {}) });
+      }
+      return chat;
+    });
+  }
+
   messages(userId: string, chatId: string): Promise<StoredMessage[]> { return listMessages(this.db, userId, chatId); }
 
   /** The newest messages that fit a character budget, for building model history without loading the whole chat. */

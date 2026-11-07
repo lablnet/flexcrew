@@ -6,6 +6,7 @@ import { latestAgentTodos } from '../lib/agentTodos.js';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
 import { useWakeUp } from '../hooks/useWakeUp.js';
 import { PendingInteractions } from '../components/chat/PendingInteractions.js';
+import { ShareButton } from '../components/chat/ShareButton.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
 import { RaceDialog } from '../components/chat/RaceDialog.js';
@@ -72,6 +73,7 @@ export function ChatPage() {
                 <MessageSquareDashed className="h-3.5 w-3.5" />
                 <span>Side Chat</span>
               </button>
+              {session.chat?.id && session.messages.length > 0 && <ShareButton chatId={session.chat.id} />}
               {session.messages.length > 0 && (
                 <button
                   type="button"

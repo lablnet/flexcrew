@@ -67,6 +67,9 @@ export class ApiClient {
   getChat = (id: string) => this.request<{ chat: Chat; messages: ChatMessage[] }>('GET', `/api/chats/${id}`);
   updateChat = (id: string, patch: Partial<Pick<Chat, 'title' | 'pinned' | 'archived' | 'model' | 'workspaceId'>>) => this.request<Chat>('PATCH', `/api/chats/${id}`, patch);
   deleteChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}`);
+  chatShare = (id: string) => this.request<{ share: { token: string } | null }>('GET', `/api/chats/${id}/share`);
+  shareChat = (id: string) => this.request<{ token: string }>('POST', `/api/chats/${id}/share`);
+  unshareChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}/share`);
   importChats = (conversations: Array<{ title: string; messages: Array<{ role: 'user' | 'assistant'; content: string }> }>) =>
     this.request<{ imported: number; chats: Chat[] }>('POST', '/api/chats/import', { conversations });
 
@@ -197,4 +200,14 @@ export class ApiClient {
     this.request<{ text: string; steps: string[] }>('POST', '/api/quick/studio', input);
   quickRace = (input: { prompt: string; models: string[] }) =>
     this.request<{ results: RaceResultItem[] }>('POST', '/api/quick/race', input).then((r) => r.results);
+}
+
+export interface SharedChat { title: string; sharedAt: string; messages: ChatMessage[] }
+
+/** The anonymous read of a shared chat: no token, no session. */
+export async function fetchSharedChat(token: string, baseUrl: string = env.apiUrl): Promise<SharedChat> {
+  const response = await fetch(`${baseUrl}/api/shared/${encodeURIComponent(token)}`);
+  if (response.status === 404) throw new ApiRequestError('This link does not exist or was turned off.', 404, 'not_found');
+  if (!response.ok) throw new ApiRequestError(`Request failed (${response.status})`, response.status);
+  return (await response.json()) as SharedChat;
 }

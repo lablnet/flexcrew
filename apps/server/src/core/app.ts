@@ -25,6 +25,7 @@ import { createWorkspaceRouter, createWorkspaceService } from '../apps/workspace
 import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
+import { createSharedRouter } from '../apps/chats/routes/sharedRouter.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { requireAuth } from './middleware/requireAuth.js';
 
@@ -67,6 +68,7 @@ export function createApplication(container: Container): CreatedApp {
 
   const workspaceService = createWorkspaceService(container);
   const runs = createRunsModule(container, workspaceService);
+  app.use('/api/shared', createSharedRouter(container));
   const api = Router();
   // Keyed by IP and placed before token verification, so floods of bad or missing tokens are throttled too.
   api.use(rateLimit({ windowMs: 60_000, max: env.PRE_AUTH_RATE_LIMIT_PER_MINUTE, key: (req) => req.ip ?? 'unknown' }));

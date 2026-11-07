@@ -8,6 +8,7 @@ import { DataHubPage } from './pages/DataHubPage.js';
 import { DesignPage } from './pages/DesignPage.js';
 import { DiagramPage } from './pages/DiagramPage.js';
 import { FinancePage } from './pages/FinancePage.js';
+import { SharedChatPage } from './pages/SharedChatPage.js';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
 import { SchedulesPage } from './pages/SchedulesPage.js';
@@ -26,6 +27,7 @@ export function App() {
         <Route path="/login" element={<AuthPage mode="login" auth={auth} />} />
         <Route path="/signup" element={<AuthPage mode="signup" auth={auth} />} />
         <Route path="/reset-password" element={<AuthPage mode="reset" auth={auth} />} />
+        <Route path="/s/:token" element={<SharedChatPage />} />
         <Route element={<RequireAuth auth={auth} />}>
           <Route element={<AppShell auth={auth} />}>
             <Route path="/" element={<ChatPage />} />

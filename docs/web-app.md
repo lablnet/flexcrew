@@ -30,7 +30,7 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 |---|---|
 | Auth | Supabase signup/login and a full password-reset flow (email link → “Choose a new password”) in the browser; the API verifies JWTs against the project JWKS (no per-request network call) |
 | Account | Display name, export all my data (JSON), delete account (files, rows and identity) |
-| Chats | Create, rename, pin, archive, delete, full-text search, history persisted in Postgres |
+| Chats | Create, rename, pin, archive, delete, full-text search, history persisted in Postgres, read-only share link (`/s/<token>`, messages only, can be turned off; `chat_shares`) |
 | Editing | Edit a sent message into a new version, flip between versions (“‹ 2 / 3 ›”), Retry creates a new version of the prompt |
 | Attachments | Images (sent to vision models) and text files (inlined) with magic-byte checks, quotas, owner-only download |
 | Runs | Streaming replies over SSE, tool steps, cancel, resume after reload, history trimming to a budget, one run per chat, a running turn timer with "Took 1m 05s" afterwards (see `docs/desktop_modes.md`, Turn timer) |

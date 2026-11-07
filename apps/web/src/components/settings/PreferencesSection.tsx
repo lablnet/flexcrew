@@ -4,7 +4,8 @@ import { InlineError, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
 import { useUsageToday } from '../../hooks/useUsageToday.js';
 import { useApprovalRules } from '../../hooks/useApprovalRules.js';
-import { approvalRuleLabel } from '../../lib/approvalRules.js';
+import { APPROVAL_MODES, approvalRuleLabel } from '../../lib/approvalRules.js';
+import type { UserPreferences } from '../../lib/types.js';
 import { errorMessage, useLoader } from '../../hooks/useAsync.js';
 
 /** Settings → Agent & generation: Postgres-backed custom system prompt, max tool steps, and privacy defaults. */
@@ -16,7 +17,7 @@ export function PreferencesSection() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [maxSteps, setMaxSteps] = useState(12);
   const [autoTitleEnabled, setAutoTitleEnabled] = useState(true);
-  const [approvalMode, setApprovalMode] = useState<'ask' | 'auto'>('ask');
+  const [approvalMode, setApprovalMode] = useState<UserPreferences['approvalMode']>('ask');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -89,12 +90,15 @@ export function PreferencesSection() {
             <input type="checkbox" checked={autoTitleEnabled} onChange={(e) => { setAutoTitleEnabled(e.target.checked); setSaved(false); }} className="h-4 w-4 accent-brand" />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">
             <span>
-              Ask before changing things
-              <span className="block text-xs font-normal text-muted-foreground">Confirm file writes and deletes, sandbox commands and connector calls in the chat. Turn off to let the agent run them without asking.</span>
+              Approvals
+              <span className="block text-xs font-normal text-muted-foreground">{APPROVAL_MODES.find((m) => m.value === approvalMode)?.hint}</span>
             </span>
-            <input type="checkbox" checked={approvalMode === 'ask'} onChange={(e) => { setApprovalMode(e.target.checked ? 'ask' : 'auto'); setSaved(false); }} className="h-4 w-4 accent-brand" />
+            <select aria-label="Approvals" value={approvalMode} onChange={(e) => { setApprovalMode(e.target.value as UserPreferences['approvalMode']); setSaved(false); }}
+              className="rounded-lg border border-white/10 bg-surface-input px-2 py-1.5 text-xs text-white outline-none">
+              {APPROVAL_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
           </label>
 
           {usage && <p className="m-0 text-xs text-subtle-light" aria-label="Token use today">{usage}</p>}

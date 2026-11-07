@@ -28,6 +28,7 @@ import { ALWAYS_ALLOW, ApprovalRules, canAlwaysAllow } from './approvalRules.js'
 import { InteractionService, APPROVED } from './interactions.js';
 import { SteeringService } from './steering.js';
 import { UsageMeter } from './usageMeter.js';
+import { mayRunWithoutAsking } from './autoApproval.js';
 import { PLAN_PROMPT, planModeTools } from './planMode.js';
 import { buildUserTools } from './userTools.js';
 import { buildWakeTool } from './wakeUps.js';
@@ -356,7 +357,7 @@ export class RunService {
 
     try {
       // Load user's custom preferences and saved memories (gracefully ignored if tables don't exist in older test DBs).
-      const [prefs] = await db.query<{ system_prompt: string; max_steps: number; approval_mode: 'ask' | 'auto' }>(
+      const [prefs] = await db.query<{ system_prompt: string; max_steps: number; approval_mode: 'ask' | 'smart' | 'auto' }>(
         `select system_prompt, max_steps, approval_mode from public.user_preferences where user_id = $1`,
         [user.id],
       ).catch(() => []);
@@ -375,8 +376,9 @@ export class RunService {
         signal: run.abort.signal,
         maxSteps: prefs?.max_steps ?? maxSteps,
         hooks: {
-          ...((prefs?.approval_mode ?? 'ask') === 'ask' ? {
-            confirm: async (call: { name: string; label: string; details: string }) => {
+          ...((prefs?.approval_mode ?? 'ask') !== 'auto' ? {
+            confirm: async (call: { name: string; label: string; details: string; input: Record<string, unknown> }) => {
+              if (prefs?.approval_mode === 'smart' && mayRunWithoutAsking(call.name, call.input)) return true;
               if (await rules.has(user.id, call.name)) return true;
               const answer = await interactions.ask(ctx, { kind: 'approval', title: call.label, details: call.details, ...(canAlwaysAllow(call.name) ? { allowAlways: true } : {}) });
               if (answer === ALWAYS_ALLOW) { await rules.add(user.id, call.name).catch(() => undefined); return true; }

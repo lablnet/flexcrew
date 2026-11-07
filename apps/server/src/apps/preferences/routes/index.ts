@@ -10,7 +10,7 @@ interface PrefsRow {
   max_steps: number;
   private_mode_default: boolean;
   auto_title_enabled: boolean;
-  approval_mode: 'ask' | 'auto';
+  approval_mode: 'ask' | 'smart' | 'auto';
   updated_at: Date | string;
 }
 
@@ -27,7 +27,7 @@ const updateBody = z.object({
   maxSteps: z.number().int().min(1).max(50).optional(),
   privateModeDefault: z.boolean().optional(),
   autoTitleEnabled: z.boolean().optional(),
-  approvalMode: z.enum(['ask', 'auto']).optional(),
+  approvalMode: z.enum(['ask', 'smart', 'auto']).optional(),
 });
 
 /** Per-user agent & generation preferences (`/api/preferences`). */

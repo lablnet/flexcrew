@@ -47,7 +47,7 @@ export interface ScheduleRecord { id: string; name: string; cron: string; prompt
 export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; oauth: 'none' | 'configured' | 'connected'; enabled: boolean; createdAt: string; updatedAt: string }
 export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
 export interface MemoryRecord { id: string; content: string; scope: 'global' | 'workspace'; createdAt: string; updatedAt: string }
-export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean; approvalMode: 'ask' | 'auto' }
+export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean; approvalMode: 'ask' | 'smart' | 'auto' }
 export interface ProjectRecord { id: string; name: string; description: string; instructions: string; createdAt: string; updatedAt: string }
 export interface RaceResultItem { model: string; text: string; durationMs: number; error: string | null }
 

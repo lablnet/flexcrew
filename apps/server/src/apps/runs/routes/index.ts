@@ -10,7 +10,8 @@ import { createRunController } from '../controllers/runController.js';
 import { RunEventPersister } from '../service/runPersistence.js';
 import { RunManager } from '../service/runManager.js';
 import { RunSupervisor } from '../service/runSupervisor.js';
-import { RunService } from '../service/runService.js';
+import { RunService, type StartRunInput } from '../service/runService.js';
+import { WAKE_PREFIX, WakeUpSupervisor } from '../service/wakeUps.js';
 import { chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
 
 export interface RunsModule {
@@ -18,6 +19,7 @@ export interface RunsModule {
   router: Router;
   manager: RunManager;
   supervisor: RunSupervisor;
+  wakeups: WakeUpSupervisor;
 }
 
 export function createRunsModule(container: Container, workspaceService = createWorkspaceService(container)): RunsModule {
@@ -47,10 +49,15 @@ export function createRunsModule(container: Container, workspaceService = create
   router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE }), validateZod({ params: chatParams, body: startRunBody }), c.start);
   router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
   router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
+  router.get('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.wakeUp);
+  router.delete('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.cancelWakeUp);
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);
   router.get('/runs/:runId/events', validateZod({ params: runParams, query: eventsQuery }), c.events);
   router.post('/runs/:runId/interactions/:interactionId', validateZod({ params: interactionParams, body: interactionBody }), c.answer);
   router.post('/runs/:runId/cancel', validateZod({ params: runParams }), c.cancel);
   const supervisor = new RunSupervisor(container.db, manager, container.logger, [() => attachmentService.purgeUnsent(24)]);
-  return { router, manager, supervisor };
+  const wakeups = new WakeUpSupervisor(container.db, container.logger, async (wake) => {
+    await service.start({ id: wake.user_id, email: null }, wake.chat_id, { message: `${WAKE_PREFIX} ${wake.note}`, model: wake.model, mode: wake.mode as StartRunInput['mode'] });
+  });
+  return { router, manager, supervisor, wakeups };
 }

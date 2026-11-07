@@ -31,7 +31,7 @@ const write = (res: Response, event: RunEvent): void => {
 
 export function createRunController(
   service: RunService, manager: RunManager, chats: ChatService,
-): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion' | 'compact' | 'answer', RequestHandler> {
+): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion' | 'compact' | 'answer' | 'wakeUp' | 'cancelWakeUp', RequestHandler> {
   return {
     start: async (req, res) => {
       const { params, body } = getValidated<ChatParams, unknown, StartRunBody>(req);
@@ -42,6 +42,17 @@ export function createRunController(
     answer: async (req, res) => {
       const { params, body } = getValidated<{ runId: string; interactionId: string }, unknown, { answer: string }>(req);
       await service.answerInteraction(currentUser(req), params.runId, params.interactionId, body.answer);
+      res.status(204).end();
+    },
+
+    wakeUp: async (req, res) => {
+      const { params } = getValidated<ChatParams>(req);
+      res.json({ wakeUp: await service.pendingWakeUp(currentUser(req), params.chatId) });
+    },
+
+    cancelWakeUp: async (req, res) => {
+      const { params } = getValidated<ChatParams>(req);
+      await service.cancelWakeUp(currentUser(req), params.chatId);
       res.status(204).end();
     },
 

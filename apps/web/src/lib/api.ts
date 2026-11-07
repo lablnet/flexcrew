@@ -181,6 +181,8 @@ export class ApiClient {
   // Quick (Side Chat / Private Mode / Race)
   quickChat = (input: { model: string; message: string; system?: string }) =>
     this.request<{ text: string; durationMs: number }>('POST', '/api/quick/chat', input);
+  getWakeUp = (chatId: string) => this.request<{ wakeUp: { id: string; note: string; dueAt: string } | null }>('GET', `/api/chats/${chatId}/wakeup`).then((r) => r.wakeUp);
+  cancelWakeUp = (chatId: string) => this.request<void>('DELETE', `/api/chats/${chatId}/wakeup`);
   answerInteraction = (runId: string, interactionId: string, answer: string) =>
     this.request<void>('POST', `/api/runs/${runId}/interactions/${interactionId}`, { answer });
   compactChat = (chatId: string, model?: string) =>

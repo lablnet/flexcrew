@@ -49,7 +49,7 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 
 - Workspace files and the sandbox `run_command` (when a workspace is attached).
 - `web_search` and `read_url` (`webTools.ts`: public addresses only, checked at connect time, results marked as untrusted).
-- `ask_multiple_choice` (a question card in the chat).
+- `ask_multiple_choice` (a question card in the chat) and `wake_me_later` (1-60 minutes; one waiting per chat, at most 5 wake-ups per chat per 6 hours; `chat_wakeups` table, claimed by whichever instance's `WakeUpSupervisor` sees it first; the chat shows a banner with Cancel).
 - `save_memory` / `read_memory` / `delete_memory`, `list_skills` / `use_skill`, `update_todos` (`userTools.ts`, scoped to the user in server code).
 - Remote MCP tools from Settings → Connectors (guarded fetch).
 - `spawn_subagent`: a specialist with read-only tools and a step budget.

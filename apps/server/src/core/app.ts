@@ -105,8 +105,10 @@ export function createApplication(container: Container): CreatedApp {
   const scheduleSupervisor = new ScheduleSupervisor(container);
   runs.supervisor.start();
   scheduleSupervisor.start();
+  runs.wakeups.start();
   return { app, supervisor: runs.supervisor, shutdown: async () => {
       scheduleSupervisor.stop();
+      runs.wakeups.stop();
       runs.supervisor.stop();
       runs.manager.abortAll();
       // Aborted runs still save their partial reply and status; wait for that before the database closes.

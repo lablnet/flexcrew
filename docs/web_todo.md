@@ -25,7 +25,8 @@ This list is what comes next.
 * [ ] Code dock: review comments, timeline, PR bar
 * [ ] DataHub browser extraction, Finance market data and scenarios, Design prototype and handoff
 * [ ] Voice call tasks and call summaries
-* [ ] Wake-ups, background tasks
+* [x] Wake-ups (`wake_me_later`)
+* [ ] Background commands that outlive a call
 
 ## Product
 

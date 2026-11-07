@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { latestAgentTodos } from '../lib/agentTodos.js';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
+import { useWakeUp } from '../hooks/useWakeUp.js';
 import { PendingInteractions } from '../components/chat/PendingInteractions.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
@@ -22,6 +23,7 @@ export function ChatPage() {
   const [sideChatOpen, setSideChatOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
   const { session, choice, workspace, attachments } = page;
+  const wakeUp = useWakeUp(session.chat?.id, session.processing);
   const HeaderIcon = page.mode === 'code' ? Code2 : page.mode === 'cowork' ? Sparkles : MessageSquare;
   const canShowDock = Boolean(workspace.value);
 
@@ -142,6 +144,15 @@ export function ChatPage() {
         </div>
 
         <PendingInteractions items={session.interactions} onAnswer={(id, answer) => void session.answerInteraction(id, answer)} />
+
+        {wakeUp.wakeUp && (
+          <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-4 pb-2">
+            <span role="status" className="min-w-0 truncate rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-subtle-light" title={wakeUp.wakeUp.note}>
+              Waking at {new Date(wakeUp.wakeUp.dueAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: {wakeUp.wakeUp.note}
+            </span>
+            <button type="button" onClick={() => void wakeUp.cancel()} className="shrink-0 cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-white hover:bg-white/10">Cancel</button>
+          </div>
+        )}
 
         {page.notice && (
           <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-4 pb-2">

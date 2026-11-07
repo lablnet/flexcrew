@@ -64,6 +64,6 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 - Code dock: Changes lists changed files with per-file diff and a confirmed revert, Tests runs a command in the sandbox and keeps the last 10 results, Tasks shows the agent's plan above a local checklist (all through the sandbox, no review comments, timeline or PR bar).
 - DataHub has no browser extraction or templates; Finance has holdings and FX only (no market-data providers, risk, scenarios); Design has no prototype/motion/handoff exports.
 - Connectors: Bearer tokens or OAuth 2.0 authorization code with PKCE (you enter the provider's authorization and token URLs and client; no dynamic client registration or discovery), over HTTP/SSE only (no stdio servers, which cannot run on a shared server). Tokens are encrypted and refreshed before they expire.
-- Voice calls do not start tasks or summarize calls.
+- Voice calls (OpenAI Realtime) can start a task in a new chat through `run_flexcrew_task` and leave a summary in the chat they began in (`POST /api/runs/chats/:chatId/call-summary`, calls of 4+ lines). The Cascade engine does not start tasks.
 - Rate limits are per instance; `SECRETS_MASTER_KEY` rotation is not implemented.
 - Chat title is the first message (no LLM-generated titles); no per-message token/cost display.

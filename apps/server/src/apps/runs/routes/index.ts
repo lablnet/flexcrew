@@ -12,7 +12,7 @@ import { RunManager } from '../service/runManager.js';
 import { RunSupervisor } from '../service/runSupervisor.js';
 import { RunService, type StartRunInput } from '../service/runService.js';
 import { WAKE_PREFIX, WakeUpSupervisor } from '../service/wakeUps.js';
-import { chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
+import { callSummaryBody, chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
 
 export interface RunsModule {
   /** Mounted at `/api`: `POST /chats/:chatId/runs`, `GET /runs/:runId/events`, `POST /runs/:runId/cancel`. */
@@ -49,6 +49,7 @@ export function createRunsModule(container: Container, workspaceService = create
   router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE }), validateZod({ params: chatParams, body: startRunBody }), c.start);
   router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
   router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
+  router.post('/chats/:chatId/call-summary', validateZod({ params: chatParams, body: callSummaryBody }), c.callSummary);
   router.get('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.wakeUp);
   router.delete('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.cancelWakeUp);
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
@@ -13,16 +13,19 @@ import { SideChatPanel } from '../components/chat/SideChatPanel.js';
 import { VoiceCallOverlay } from '../components/voice/VoiceCallOverlay.js';
 import { useChatPage } from '../hooks/useChatPage.js';
 import { useProviderKeys } from '../hooks/useProviderKeys.js';
+import { useVoiceAssist } from '../hooks/useVoiceAssist.js';
 import { useVoiceCall } from '../hooks/useVoiceCall.js';
 
 /** A conversation, or the empty "new chat" screen when there is no chat id yet. */
 export function ChatPage() {
   const page = useChatPage();
   const keys = useProviderKeys();
-  const voiceCall = useVoiceCall({ onCascadeSend: page.onSend });
   const [sideChatOpen, setSideChatOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
   const { session, choice, workspace, attachments } = page;
+  const reloadAfterSummary = useCallback(() => void session.reloadMessages(), [session.reloadMessages]);
+  const voiceAssist = useVoiceAssist(choice.model, session.chat?.id, reloadAfterSummary);
+  const voiceCall = useVoiceCall({ onCascadeSend: page.onSend, ...voiceAssist });
   const wakeUp = useWakeUp(session.chat?.id, session.processing);
   const HeaderIcon = page.mode === 'code' ? Code2 : page.mode === 'cowork' ? Sparkles : MessageSquare;
   const canShowDock = Boolean(workspace.value);

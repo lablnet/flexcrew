@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApi } from './useApi.js';
 import { errorMessage } from './useAsync.js';
+import { functionResultMessages, noticeMessages, parseFunctionCall, taskFrom } from '../lib/voiceTasks.js';
 
 export type CallEngine = 'openai-realtime' | 'cascade';
 export type CallPhase = 'idle' | 'connecting' | 'live' | 'error';
@@ -14,6 +15,10 @@ export interface CallTranscriptLine {
 interface UseVoiceCallOptions {
   /** Fallback text sender when running in Cascade mode (works with any BYOK model). */
   onCascadeSend?: (text: string) => boolean;
+  /** Starts a task in a new chat for the voice model; `finished` resolves with the result text when it is done. */
+  onStartTask?: (task: string) => Promise<{ title: string; finished: Promise<string> }>;
+  /** Called when a call ends, with what was said, so the chat it started in can get a summary. */
+  onCallEnded?: (transcript: CallTranscriptLine[]) => void;
 }
 
 /**
@@ -40,6 +45,10 @@ export function useVoiceCall(options: UseVoiceCallOptions = {}) {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
+  const transcriptRef = useRef<CallTranscriptLine[]>([]);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  transcriptRef.current = transcript;
 
   const appendLine = useCallback((role: 'user' | 'assistant', text: string) => {
     const clean = text.trim();
@@ -69,6 +78,8 @@ export function useVoiceCall(options: UseVoiceCallOptions = {}) {
   }, []);
 
   const endCall = useCallback(() => {
+    const lines = transcriptRef.current;
+    if (lines.length) optionsRef.current.onCallEnded?.(lines);
     stopMediaShare();
     cleanup();
     setPhase('idle');
@@ -130,9 +141,27 @@ export function useVoiceCall(options: UseVoiceCallOptions = {}) {
 
       const dc = pc.createDataChannel('oai-events');
       dcRef.current = dc;
+      const send = (messages: string[]) => { if (dc.readyState === 'open') messages.forEach((m) => dc.send(m)); };
+      const handleCall = async (call: NonNullable<ReturnType<typeof parseFunctionCall>>) => {
+        const task = taskFrom(call);
+        const start = optionsRef.current.onStartTask;
+        if (!task || !start) { send(functionResultMessages(call.callId, 'This call cannot start tasks.')); return; }
+        try {
+          const started = await start(task);
+          appendLine('assistant', `Started a task in a new chat: ${started.title}`);
+          send(functionResultMessages(call.callId, `Started in a new chat called "${started.title}". It runs in the background; you will be told when it finishes.`));
+          void started.finished.then((result) => send(noticeMessages(`The task "${started.title}" finished. Result: ${result}`)))
+            .catch((e) => send(noticeMessages(`The task "${started.title}" failed: ${errorMessage(e)}`)));
+        } catch (e) {
+          send(functionResultMessages(call.callId, `Could not start the task: ${errorMessage(e)}`));
+        }
+      };
       dc.onmessage = (event) => {
         try {
-          const msg = JSON.parse(String(event.data)) as { type?: string; transcript?: string };
+          const raw = JSON.parse(String(event.data)) as unknown;
+          const call = parseFunctionCall(raw);
+          if (call) { void handleCall(call); return; }
+          const msg = raw as { type?: string; transcript?: string };
           if (msg.type === 'conversation.item.input_audio_transcription.completed' && msg.transcript) {
             appendLine('user', msg.transcript);
           } else if (msg.type === 'response.audio_transcript.done' && msg.transcript) {

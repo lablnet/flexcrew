@@ -28,3 +28,8 @@ export const compactBody = z.object({ model: z.string().trim().min(3).max(200).o
 
 export const interactionParams = z.object({ runId: z.uuid(), interactionId: z.uuid() });
 export const interactionBody = z.object({ answer: z.string().trim().min(1).max(2000) });
+
+export const callSummaryBody = z.object({
+  transcript: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().trim().min(1).max(4000) })).min(1).max(400),
+  model: z.string().trim().min(3).max(200).optional(),
+});

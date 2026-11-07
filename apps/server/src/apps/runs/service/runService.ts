@@ -26,6 +26,7 @@ import { buildWorkspaceTools } from './workspaceTools.js';
 import { buildStudioTools, STUDIO_MODES, STUDIO_PROMPTS, type StudioMode } from './studioTools.js';
 import { ALWAYS_ALLOW, ApprovalRules, canAlwaysAllow } from './approvalRules.js';
 import { InteractionService, APPROVED } from './interactions.js';
+import { UsageMeter } from './usageMeter.js';
 import { PLAN_PROMPT, planModeTools } from './planMode.js';
 import { buildUserTools } from './userTools.js';
 import { buildWakeTool } from './wakeUps.js';
@@ -47,6 +48,8 @@ export interface RunServiceDeps {
   manager: RunManager;
   persister: RunEventPersister;
   maxConcurrentPerUser: number;
+  /** Tokens per user per UTC day; 0 = unlimited. */
+  dailyTokenLimit?: number;
   logger: Logger;
   maxSteps: number;
   maxHistoryChars: number;
@@ -120,9 +123,11 @@ export interface StartRunInput { message: string; model?: string; editMessageId?
 
 export class RunService {
   private readonly interactions: InteractionService;
+  readonly usage: UsageMeter;
 
   constructor(private readonly deps: RunServiceDeps) {
     this.interactions = new InteractionService(deps.db);
+    this.usage = new UsageMeter(deps.db, deps.dailyTokenLimit ?? 0);
   }
 
   /** Adds a summary of a voice call to the chat the call started in, as an ordinary assistant message. */
@@ -191,6 +196,7 @@ export class RunService {
     const credentials = await this.deps.keys.resolve(user.id, provider);
     const chatModel = await this.deps.models.create({ provider, model: modelName, ...credentials });
 
+    await this.usage.assertWithinLimit(user.id);
     const run = await this.admit(user, chatId);
     try {
       // Everything that can fail on bad input comes first; the conversation is only changed by the transactional insert.
@@ -375,6 +381,7 @@ export class RunService {
         },
       });
       buffer = '';
+      if (result.usage) await this.usage.record(user.id, result.usage).catch((error) => logger.warn({ err: error }, 'run.usage_failed'));
       const text = result.exhausted
         ? `I stopped after ${maxSteps} steps without finishing. Ask me to continue and I will pick up from here.`
         : result.text || '(The model returned an empty reply.)';

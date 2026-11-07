@@ -174,6 +174,7 @@ export class ApiClient {
   deleteMemory = (id: string) => this.request<void>('DELETE', `/api/memories/${id}`);
 
   // Agent Preferences
+  usageToday = () => this.request<{ input: number; output: number; total: number; limit: number }>('GET', '/api/usage/today');
   approvalRules = () => this.request<{ tools: string[] }>('GET', '/api/preferences/approval-rules');
   removeApprovalRule = (tool: string) => this.request<void>('DELETE', `/api/preferences/approval-rules/${encodeURIComponent(tool)}`);
   getPreferences = () => this.request<UserPreferences>('GET', '/api/preferences');

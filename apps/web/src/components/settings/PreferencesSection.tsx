@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Settings2 } from 'lucide-react';
 import { InlineError, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
+import { useUsageToday } from '../../hooks/useUsageToday.js';
 import { useApprovalRules } from '../../hooks/useApprovalRules.js';
 import { approvalRuleLabel } from '../../lib/approvalRules.js';
 import { errorMessage, useLoader } from '../../hooks/useAsync.js';
@@ -10,6 +11,7 @@ import { errorMessage, useLoader } from '../../hooks/useAsync.js';
 export function PreferencesSection() {
   const api = useApi();
   const rules = useApprovalRules();
+  const usage = useUsageToday();
   const { data, loading, error } = useLoader(() => api.getPreferences(), [api]);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [maxSteps, setMaxSteps] = useState(12);
@@ -94,6 +96,8 @@ export function PreferencesSection() {
             </span>
             <input type="checkbox" checked={approvalMode === 'ask'} onChange={(e) => { setApprovalMode(e.target.checked ? 'ask' : 'auto'); setSaved(false); }} className="h-4 w-4 accent-brand" />
           </label>
+
+          {usage && <p className="m-0 text-xs text-subtle-light" aria-label="Token use today">{usage}</p>}
 
           {rules.tools.length > 0 && (
             <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">

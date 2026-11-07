@@ -66,6 +66,8 @@ const envSchema = z.object({
   SANDBOX_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(2),
 
   /** Agent run limits. */
+  /** Tokens one user's runs may use per UTC day; 0 turns the limit off. */
+  DAILY_TOKEN_LIMIT: z.coerce.number().int().min(0).default(0),
   RUN_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(3),
   /** Character budget (~4 per token) of past messages sent to the model; older ones are dropped. */
   RUN_MAX_HISTORY_CHARS: z.coerce.number().int().positive().default(400_000),

@@ -1,3 +1,4 @@
+import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { Router } from 'express';
 import type { Container } from '../../../core/container.js';
 import { rateLimit } from '../../../core/middleware/rateLimit.js';
@@ -39,6 +40,7 @@ export function createRunsModule(container: Container, workspaceService = create
     manager,
     persister: new RunEventPersister(container.db, container.logger),
     maxConcurrentPerUser: container.env.RUN_MAX_CONCURRENT_PER_USER,
+    dailyTokenLimit: container.env.DAILY_TOKEN_LIMIT,
     logger: container.logger,
     maxSteps: container.env.RUN_MAX_STEPS,
     maxHistoryChars: container.env.RUN_MAX_HISTORY_CHARS,
@@ -50,6 +52,9 @@ export function createRunsModule(container: Container, workspaceService = create
   router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
   router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
   router.post('/chats/:chatId/call-summary', validateZod({ params: chatParams, body: callSummaryBody }), c.callSummary);
+  router.get('/usage/today', async (req, res, next) => {
+    try { res.json(await service.usage.today(currentUser(req).id)); } catch (error) { next(error); }
+  });
   router.get('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.wakeUp);
   router.delete('/chats/:chatId/wakeup', validateZod({ params: chatParams }), c.cancelWakeUp);
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);

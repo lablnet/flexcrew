@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Database, Download, Search, Trash2, Upload } from 'lucide-react';
 import { EmptyState, InlineError, PageHeader } from '@flexcrew/ui';
+import { ComparePanel } from '../components/datahub/ComparePanel.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useDataHub } from '../hooks/useDataHub.js';
 
@@ -77,6 +78,8 @@ export function DataHubPage() {
                     className="w-full rounded-lg border border-white/10 bg-surface-input py-1.5 pl-8 pr-2 text-xs text-white outline-none focus:border-brand" />
                 </label>
               </div>
+
+              <ComparePanel active={hub.active} others={hub.datasets.filter((d) => d.id !== hub.active!.id)} />
 
               <div className="mb-3 flex flex-wrap gap-2">
                 {hub.active.columns.slice(0, 8).map((col) => {

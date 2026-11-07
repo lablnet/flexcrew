@@ -1,3 +1,4 @@
+import { designToHtml, designToSvg } from '../lib/designExport.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadFile, downloadJson } from '@flexcrew/ui';
 import type { DesignNode, DesignNodeKind, DesignRecord } from '../lib/types.js';
@@ -74,22 +75,12 @@ export function useDesignStudio() {
     setSelectedId(next[0]?.id ?? '');
   }, [nodes, persist, selected]);
 
-  const exportSvg = useCallback(() => {
-    const body = nodes.map((n) => {
-      const rect = n.fill !== 'transparent'
-        ? `<rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="${n.radius}" fill="${n.fill}" />`
-        : '';
-      const txt = n.label
-        ? `<text x="${n.x + (n.kind === 'button' ? n.width / 2 : 14)}" y="${n.y + n.height / 2 + 5}" fill="${n.textColor}" font-size="${n.kind === 'text' ? 20 : 14}" font-family="system-ui,sans-serif" text-anchor="${n.kind === 'button' ? 'middle' : 'start'}">${n.label.replace(/</g, '&lt;')}</text>`
-        : '';
-      return rect + txt;
-    }).join('');
-    downloadFile('flexcrew-design.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">${body}</svg>`, 'image/svg+xml;charset=utf-8');
-  }, [nodes]);
+  const exportSvg = useCallback(() => downloadFile('flexcrew-design.svg', designToSvg(nodes), 'image/svg+xml;charset=utf-8'), [nodes]);
+  const exportHtml = useCallback(() => downloadFile('flexcrew-design.html', designToHtml(nodes), 'text/html;charset=utf-8'), [nodes]);
 
   const exportDesignJson = useCallback(() => {
     downloadJson('flexcrew-design.json', { version: 1, nodes });
   }, [nodes]);
 
-  return { nodes, selected, selectedId, loading, error: actionError ?? error, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportDesignJson, reload };
+  return { nodes, selected, selectedId, loading, error: actionError ?? error, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportHtml, exportDesignJson, reload };
 }

@@ -60,6 +60,10 @@ export function DesignPage() {
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-subtle-light hover:text-white">
               <Download className="h-3.5 w-3.5" /> JSON
             </button>
+            <button type="button" onClick={studio.exportHtml}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-subtle-light hover:text-white">
+              <Download className="h-3.5 w-3.5" /> HTML
+            </button>
             <button type="button" onClick={studio.exportSvg}
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-brand px-2.5 py-1 text-xs font-medium text-brand-on hover:bg-brand-hover">
               <Download className="h-3.5 w-3.5" /> SVG

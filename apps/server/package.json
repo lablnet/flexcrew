@@ -21,6 +21,7 @@
     "supabase:reset": "supabase db reset",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
+    "rotate-secrets": "tsx src/scripts/rotateSecrets.ts",
     "db:migrate": "supabase migration up --local",
     "db:reset": "supabase db reset",
     "test:integration": "vitest run --config vitest.integration.config.ts",

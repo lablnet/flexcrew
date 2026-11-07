@@ -36,6 +36,9 @@ const envSchema = z.object({
   /** 32 random bytes, base64. Encrypts BYOK provider keys at rest. Generate with `openssl rand -base64 32`. */
   SECRETS_MASTER_KEY: z.string().min(32, 'SECRETS_MASTER_KEY must be a base64-encoded 32-byte key').default('dGVzdC1vbmx5LWtleS1kby1ub3QtdXNlLWluLXByb2Q='),
 
+  /** Comma-separated older master keys, still accepted for decrypting while stored secrets are re-encrypted (`pnpm rotate-secrets`). */
+  SECRETS_PREVIOUS_KEYS: z.string().default(''),
+
   /** S3-compatible object storage for workspace files (Supabase Storage locally, S3/R2 in production). */
   S3_ENDPOINT: z.url().default('http://127.0.0.1:54421/storage/v1/s3'),
   S3_REGION: z.string().default('local'),

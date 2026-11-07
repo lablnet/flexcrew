@@ -8,6 +8,7 @@ import type { Sandbox } from './ports/sandbox.js';
 import type { SecretBox } from './ports/secretBox.js';
 import type { WorkspaceFs } from './ports/workspaceFs.js';
 import { AesSecretBox } from '../lib/crypto/aesSecretBox.js';
+import { KeyRingSecretBox } from '../lib/crypto/keyRingSecretBox.js';
 import { PostgresDatabase } from '../lib/db/postgres.js';
 import { LangChainModelFactory } from '../lib/llm/langchainModelFactory.js';
 import { S3WorkspaceFs } from '../lib/s3/s3WorkspaceFs.js';
@@ -68,7 +69,7 @@ export function createContainer(env: Env, overrides: Overrides = {}): Container 
     tokenVerifier: overrides.tokenVerifier ?? new SupabaseTokenVerifier({
       supabaseUrl: env.SUPABASE_URL, issuer: env.SUPABASE_JWT_ISSUER, jwksUrl: env.SUPABASE_JWKS_URL,
     }),
-    secretBox: overrides.secretBox ?? new AesSecretBox(env.SECRETS_MASTER_KEY),
+    secretBox: overrides.secretBox ?? new KeyRingSecretBox(new AesSecretBox(env.SECRETS_MASTER_KEY), env.SECRETS_PREVIOUS_KEYS.split(',').map((k) => k.trim()).filter(Boolean).map((k) => new AesSecretBox(k))),
     workspaceFs,
     sandbox,
     modelFactory: overrides.modelFactory ?? new LangChainModelFactory(env.ALLOW_PRIVATE_MODEL_HOSTS),

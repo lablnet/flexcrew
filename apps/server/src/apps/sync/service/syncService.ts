@@ -56,6 +56,12 @@ export class SyncService {
     throw ApiError.conflict('This chat changed elsewhere. Reload it and try again.');
   }
 
+  /** Turning sync off for good: removes the cloud copy (messages go with it). */
+  async remove(userId: string, chatId: string): Promise<void> {
+    const rows = await this.db.query(`delete from public.chats where id = $1 and user_id = $2 and origin = 'desktop' returning id`, [chatId, userId]);
+    if (!rows.length) throw ApiError.notFound('Chat not found');
+  }
+
   async acquireLease(userId: string, chatId: string, device: string, takeOver: boolean) {
     return this.db.transaction(async (tx) => {
       const chat = await this.lockChat(tx, userId, chatId);

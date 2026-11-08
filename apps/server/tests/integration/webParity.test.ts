@@ -151,3 +151,13 @@ describe('desktop browser sign-in', () => {
     expect((await call('/api/sync/chats')).status).toBe(401);
   });
 });
+
+describe('desktop sync: turning sync off', () => {
+  it('deletes only the desktop chat the user asked about, never a web chat or another user\'s', async () => {
+    const mine = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-del', title: 'Gone' })).body;
+    expect((await h.api(bob, 'DELETE', `/api/sync/chats/${mine.id}`)).status).toBe(404);
+    const web = (await h.api(alice, 'POST', '/api/chats', { title: 'web chat' })).body;
+    expect((await h.api(alice, 'DELETE', `/api/sync/chats/${web.id}`)).status).toBe(404);
+    expect((await h.api(alice, 'DELETE', `/api/sync/chats/${mine.id}`)).status).toBe(204);
+  });
+});

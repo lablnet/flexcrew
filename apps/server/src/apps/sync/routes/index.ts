@@ -42,6 +42,11 @@ export function createSyncRouter(container: Container, service = new SyncService
     const { params, body } = getValidated<z.infer<typeof idParams>, unknown, z.infer<typeof patchBody>>(req);
     res.json(await service.patch(currentUser(req).id, params.id, body));
   }));
+  router.delete('/chats/:id', validateZod({ params: idParams }), wrap(async (req, res) => {
+    const { params } = getValidated<z.infer<typeof idParams>>(req);
+    await service.remove(currentUser(req).id, params.id);
+    res.status(204).end();
+  }));
   router.post('/chats/:id/lease', validateZod({ params: idParams, body: leaseBody }), wrap(async (req, res) => {
     const { params, body } = getValidated<z.infer<typeof idParams>, unknown, z.infer<typeof leaseBody>>(req);
     res.json(await service.acquireLease(currentUser(req).id, params.id, body.device, body.takeOver));

@@ -33,6 +33,8 @@ export const designNodeSchema = z.object({
   textColor: z.string().max(40),
   label: z.string().max(1000),
   radius: z.number().finite().min(0).max(256),
+  /** Id of a frame this layer opens when clicked in the exported prototype. */
+  link: z.string().max(100).optional(),
 });
 
 const idParams = z.object({ id: z.uuid() });

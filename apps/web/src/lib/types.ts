@@ -39,7 +39,7 @@ export interface ExecResult { exitCode: number | null; stdout: string; stderr: s
 
 export interface DiagramRecord { id: string; title: string; source: string; createdAt: string; updatedAt: string }
 export type DesignNodeKind = 'frame' | 'card' | 'button' | 'text';
-export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x: number; y: number; width: number; height: number; fill: string; textColor: string; label: string; radius: number }
+export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x: number; y: number; width: number; height: number; fill: string; textColor: string; label: string; radius: number; link?: string }
 export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; createdAt: string; updatedAt: string }
 export interface DatasetRecord { id: string; name: string; description: string; columns: string[]; rows: Array<Record<string, string>>; createdAt: string; updatedAt: string }
 export interface HoldingRecord { id: string; symbol: string; shares: number; avgCost: number; price: number; currency: string; createdAt: string; updatedAt: string }

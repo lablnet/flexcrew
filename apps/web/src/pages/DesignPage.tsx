@@ -173,6 +173,14 @@ export function DesignPage() {
                     className="h-8 w-full cursor-pointer rounded-md border border-white/10 bg-transparent p-0.5" />
                 </label>
                 <label className="block space-y-1 text-xs text-subtle">
+                  <span>Opens screen (prototype)</span>
+                  <select aria-label="Opens screen" value={studio.selected.link ?? ''} onChange={(e) => studio.updateSelected({ link: e.target.value || undefined })}
+                    className="w-full rounded-md border border-white/10 bg-surface-input px-2 py-1.5 text-xs text-white outline-none">
+                    <option value="">Nothing</option>
+                    {studio.nodes.filter((n) => n.kind === 'frame' && n.id !== studio.selected!.id).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-xs text-subtle">
                   <span>Radius</span>
                   <input type="number" min={0} max={64} value={studio.selected.radius} onChange={(e) => studio.updateSelected({ radius: Number(e.target.value) })}
                     className="w-full rounded-md border border-white/10 bg-surface-input px-2 py-1.5 text-xs text-white outline-none focus:border-brand" />

@@ -585,6 +585,7 @@ export interface AgentApi {
   chatSyncPreview: (name: string) => Promise<{ messageCount: number }>;
   setChatSyncChoice: (name: string, choice: 'cloud' | 'device', options?: { deleteCloudCopy?: boolean }) => Promise<import('./chatSync.js').ChatSyncInfo>;
   chatSyncTakeOver: (name: string) => Promise<import('./chatSync.js').ChatSyncInfo>;
+  chatSyncResync: (name: string, mode: 'new-copy' | 'replace') => Promise<import('./chatSync.js').ChatSyncInfo>;
   chatSyncRetry: (name: string) => Promise<import('./chatSync.js').ChatSyncInfo>;
   onChatSyncChanged: (cb: (change: import('./chatSync.js').ChatSyncChange) => void) => () => void;
   accountState: () => Promise<import('./account.js').AccountState>;

@@ -24,6 +24,7 @@ export function useChatSync(sessionName: string) {
     cancelEnable: useCallback(() => setConfirming(null), []),
     enable: useCallback(async () => { setConfirming(null); await run(() => window.agentApi.setChatSyncChoice(sessionName, 'cloud')); }, [run, sessionName]),
     disable: useCallback((deleteCloudCopy: boolean) => run(() => window.agentApi.setChatSyncChoice(sessionName, 'device', { deleteCloudCopy })), [run, sessionName]),
+    resync: useCallback((mode: 'new-copy' | 'replace') => run(() => window.agentApi.chatSyncResync(sessionName, mode)), [run, sessionName]),
     recover: useCallback((kind: 'retry' | 'take-over') => run(() => (kind === 'retry' ? window.agentApi.chatSyncRetry(sessionName) : window.agentApi.chatSyncTakeOver(sessionName))), [run, sessionName]),
   };
 }

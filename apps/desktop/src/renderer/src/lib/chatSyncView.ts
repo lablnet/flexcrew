@@ -34,3 +34,12 @@ export function syncRecovery(info: ChatSyncInfo): { kind: 'retry' | 'take-over';
   if (info.status === 'error' || info.status === 'offline') return { kind: 'retry', label: 'Try again' };
   return null;
 }
+
+/** What each way out of a diverged chat does, in plain words. */
+export const RESYNC_OPTIONS: ReadonlyArray<{ mode: 'new-copy' | 'replace'; label: string; hint: string }> = [
+  { mode: 'new-copy', label: 'Save as a new cloud chat', hint: 'The old cloud chat stays as it is. This version is saved next to it.' },
+  { mode: 'replace', label: 'Replace the cloud copy', hint: 'Deletes the old cloud copy and saves this version. Only works for chats started on this computer.' },
+];
+
+/** Whether the chat is waiting for the user to pick how to resync. */
+export const needsResync = (info: ChatSyncInfo): boolean => info.place === 'cloud' && info.status === 'needs-resync';

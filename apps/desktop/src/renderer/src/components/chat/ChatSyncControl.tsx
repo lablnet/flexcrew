@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Cloud, CloudOff } from 'lucide-react';
 import { useChatSync } from '../../hooks/useChatSync.js';
-import { enableCopy, syncHealthy, syncLabel, syncRecovery } from '../../lib/chatSyncView.js';
+import { RESYNC_OPTIONS, enableCopy, needsResync, syncHealthy, syncLabel, syncRecovery } from '../../lib/chatSyncView.js';
 
 const BUTTON = 'cursor-pointer rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-subtle-light hover:text-white';
 
@@ -39,6 +39,17 @@ export function ChatSyncControl({ sessionName }: { sessionName: string }) {
           ) : inCloud ? (
             <>
               <p className="m-0">The words of this chat are saved to your account. Files, images and tool output stay on this computer.</p>
+              {needsResync(info) && (
+                <div className="space-y-2">
+                  <p className="m-0">You changed this chat here after it was saved, so it no longer matches the cloud copy. Nothing is syncing until you choose.</p>
+                  {RESYNC_OPTIONS.map((o) => (
+                    <div key={o.mode}>
+                      <button type="button" className={BUTTON} onClick={() => void sync.resync(o.mode)}>{o.label}</button>
+                      <p className="m-0 mt-1 text-subtle">{o.hint}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
               {recovery && <button type="button" className={BUTTON} onClick={() => void sync.recover(recovery.kind)}>{recovery.label}</button>}
               <div className="flex flex-col gap-2">
                 <button type="button" className={BUTTON} onClick={() => void sync.disable(false)}>Keep on this device only</button>

@@ -71,6 +71,14 @@ export class ChatSyncService {
     return status;
   }
 
+  /** The user's answer to "changed here and in the cloud" (see `SyncEngine.resync`). */
+  async resync(name: string, mode: 'new-copy' | 'replace'): Promise<ChatSyncInfo> {
+    if (this.place(name) !== 'cloud') return this.info(name);
+    await this.deps.engine.resync(name, await this.deps.titleOf(name), mode);
+    this.announce(name);
+    return this.info(name);
+  }
+
   /** The user's switch. Turning it off can also delete the cloud copy; the chat itself always stays here. */
   async setChoice(name: string, choice: 'cloud' | 'device', options: { deleteCloudCopy?: boolean } = {}): Promise<ChatSyncInfo> {
     const { state, remote } = this.deps;

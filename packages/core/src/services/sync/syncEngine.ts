@@ -7,6 +7,8 @@ export interface ChatSyncState {
   /** The user's own choice for this chat; absent = the mode's default. */
   choice?: 'cloud' | 'device';
   remoteId?: string;
+  /** The cloud name this chat uses when it is not the chat's own name (set by "start a new cloud copy"). */
+  syncKey?: string;
   /** The server's last message from us (its `client_id`). */
   tailClientId?: string | null;
   /** The highest cloud `seq` already applied here. */
@@ -93,7 +95,7 @@ export class SyncEngine {
     try {
       let s = state.get(key) ?? {};
       if (!s.remoteId) {
-        const chat = await remote.upsertChat({ syncKey: key, title });
+        const chat = await remote.upsertChat({ syncKey: s.syncKey ?? key, title });
         s = { ...s, remoteId: chat.id, tailClientId: chat.tailClientId, downloadCursor: s.downloadCursor ?? 0 };
         state.set(key, s);
       }
@@ -124,11 +126,31 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * The way out of `needs-resync` (the local chat was rewound or edited, so the cloud copy no longer continues it).
+   * The cloud is append-only, so this never rewrites it: `new-copy` leaves the old cloud chat as it is and uploads this
+   * chat as a second one; `replace` deletes the old cloud copy first (only chats started on this computer can be
+   * deleted) and uploads again. Words that came down from the cloud are not uploaded again, so a fresh copy holds only
+   * what was written here. Nothing local changes.
+   */
+  async resync(key: string, title: string, mode: 'new-copy' | 'replace'): Promise<SyncStatus> {
+    const { remote, state } = this.deps;
+    const s = state.get(key) ?? {};
+    if (mode === 'replace' && s.remoteId) {
+      try { await remote.deleteChat(s.remoteId); } catch (error) { return this.mark(key, error instanceof SignedOutError || error instanceof OfflineError ? statusOf(error) : 'needs-resync'); }
+    }
+    const syncKey = mode === 'new-copy' ? `${key}~${Date.now().toString(36)}`.slice(0, 200) : s.syncKey;
+    state.set(key, { choice: s.choice, syncKey, status: 'syncing', downloadCursor: 0 });
+    return this.push(key, title);
+  }
+
   /** Bring down what other devices added to a chat that exists here. Skipped (and retried later) while the chat is busy. */
   async pull(key: string): Promise<SyncStatus> {
     const { remote, history, state } = this.deps;
     const s = state.get(key);
     if (!s?.remoteId) return this.mark(key, 'synced');
+    // A diverged chat must not take old cloud messages back in: they would undo the rewind.
+    if (s.status === 'needs-resync') return 'needs-resync';
     try {
       const cursor = s.downloadCursor ?? 0;
       const incoming = await remote.messagesAfter(s.remoteId, cursor);

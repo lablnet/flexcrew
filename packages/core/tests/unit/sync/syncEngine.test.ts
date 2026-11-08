@@ -82,6 +82,40 @@ describe('SyncEngine.push', () => {
   });
 });
 
+describe('SyncEngine.resync', () => {
+  async function diverged() {
+    const t = setup(); t.chats.set('c', [msg('human', 'x', 'a')]);
+    await t.engine.push('c', 'T');
+    t.chats.set('c', [msg('human', 'rewritten', 'z')]);
+    expect(await t.engine.push('c', 'T')).toBe('needs-resync');
+    return t;
+  }
+  it('new-copy uploads under a new cloud name and leaves the old chat alone', async () => {
+    const t = await diverged(); const before = t.sent.length;
+    expect(await t.engine.resync('c', 'T', 'new-copy')).toBe('synced');
+    expect(t.sent.length).toBe(before + 1);
+    expect(t.sent.at(-1)!.after).toBeNull();
+    expect(t.states.get('c')!.syncKey).toMatch(/^c~/);
+  });
+  it('replace deletes the old cloud copy first', async () => {
+    const t = await diverged(); const deleted: string[] = [];
+    (t.engine as unknown as { deps: { remote: SyncRemote } }).deps.remote.deleteChat = async (id) => { deleted.push(id); };
+    expect(await t.engine.resync('c', 'T', 'replace')).toBe('synced');
+    expect(deleted).toEqual(['r1']);
+  });
+  it('replace that cannot delete stays diverged and uploads nothing', async () => {
+    const t = await diverged(); const before = t.sent.length;
+    (t.engine as unknown as { deps: { remote: SyncRemote } }).deps.remote.deleteChat = async () => { throw new Error('web chat'); };
+    expect(await t.engine.resync('c', 'T', 'replace')).toBe('needs-resync');
+    expect(t.sent.length).toBe(before);
+  });
+  it('a diverged chat does not pull old cloud messages back', async () => {
+    const t = await diverged(); t.remoteMessages.push({ seq: 5, id: 'm', clientId: null, role: 'user', content: 'old', createdAt: '2026-12-05T10:00:00Z' });
+    expect(await t.engine.pull('c')).toBe('needs-resync');
+    expect(t.chats.get('c')!.length).toBe(1);
+  });
+});
+
 describe('SyncEngine.pull', () => {
   it('appends new cloud messages and advances the cursor', async () => {
     const t = setup();

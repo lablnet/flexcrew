@@ -27,4 +27,8 @@ export function registerSyncIpcHandlers(handle: IpcHandle): void {
   // "Take over": the user decided to continue here although another device holds the chat.
   handle('sync:take-over', async (_e, name: unknown) => { await getChatSync()?.syncChat(chatName(name), { takeOver: true }); return getChatSync()?.info(chatName(name)) ?? NO_SYNC; });
   handle('sync:retry', async (_e, name: unknown) => { await getChatSync()?.syncChat(chatName(name)); return getChatSync()?.info(chatName(name)) ?? NO_SYNC; });
+  handle('sync:resync', async (_e, name: unknown, mode: unknown): Promise<ChatSyncInfo> => {
+    if (mode !== 'new-copy' && mode !== 'replace') throw new Error('Choose how to resync.');
+    return (await getChatSync()?.resync(chatName(name), mode)) ?? NO_SYNC;
+  });
 }

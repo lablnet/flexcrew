@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, and on web a "working on desktop" dot in the chat list plus a composer that waits while the desktop holds the chat. Not built: a resync flow for diverged chats, applying downloaded messages to a chat while it is open on the desktop (they wait until it is closed), a real-app test group, and a server integration test for the web lease check. Nothing here has been run against a live server and desktop together.
+Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, and on web a "working on desktop" dot in the chat list plus a composer that waits while the desktop holds the chat. Not built: a applying downloaded messages to a chat while it is open on the desktop (they wait until it is closed), a real-app test group, and a server integration test for the web lease check. Nothing here has been run against a live server and desktop together.
 
 ## What differs today
 
@@ -103,3 +103,12 @@ Configuration: the desktop reads `FLEXCREW_WEB_URL` and `FLEXCREW_API_URL`. If e
 - Should an opted-in Code/Cowork chat be continuable on web when it used local tools heavily, or read-only there? (Doc assumes continuable.)
 - Is plaintext storage on the server acceptable for synced chats, or do you want client-side encryption (which would remove server-side search for them)?
 - Sign-in: reuse the web's Supabase project directly, or add a dedicated device-code endpoint on `apps/server`?
+
+## Resync (a chat changed here and in the cloud)
+
+Rewinding or editing a synced chat removes the message the cloud last saw from our history, so `planUpload` reports `needs-resync` and sync stops for that chat (downloads too, so old cloud messages cannot undo the rewind). The chat's cloud menu then offers:
+
+- **Save as a new cloud chat** (`SyncEngine.resync(..., 'new-copy')`): the old cloud chat is untouched; this chat uploads under a new cloud name (`ChatSyncState.syncKey`).
+- **Replace the cloud copy** (`'replace'`): deletes the old cloud copy, then uploads again. Only chats started on this computer can be deleted; otherwise the chat stays in `needs-resync`.
+
+Words that came down from the cloud are never uploaded, so a fresh copy holds only what was written on this device. Nothing local changes. IPC: `sync:resync`.

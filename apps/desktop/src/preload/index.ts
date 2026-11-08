@@ -626,6 +626,7 @@ const agentApi = {
   chatSyncPreview: (name: string): Promise<{ messageCount: number }> => ipcRenderer.invoke('sync:preview', name),
   setChatSyncChoice: (name: string, choice: 'cloud' | 'device', options?: { deleteCloudCopy?: boolean }): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:set-choice', name, choice, options),
   chatSyncTakeOver: (name: string): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:take-over', name),
+  chatSyncResync: (name: string, mode: 'new-copy' | 'replace'): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:resync', name, mode),
   chatSyncRetry: (name: string): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:retry', name),
   onChatSyncChanged: (cb: (change: import('../shared/types/chatSync.js').ChatSyncChange) => void) => {
     const sub = (_e: unknown, change: import('../shared/types/chatSync.js').ChatSyncChange) => cb(change);

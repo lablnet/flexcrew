@@ -42,4 +42,13 @@ describe('design export', () => {
     const html = designToHtml([node({ id: '</script><b>', kind: 'frame', link: undefined }), node({ id: 'b', link: '</script><b>' })]);
     expect(html.match(/<\/script>/g)?.length ?? 0).toBe(1);
   });
+
+  it('adds an entrance animation class and honours reduced motion', () => {
+    const html = designToHtml([node({ animation: 'slide-up' })]);
+    expect(html).toContain('class="fc-slide-up"');
+    expect(html).toContain('prefers-reduced-motion');
+  });
+  it('ignores an unknown animation name', () => {
+    expect(designToHtml([node({ animation: 'x" onmouseover="y' as never })])).not.toContain('onmouseover');
+  });
 });

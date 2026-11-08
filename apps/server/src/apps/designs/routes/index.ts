@@ -35,6 +35,8 @@ export const designNodeSchema = z.object({
   radius: z.number().finite().min(0).max(256),
   /** Id of a frame this layer opens when clicked in the exported prototype. */
   link: z.string().max(100).optional(),
+  /** Entrance animation played in the exported prototype. */
+  animation: z.enum(['none', 'fade', 'slide-up', 'pop', 'pulse']).optional(),
 });
 
 const idParams = z.object({ id: z.uuid() });

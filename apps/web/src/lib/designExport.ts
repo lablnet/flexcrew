@@ -3,6 +3,11 @@ import type { DesignNode } from './types.js';
 const esc = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 /** Colours come from user input; anything that could leave the attribute or the style is dropped. */
 const color = (value: string): string => (/^[#\w(),.\s%-]{1,40}$/.test(value) ? value : 'transparent');
+export const ANIMATIONS: ReadonlyArray<{ value: NonNullable<DesignNode['animation']>; label: string }> = [
+  { value: 'none', label: 'None' }, { value: 'fade', label: 'Fade in' }, { value: 'slide-up', label: 'Slide up' }, { value: 'pop', label: 'Pop' }, { value: 'pulse', label: 'Pulse' },
+];
+const MOTION_CSS = '@keyframes fc-fade{from{opacity:0}to{opacity:1}}@keyframes fc-slide-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes fc-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}@keyframes fc-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}.fc-fade{animation:fc-fade .5s both}.fc-slide-up{animation:fc-slide-up .5s both}.fc-pop{animation:fc-pop .4s both}.fc-pulse{animation:fc-pulse 1.6s infinite}@media (prefers-reduced-motion:reduce){[class^=fc-]{animation:none!important}}';
+const animationClass = (value: DesignNode['animation']): string => (value && value !== 'none' && ANIMATIONS.some((a) => a.value === value) ? ` class="fc-${value}"` : '');
 const num = (value: number): number => (Number.isFinite(value) ? Math.round(value * 100) / 100 : 0);
 
 /** The design as one SVG, sized to fit every layer. */
@@ -54,10 +59,10 @@ export function designToHtml(nodes: readonly DesignNode[], title = 'FlexCrew des
       `font:${n.kind === 'text' ? '20px' : '14px'} system-ui,sans-serif`,
       ...(goes ? ['cursor:pointer'] : []),
     ].join(';');
-    return `<${tag} style="${style}" title="${esc(n.name)}"${attrs}>${esc(n.label)}</${tag}>`;
+    return `<${tag}${animationClass(n.animation)} style="${style}" title="${esc(n.name)}"${attrs}>${esc(n.label)}</${tag}>`;
   }).join('\n    ');
   const script = prototype
     ? `\n  <script>\n    var shown = ${JSON.stringify(frames[0]?.id ?? '').replace(/</g, '\\u003c')};\n    function show(id) { shown = id; document.querySelectorAll('[data-screen]').forEach(function (el) { el.style.display = el.getAttribute('data-screen') === id ? '' : 'none'; }); }\n    document.addEventListener('click', function (e) { var t = e.target.closest('[data-goto]'); if (t) show(t.getAttribute('data-goto')); });\n    show(shown);\n  </script>`
     : '';
-  return `<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${esc(title)}</title>\n  <style>body{margin:0;background:#fff}main{position:relative;width:${num(width)}px;height:${num(height)}px;margin:0 auto}</style>\n</head>\n<body>\n  <main>\n    ${layers}\n  </main>${script}\n</body>\n</html>\n`;
+  return `<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${esc(title)}</title>\n  <style>${MOTION_CSS}body{margin:0;background:#fff}main{position:relative;width:${num(width)}px;height:${num(height)}px;margin:0 auto}</style>\n</head>\n<body>\n  <main>\n    ${layers}\n  </main>${script}\n</body>\n</html>\n`;
 }

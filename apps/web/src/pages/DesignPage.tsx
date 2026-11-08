@@ -1,6 +1,8 @@
 import { useRef, type PointerEvent } from 'react';
 import { Download, Layers, Palette, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EmptyState, PageHeader } from '@flexcrew/ui';
+import { ANIMATIONS } from '../lib/designExport.js';
+import type { DesignAnimation } from '../lib/types.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useDesignStudio, type DesignNodeKind } from '../hooks/useDesignStudio.js';
 
@@ -178,6 +180,13 @@ export function DesignPage() {
                     className="w-full rounded-md border border-white/10 bg-surface-input px-2 py-1.5 text-xs text-white outline-none">
                     <option value="">Nothing</option>
                     {studio.nodes.filter((n) => n.kind === 'frame' && n.id !== studio.selected!.id).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-xs text-subtle">
+                  <span>Animation (HTML export)</span>
+                  <select aria-label="Animation" value={studio.selected.animation ?? 'none'} onChange={(e) => studio.updateSelected({ animation: e.target.value as DesignAnimation })}
+                    className="w-full rounded-md border border-white/10 bg-surface-input px-2 py-1.5 text-xs text-white outline-none">
+                    {ANIMATIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
                   </select>
                 </label>
                 <label className="block space-y-1 text-xs text-subtle">

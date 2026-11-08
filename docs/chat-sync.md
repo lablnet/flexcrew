@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: built: server sync endpoints, core sync rules, browser sign-in (server, web page, desktop deep link, account host and Settings → Account). Not built: the desktop sync client (push/poll), the per-chat Sync with cloud switch and status, web badge and lease-aware composer.
+Status: built: server sync endpoints, core sync rules and engine, browser sign-in, desktop sync (push after each turn, a one-minute round, cloud-born plain chats created locally) and the per-chat Sync with cloud control in the chat header. Not built: the web "Desktop" badge and lease-aware composer, a resync flow for diverged chats, syncing the open chat's downloaded messages (they wait until it is closed), a real-app test group.
 
 ## What differs today
 

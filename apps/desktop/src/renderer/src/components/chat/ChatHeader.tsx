@@ -5,6 +5,7 @@ import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
+import { ChatSyncControl } from './ChatSyncControl.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
 import { CONTEXT_COMMAND } from '../../lib/slashCommands.js';
@@ -130,6 +131,7 @@ export function ChatHeader({
           {/* Code and Cowork chats keep these in the panel beside the chat; the header holds only the status. */}
           {!hasPanel && remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           {!hasPanel && <BackgroundBrowserChip sessionName={sessionName} />}
+          <ChatSyncControl sessionName={sessionName} />
           {!hasPanel && <SideChatLauncher />}
           {!hasPanel && onTogglePreview && (
             <button type="button" onClick={onTogglePreview} aria-pressed={previewOpen} title={previewOpen ? 'Hide Deliverables / Artifacts' : 'Show Deliverables / Artifacts'}

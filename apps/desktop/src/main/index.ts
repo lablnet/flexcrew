@@ -9,6 +9,7 @@ import { openExternalSafe } from './safeExternal.js';
 import { isApplicationPage, isPopoutPage } from './popoutPage.js';
 import { agentReadiness } from './agentReadiness.js';
 import { shutdownHosts } from './agentHost.js';
+import { startChatSync, stopChatSync } from './sync/syncRuntime.js';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -255,6 +256,8 @@ app.whenReady().then(async () => {
   if (launchLink) deepLinks.push(launchLink);
   // A link that launched the app waits until the window's chat has started.
   agentReadiness.whenReady(() => deepLinks.markReady());
+  // Cloud sync starts once chats can be read; it does nothing unless the user is signed in.
+  agentReadiness.whenReady(() => startChatSync());
   createTray(logoPath);
   try {
     // Shows the Crew only when enabled and not explicitly hidden by the user last time.
@@ -301,6 +304,7 @@ app.on('before-quit', event => {
 });
 
 function runShutdowns(): void {
+  stopChatSync();
   privateBrowserProxy.dispose();
   scheduleRuntime?.stop();
   logWatchHost.stop();

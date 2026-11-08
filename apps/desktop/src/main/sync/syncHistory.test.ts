@@ -1,0 +1,41 @@
+import { deserializeMessages } from '@flexcrew/core/services/session/messageSerializer.js';
+import type { SyncSessions } from './syncHistory.js';
+import { describe, expect, it } from 'vitest';
+import { createSyncHistory } from './syncHistory.js';
+
+type Msgs = Awaited<ReturnType<SyncSessions['load']>> & object;
+const chat = (...items: Array<[string, string]>): Msgs => deserializeMessages(items.map(([type, content]) => ({ type, content })));
+
+function sessions(initial: Record<string, Msgs> = {}) {
+  const store = new Map(Object.entries(initial));
+  return { store, api: {
+    load: (n: string) => store.get(n) ?? null,
+    save: (n: string, m: Msgs) => { store.set(n, m); },
+    importSession: (n: string, m: Msgs) => { if (store.has(n)) return false; store.set(n, m); return true; },
+  } };
+}
+
+describe('sync history adapter', () => {
+  it('reads a stored chat as serialized messages', async () => {
+    const s = sessions({ 'chat-1': chat(['human', 'hi'], ['ai', 'hello']) });
+    const read = await createSyncHistory({ sessions: s.api, isLoaded: () => false }).read('chat-1');
+    expect(read?.map((m) => [m.type, m.content])).toEqual([['human', 'hi'], ['ai', 'hello']]);
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).read('nope')).toBeNull();
+  });
+  it('appends to a chat nobody has open, and refuses for one that is loaded', async () => {
+    const s = sessions({ 'chat-1': chat(['human', 'hi']) });
+    const added = [{ type: 'ai', content: 'from web', additional_kwargs: { flexcrew_message_id: 'x' } }];
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => true }).append('chat-1', added)).toBe('busy');
+    expect(s.store.get('chat-1')).toHaveLength(1);
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).append('chat-1', added)).toBe('ok');
+    expect(s.store.get('chat-1')).toHaveLength(2);
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).append('gone', added)).toBe('missing');
+  });
+  it('creates a cloud-born chat once', async () => {
+    const s = sessions();
+    const h = createSyncHistory({ sessions: s.api, isLoaded: () => false });
+    const msgs = [{ type: 'human', content: 'q' }];
+    expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(true);
+    expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(false);
+  });
+});

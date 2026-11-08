@@ -622,6 +622,16 @@ const agentApi = {
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
   draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
   createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => ipcRenderer.invoke('pr:create', input, chat),
+  chatSyncInfo: (name: string): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:info', name),
+  chatSyncPreview: (name: string): Promise<{ messageCount: number }> => ipcRenderer.invoke('sync:preview', name),
+  setChatSyncChoice: (name: string, choice: 'cloud' | 'device', options?: { deleteCloudCopy?: boolean }): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:set-choice', name, choice, options),
+  chatSyncTakeOver: (name: string): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:take-over', name),
+  chatSyncRetry: (name: string): Promise<import('../shared/types/chatSync.js').ChatSyncInfo> => ipcRenderer.invoke('sync:retry', name),
+  onChatSyncChanged: (cb: (change: import('../shared/types/chatSync.js').ChatSyncChange) => void) => {
+    const sub = (_e: unknown, change: import('../shared/types/chatSync.js').ChatSyncChange) => cb(change);
+    ipcRenderer.on('sync:changed', sub);
+    return () => ipcRenderer.removeListener('sync:changed', sub);
+  },
   accountState: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:state'),
   accountSignIn: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:sign-in'),
   accountCancel: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:cancel'),

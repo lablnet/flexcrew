@@ -1,0 +1,31 @@
+import type { SessionStorageProvider } from '@flexcrew/core/services/storage/types.js';
+import { deserializeMessages, serializeMessages } from '@flexcrew/core/services/session/messageSerializer.js';
+import type { SyncHistory } from '@flexcrew/core/services/sync/syncEngine.js';
+import type { SerializedMessage } from '@flexcrew/core/types/session.js';
+
+/** The part of the session store sync needs (satisfied by the storage provider's `sessions`). */
+export type SyncSessions = Pick<SessionStorageProvider, 'load' | 'save' | 'importSession'>;
+
+/**
+ * The local conversations as sync sees them. A chat that is open, parked or working lives in memory in its agent and
+ * would overwrite a write made here, so for those `append` says `busy` and the engine tries again on a later round.
+ */
+export function createSyncHistory(deps: { sessions: SyncSessions; isLoaded(name: string): boolean }): SyncHistory {
+  return {
+    async read(name) {
+      const messages = await deps.sessions.load(name);
+      return messages ? serializeMessages(messages) : null;
+    },
+    async append(name, added: SerializedMessage[]) {
+      if (deps.isLoaded(name)) return 'busy';
+      const messages = await deps.sessions.load(name);
+      if (!messages) return 'missing';
+      await deps.sessions.save(name, [...messages, ...deserializeMessages(added)]);
+      return 'ok';
+    },
+    async createFromCloud(name, title, added, createdAt) {
+      if (!deps.sessions.importSession) return false;
+      return !!(await deps.sessions.importSession(name, deserializeMessages(added), { title, createdAt, updatedAt: createdAt }));
+    },
+  };
+}

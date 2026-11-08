@@ -14,7 +14,12 @@ function address(name: string): string | null {
 }
 
 const webUrl = address('FLEXCREW_WEB_URL');
-const apiUrl = address('FLEXCREW_API_URL');
+export const accountApiUrl = address('FLEXCREW_API_URL');
+const apiUrl = accountApiUrl;
+
+const listeners = new Set<(signedIn: boolean) => void>();
+/** Called whenever the account state changes (sign-in, sign-out). */
+export function onAccountChanged(listener: (signedIn: boolean) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); }
 
 /** The one account of this app. Created once; the sync client reads its token through `account.token()`. */
 export const account = createAccountHost({
@@ -32,5 +37,5 @@ export const account = createAccountHost({
   }) : null,
   apiUrl,
   openBrowser: openExternalSafe,
-  changed: (state) => sendToPrimaryWindow('account:changed', state),
+  changed: (state) => { sendToPrimaryWindow('account:changed', state); for (const l of listeners) l(state.signedIn); },
 });

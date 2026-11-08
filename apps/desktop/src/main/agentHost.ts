@@ -64,6 +64,7 @@ import { createNestedSessionHost } from './sessions/nestedSessionHost.js';
 import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nestedSession.js';
 import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { createRemoteChats } from './remote/remoteChats.js';
+import { chatTurnEnded } from './sync/chatSyncEvents.js';
 import { createServerMachines } from './server/serverMachines.js';
 import { removedSecrets } from './server/removedSecrets.js';
 import { setServerMachines } from '@flexcrew/core/services/server/machines.js';
@@ -347,6 +348,7 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (channel === 'agent:turn-end') {
     const name = host.sessionName();
     if (name) void nestedSessions.turnEnded(name);
+    if (name) chatTurnEnded.emit(name);
     // Background work that ended during the turn is told now (queued before a background host is released below).
     if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
@@ -1028,6 +1030,16 @@ const externalTurns = new ExternalTurnWriter({
     pushState();
   },
 });
+/** Whether any host (open, parked, beside or in a window) holds this chat in memory, so a write to its stored copy would be lost. */
+export function isChatLoaded(sessionName: string): boolean {
+  return hosts.all().some(host => host.sessionName() === sessionName);
+}
+
+/** Whether the chat runs on an SSH/WSL machine (such chats never sync). */
+export function isRemoteChat(sessionName: string): boolean {
+  return !!remoteChats.get(sessionName);
+}
+
 /** Whether the open chat may not start a turn now because the cap on working chats is reached. */
 export function isAtRunningCap(): boolean {
   return !hosts.canStart(hosts.active);

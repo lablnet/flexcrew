@@ -581,6 +581,12 @@ export interface AgentApi {
   draftPullRequest: () => Promise<{ title: string; body: string; fromModel: boolean }>;
   /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
   createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
+  chatSyncInfo: (name: string) => Promise<import('./chatSync.js').ChatSyncInfo>;
+  chatSyncPreview: (name: string) => Promise<{ messageCount: number }>;
+  setChatSyncChoice: (name: string, choice: 'cloud' | 'device', options?: { deleteCloudCopy?: boolean }) => Promise<import('./chatSync.js').ChatSyncInfo>;
+  chatSyncTakeOver: (name: string) => Promise<import('./chatSync.js').ChatSyncInfo>;
+  chatSyncRetry: (name: string) => Promise<import('./chatSync.js').ChatSyncInfo>;
+  onChatSyncChanged: (cb: (change: import('./chatSync.js').ChatSyncChange) => void) => () => void;
   accountState: () => Promise<import('./account.js').AccountState>;
   accountSignIn: () => Promise<import('./account.js').AccountState>;
   accountCancel: () => Promise<import('./account.js').AccountState>;

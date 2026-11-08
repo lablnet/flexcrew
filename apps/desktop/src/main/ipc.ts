@@ -16,6 +16,7 @@ import { registerSkillRecorderHandlers } from './ipc/skillRecorderHandlers.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerCodeReviewIpcHandlers } from './ipc/codeReviewHandlers.js';
+import { registerAccountIpcHandlers } from './ipc/accountHandlers.js';
 import { registerGitHostIpcHandlers } from './ipc/gitHostHandlers.js';
 import { registerParallelChatIpcHandlers } from './ipc/parallelChatHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
@@ -100,6 +101,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerSessionIpcHandlers(handle);
   registerCodeReviewIpcHandlers(handle);
   registerGitHostIpcHandlers(handle);
+  registerAccountIpcHandlers(handle);
   registerParallelChatIpcHandlers(handle);
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);

@@ -622,6 +622,15 @@ const agentApi = {
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
   draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
   createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => ipcRenderer.invoke('pr:create', input, chat),
+  accountState: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:state'),
+  accountSignIn: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:sign-in'),
+  accountCancel: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:cancel'),
+  accountSignOut: (): Promise<import('../shared/types/account.js').AccountState> => ipcRenderer.invoke('account:sign-out'),
+  onAccountChanged: (cb: (state: import('../shared/types/account.js').AccountState) => void) => {
+    const sub = (_e: unknown, state: import('../shared/types/account.js').AccountState) => cb(state);
+    ipcRenderer.on('account:changed', sub);
+    return () => ipcRenderer.removeListener('account:changed', sub);
+  },
   savePullRequestToken: (kind: string, host: string, token: string) => ipcRenderer.invoke('pr:token-save', kind, host, token),
   forgetPullRequestToken: (kind: string, host: string) => ipcRenderer.invoke('pr:token-forget', kind, host),
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),

@@ -2,7 +2,7 @@ import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { PrivacySettings } from './PrivacySettings.js';
 import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp, UserRound } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -16,6 +16,7 @@ import { ChatHistorySettings } from './ChatHistorySettings.js';
 import { VoiceSettings } from './VoiceSettings.js';
 import { CrewSettings } from './CrewSettings.js';
 import { MarketDataSettings } from './MarketDataSettings.js';
+import { AccountSettings } from './AccountSettings.js';
 import { RemoteMachinesSettings } from './RemoteMachinesSettings.js';
 import { ConfirmDialog, InlineError, SkeletonList } from '@flexcrew/ui';
 import { useSettingsPage } from '../../hooks/useSettingsPage.js';
@@ -24,6 +25,7 @@ import type { ChatHistoryOptions } from '../../hooks/useChatHistory.js';
 
 const groups = [
   { title: 'Personal', items: [
+    { id: 'account', name: 'Account', icon: UserRound },
     { id: 'general', name: 'General', icon: Settings2 },
     { id: 'privacy', name: 'Privacy', icon: ShieldCheck },
     { id: 'appearance', name: 'Appearance', icon: Paintbrush },
@@ -55,7 +57,7 @@ const groups = [
 export const settingsSections = groups.flatMap(g => g.items.map(i => ({ id: i.id, name: i.name })));
 
 /** Sections that don't need the settings snapshot, so they render immediately. */
-const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['appearance', 'history', 'remote-machines']);
+const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['account', 'appearance', 'history', 'remote-machines']);
 
 export type SectionId = typeof groups[number]['items'][number]['id'];
 
@@ -116,6 +118,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
             {skillChecksBusy && <p role="status" className="mb-4 text-sm text-brand-lightest">Updating the execution environment. Settings will be available when this finishes.</p>}
             {processing && <p className="mb-4 text-sm text-amber-300" role="status">A task is running. You can browse settings; changes are available when it finishes.</p>}
             {error && <InlineError title="Couldn’t load settings" message={error} onRetry={onReload} retryLabel="Retry loading settings" />}
+            {section === 'account' && <AccountSettings />}
             {section === 'appearance' && <AppearanceSettings />}
             {section === 'history' && <ChatHistorySettings {...chatHistory} />}
             {section === 'remote-machines' && <RemoteMachinesSettings onClose={leave} />}

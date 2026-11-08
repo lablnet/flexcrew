@@ -6,6 +6,7 @@ import { promises as fs } from 'fs';
 import { dialog, type BrowserWindow } from 'electron';
 import { setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import { createSession, getCurrentState, isHostBusy, listSessions } from './agentHost.js';
+import { account } from './account/accountRuntime.js';
 import type { DeepLinkDeps } from './deepLinks.js';
 
 interface WindowAccess {
@@ -48,7 +49,7 @@ export function createDesktopDeepLinkDeps(access: WindowAccess): DeepLinkDeps {
       // With a folder the new chat must keep it; without one this is the usual "New chat".
       await createSession('build', undefined, { keepWorkspace: !!folder });
     },
-    completeSignIn: async () => false, // replaced by the account host once it exists (see main/sync/accountHost.ts)
+    completeSignIn: (code, state) => account.complete(code, state),
     focus: () => { access.focus(); },
     deliver: action => access.send('deep-link:open', action),
     refuse: message => { void showMessage({ type: 'info', buttons: ['OK'], message: 'Link not opened', detail: message }); },

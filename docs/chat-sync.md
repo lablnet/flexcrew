@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: step 1 (server) and step 2 (core `services/sync/` pure rules) built; desktop host, sign-in and web parts not started.
+Status: built: server sync endpoints, core sync rules, browser sign-in (server, web page, desktop deep link, account host and Settings → Account). Not built: the desktop sync client (push/poll), the per-chat Sync with cloud switch and status, web badge and lease-aware composer.
 
 ## What differs today
 
@@ -70,6 +70,18 @@ The host pushes after every `agent:turn-complete` of a synced chat (debounced), 
 ## Web side
 
 The chat list shows a "Desktop" badge for `origin = 'desktop'`. A synced chat opens like any other; sending takes the lease. If the desktop holds a running lease, the composer shows "Running on your desktop" and is disabled until it is released or expires (5 min without renewal).
+
+## Sign-in: "Continue in browser"
+
+No password form in the app. Settings → Account → **Continue in browser**:
+
+1. The app makes a secret `verifier`, a hashed `challenge` and a random `state` (core `DesktopSignIn`), and opens `<web>/desktop/connect?challenge&state` in the system browser (https only; http only for localhost).
+2. The web page (signed in, or the normal login first, which returns to it) shows one button, **Continue to FlexCrew Desktop**. It calls `POST /api/desktop-auth/authorize` and the browser goes back to the app with `flexcrew://auth/callback?code&state`.
+3. The app accepts the link only if `state` matches the sign-in it started (no matching sign-in: nothing happens, and it works while a task runs), then sends `code` + `verifier` to `POST /api/desktop-auth/token`. The code is single use and lives two minutes.
+4. The server returns a device token (`fcd_…`, 90 days, renewed by use, stored hashed). The app keeps it in the OS credential vault; the renderer never sees it. A desktop token can reach only `/sync`, `/auth/me` and its own session list: not provider keys, workspaces or account deletion, and it cannot mint further tokens.
+5. Sign out revokes that token on the server (best effort when offline) and removes it locally; downloaded chats stay.
+
+Configuration: the desktop reads `FLEXCREW_WEB_URL` and `FLEXCREW_API_URL`. If either is unset the Account page says sign-in is not set up in this build.
 
 ## Failure and security notes
 

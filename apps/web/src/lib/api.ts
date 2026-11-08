@@ -2,7 +2,7 @@ import { env } from './env.js';
 import type {
   Chat, ChatMessage, ConnectorRecord, DatasetRecord, OAuthConfigInput, DesignNode, DesignRecord, DiagramRecord, ExecResult,
   FileListing, HoldingRecord, MemoryRecord, ProjectRecord, ProviderId, ProviderKeyView, RaceResultItem,
-  ScheduleRecord, SkillRecord, UserPreferences, Workspace,
+  ScheduleRecord, SkillRecord, TemplateInput, TemplateRecord, UserPreferences, Workspace,
 } from './types.js';
 
 /** A failed API call. `message` is safe to show to the user. */
@@ -123,6 +123,10 @@ export class ApiClient {
   createHolding = (input: { symbol: string; shares: number; avgCost: number; price: number; currency: string }) =>
     this.request<HoldingRecord>('POST', '/api/finance/holdings', input);
   deleteHolding = (id: string) => this.request<void>('DELETE', `/api/finance/holdings/${id}`);
+  listTemplates = () => this.request<{ templates: TemplateRecord[] }>('GET', '/api/datasets/templates').then((r) => r.templates);
+  createTemplate = (input: TemplateInput) => this.request<TemplateRecord>('POST', '/api/datasets/templates', input);
+  deleteTemplate = (id: string) => this.request<void>('DELETE', `/api/datasets/templates/${id}`);
+  runTemplate = (id: string) => this.request<{ status: 'ok' | 'empty' | 'failed'; message: string; datasetId?: string }>('POST', `/api/datasets/templates/${id}/run`);
   financeHistory = (symbol: string, days = 260) => this.request<{ symbol: string; candles: Array<{ date: string; close: number }> }>('GET', `/api/finance/history?symbol=${encodeURIComponent(symbol)}&days=${days}`);
   refreshPrices = () => this.request<{ holdings: HoldingRecord[]; missing: string[] }>('POST', '/api/finance/holdings/refresh-prices');
   getFxRates = (base: 'USD' | 'EUR' | 'GBP') =>

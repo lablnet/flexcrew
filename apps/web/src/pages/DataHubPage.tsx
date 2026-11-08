@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Database, Download, Search, Trash2, Upload } from 'lucide-react';
 import { EmptyState, InlineError, PageHeader } from '@flexcrew/ui';
+import { TemplatesPanel } from '../components/datahub/TemplatesPanel.js';
 import { ComparePanel } from '../components/datahub/ComparePanel.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useDataHub } from '../hooks/useDataHub.js';
@@ -62,7 +63,8 @@ export function DataHubPage() {
           </div>
         </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
+          <TemplatesPanel onDatasets={() => void hub.reload()} />
           {!hub.active ? (
             <EmptyState icon={Database} title="No datasets yet" hint="Import a CSV or JSON file to inspect and query it." />
           ) : (
@@ -97,7 +99,7 @@ export function DataHubPage() {
                 })}
               </div>
 
-              <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-white/10 bg-white/[0.02]">
+              <div className="min-h-[20rem] flex-1 overflow-auto rounded-2xl border border-white/10 bg-white/[0.02]">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="sticky top-0 bg-surface-sidebar text-subtle">
                     <tr>

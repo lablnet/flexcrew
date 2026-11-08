@@ -25,6 +25,7 @@ import { createWorkspaceRouter, createWorkspaceService } from '../apps/workspace
 import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
+import { TemplateSupervisor } from '../apps/datasets/service/templateRunner.js';
 import { createSharedRouter } from '../apps/chats/routes/sharedRouter.js';
 import { PostgresRateStore } from './middleware/postgresRateStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
@@ -111,9 +112,12 @@ export function createApplication(container: Container): CreatedApp {
   runs.supervisor.start();
   scheduleSupervisor.start();
   runs.wakeups.start();
+  const templateSupervisor = new TemplateSupervisor(container);
+  templateSupervisor.start();
   return { app, supervisor: runs.supervisor, shutdown: async () => {
       scheduleSupervisor.stop();
       runs.wakeups.stop();
+      templateSupervisor.stop();
       runs.supervisor.stop();
       runs.manager.abortAll();
       // Aborted runs still save their partial reply and status; wait for that before the database closes.

@@ -42,6 +42,9 @@ export type DesignAnimation = 'none' | 'fade' | 'slide-up' | 'pop' | 'pulse';
 export type DesignNodeKind = 'frame' | 'card' | 'button' | 'text';
 export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x: number; y: number; width: number; height: number; fill: string; textColor: string; label: string; radius: number; link?: string; animation?: DesignAnimation }
 export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; createdAt: string; updatedAt: string }
+export interface TemplateField { name: string; selector: string; attr?: string }
+export interface TemplateRecord { id: string; name: string; url: string; rowSelector: string; fields: TemplateField[]; intervalHours: number | null; nextRunAt: string | null; lastRunAt: string | null; lastStatus: string | null }
+export interface TemplateInput { name: string; url: string; rowSelector: string; fields: TemplateField[]; intervalHours: number | null }
 export interface DatasetRecord { id: string; name: string; description: string; columns: string[]; rows: Array<Record<string, string>>; createdAt: string; updatedAt: string }
 export interface HoldingRecord { id: string; symbol: string; shares: number; avgCost: number; price: number; currency: string; createdAt: string; updatedAt: string }
 export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; model: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }

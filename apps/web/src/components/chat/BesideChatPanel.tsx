@@ -4,9 +4,10 @@ import { ChatTranscript, EmptyState, InlineError } from '@flexcrew/ui';
 import { useBesideChat } from '../../hooks/useBesideChat.js';
 import type { Chat } from '../../lib/types.js';
 
-/** Another chat shown read-only next to the open one, so you can compare or copy from it while you work. */
+/** Another chat shown next to the open one: read it, and send it a message while you work on something else. */
 export function BesideChatPanel({ chats, currentId, onClose }: { chats: readonly Chat[]; currentId: string | undefined; onClose: () => void }) {
   const [chatId, setChatId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
   const beside = useBesideChat(chatId, chats.find((c) => c.id === chatId)?.lastMessageAt);
   const options = chats.filter((c) => c.id !== currentId && !c.archived);
 
@@ -25,10 +26,18 @@ export function BesideChatPanel({ chats, currentId, onClose }: { chats: readonly
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {beside.error && <InlineError message={beside.error} />}
-        {!chatId ? <EmptyState compact title="Pick a chat" hint="It opens here, read-only." /> : (
+        {!chatId ? <EmptyState compact title="Pick a chat" hint="It opens here and you can message it." /> : (
           <ChatTranscript messages={beside.messages} streamText="" processing={false} status="" error={null} timerKey={`beside-${chatId}`} compact />
         )}
       </div>
+      {chatId && (
+        <form className="flex gap-2 border-t border-white/[0.06] p-2" onSubmit={(e) => { e.preventDefault(); const text = draft.trim(); if (text && !beside.working) void beside.send(text).then((ok) => { if (ok) setDraft(''); }); }}>
+          <input aria-label="Message to that chat" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={beside.working || !beside.canSend}
+            placeholder={beside.working ? 'It is replying…' : 'Message this chat…'}
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand disabled:opacity-60" />
+          <button type="submit" disabled={!draft.trim() || beside.working || !beside.canSend} className="shrink-0 cursor-pointer rounded-md border-0 bg-brand px-2.5 py-1 text-xs font-medium text-brand-on disabled:opacity-40">Send</button>
+        </form>
+      )}
     </aside>
   );
 }

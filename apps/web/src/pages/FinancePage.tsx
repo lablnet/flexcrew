@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Plus, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { PageHeader, SegmentedControl } from '@flexcrew/ui';
+import { RiskPanel } from '../components/finance/RiskPanel.js';
 import { ScenarioPanel } from '../components/finance/ScenarioPanel.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useFinance } from '../hooks/useFinance.js';
@@ -19,6 +20,8 @@ export function FinancePage() {
   const [avgCost, setAvgCost] = useState('100');
   const [price, setPrice] = useState('110');
   const [currency, setCurrency] = useState('USD');
+  const [refreshing, setRefreshing] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -39,6 +42,10 @@ export function FinancePage() {
         actions={
           <div className="flex items-center gap-2">
             <SegmentedControl label="Base currency" value={fin.baseCurrency} options={CURRENCIES} onChange={fin.setBaseCurrency} />
+            <button type="button" disabled={refreshing} onClick={() => { setRefreshing(true); void fin.refreshPrices().then((missing) => setNote(missing.length ? `No price found for ${missing.join(', ')}` : 'Prices updated')).finally(() => setRefreshing(false)); }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-subtle-light hover:text-white disabled:opacity-40">
+              {refreshing ? 'Refreshing…' : 'Refresh prices'}
+            </button>
             <button type="button" onClick={fin.exportCsv}
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-subtle-light hover:text-white">
               <Download className="h-3.5 w-3.5" /> CSV
@@ -48,6 +55,7 @@ export function FinancePage() {
       />
 
       <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
+        {note && <p role="status" className="m-0 text-xs text-subtle-light">{note}</p>}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-white/10 bg-surface-card p-4">
             <p className="m-0 text-xs text-subtle">Total Value</p>
@@ -81,6 +89,8 @@ export function FinancePage() {
             </div>
           </div>
         )}
+
+        <RiskPanel positions={fin.rows.map((r) => ({ symbol: r.symbol, valueBase: r.valueBase }))} />
 
         <ScenarioPanel positions={fin.rows.map((r) => ({ symbol: r.symbol, currency: r.currency, valueBase: r.valueBase }))} format={fmt} />
 

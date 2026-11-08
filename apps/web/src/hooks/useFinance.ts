@@ -70,11 +70,21 @@ export function useFinance() {
     }
   }, [api, holdings, setData]);
 
+  /** Sets prices to the latest close where the market-data source knows the symbol. Returns symbols it could not find. */
+  const refreshPrices = useCallback(async (): Promise<string[]> => {
+    setActionError(null);
+    try {
+      const result = await api.refreshPrices();
+      setData(result.holdings);
+      return result.missing;
+    } catch (e) { setActionError(errorMessage(e)); return []; }
+  }, [api, setData]);
+
   const exportCsv = useCallback(() => {
     const lines = ['Symbol,Shares,AvgCost,Price,Currency'];
     for (const h of holdings) lines.push(`${h.symbol},${h.shares},${h.avgCost},${h.price},${h.currency}`);
     downloadCsv('portfolio-holdings.csv', lines.join('\n'));
   }, [holdings]);
 
-  return { rows, totals, loading, error: actionError ?? error, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, exportCsv, reload };
+  return { rows, totals, loading, error: actionError ?? error, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, refreshPrices, exportCsv, reload };
 }

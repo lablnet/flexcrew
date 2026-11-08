@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { Container } from '../../../core/container.js';
 import { ApiError } from '../../../core/errors/ApiError.js';
+import { fetchHistory, stooqSymbol } from '../service/marketData.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated, validateZod } from '../../../core/middleware/validateZod.js';
 
@@ -83,6 +84,28 @@ export function createFinanceRouter(container: Container): Router {
     } catch {
       res.json({ base: query.base, date: null, rates: { USD: 1, EUR: 0.92, GBP: 0.79, [query.base]: 1 } });
     }
+  });
+
+  const historyQuery = z.object({ symbol: z.string().trim().min(1).max(15), days: z.coerce.number().int().min(2).max(1000).default(260) });
+  router.get('/history', validateZod({ query: historyQuery }), async (req, res) => {
+    const { query } = getValidated<unknown, z.infer<typeof historyQuery>>(req);
+    if (!stooqSymbol(query.symbol)) throw ApiError.badRequest('That does not look like a ticker symbol');
+    const candles = await fetchHistory(fetch, query.symbol, query.days).catch(() => []);
+    res.json({ symbol: query.symbol.toUpperCase(), candles });
+  });
+
+  // Sets each holding's price to the latest close where the market-data source knows the symbol; others are left alone.
+  router.post('/holdings/refresh-prices', async (req, res) => {
+    const userId = currentUser(req).id;
+    const rows = await db.query<HoldingRow>(`select id, symbol, shares, avg_cost, price, currency, created_at, updated_at from public.finance_holdings where user_id = $1 limit 100`, [userId]);
+    const missing: string[] = [];
+    await Promise.all(rows.map(async (row) => {
+      const last = (await fetchHistory(fetch, row.symbol, 2).catch(() => [])).at(-1);
+      if (!last) { missing.push(row.symbol); return; }
+      await db.query(`update public.finance_holdings set price = $3, updated_at = now() where id = $1 and user_id = $2`, [row.id, userId, last.close]);
+    }));
+    const updated = await db.query<HoldingRow>(`select id, symbol, shares, avg_cost, price, currency, created_at, updated_at from public.finance_holdings where user_id = $1 order by symbol asc limit 500`, [userId]);
+    res.json({ holdings: updated.map(toWire), missing: missing.sort() });
   });
 
   return router;

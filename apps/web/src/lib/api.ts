@@ -123,6 +123,8 @@ export class ApiClient {
   createHolding = (input: { symbol: string; shares: number; avgCost: number; price: number; currency: string }) =>
     this.request<HoldingRecord>('POST', '/api/finance/holdings', input);
   deleteHolding = (id: string) => this.request<void>('DELETE', `/api/finance/holdings/${id}`);
+  financeHistory = (symbol: string, days = 260) => this.request<{ symbol: string; candles: Array<{ date: string; close: number }> }>('GET', `/api/finance/history?symbol=${encodeURIComponent(symbol)}&days=${days}`);
+  refreshPrices = () => this.request<{ holdings: HoldingRecord[]; missing: string[] }>('POST', '/api/finance/holdings/refresh-prices');
   getFxRates = (base: 'USD' | 'EUR' | 'GBP') =>
     this.request<{ base: string; date: string | null; rates: Record<string, number> }>('GET', `/api/finance/fx?base=${base}`);
 

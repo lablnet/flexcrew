@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: proposal, nothing built. Goal: a chat started on desktop can be read, continued and searched on web, and the other way round, without either side losing a message.
+Status: step 1 (server migration, `/api/sync`, lease and append rules) built; desktop and web parts not started. Goal: a chat started on desktop can be read, continued and searched on web, and the other way round, without either side losing a message.
 
 ## What differs today
 

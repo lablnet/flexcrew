@@ -85,3 +85,45 @@ describe('GitHub token', () => {
     expect((await h.api(bob, 'GET', '/api/integrations/github/pull?repo=o/r&branch=main')).status).toBe(400);
   });
 });
+
+describe('desktop sync', () => {
+  const device = 'desktop-a';
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const msg = (n: number, role: 'user' | 'assistant') => ({ clientId: id(n), role, kind: 'text', content: `m${n}` });
+
+  it('upserts a chat by sync key, appends under a lease, dedupes retries and rejects gaps', async () => {
+    const chat = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-1', title: 'From desktop' })).body;
+    expect((await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-1', title: 'ignored' })).body.id).toBe(chat.id);
+    const url = `/api/sync/chats/${chat.id}`;
+
+    expect((await h.api(alice, 'POST', `${url}/messages`, { device, afterClientId: null, messages: [msg(1, 'user')] })).status).toBe(409); // no lease yet
+    expect((await h.api(alice, 'POST', `${url}/lease`, { device })).status).toBe(200);
+    const first = await h.api(alice, 'POST', `${url}/messages`, { device, afterClientId: null, messages: [msg(1, 'user'), msg(2, 'assistant')] });
+    expect(first.body).toEqual({ accepted: 2, duplicates: 0 });
+    expect((await h.api(alice, 'POST', `${url}/messages`, { device, afterClientId: null, messages: [msg(1, 'user'), msg(2, 'assistant')] })).body).toEqual({ accepted: 0, duplicates: 2 });
+    expect((await h.api(alice, 'POST', `${url}/messages`, { device, afterClientId: id(99), messages: [msg(3, 'user')] })).status).toBe(409); // gap
+    expect((await h.api(alice, 'POST', `${url}/messages`, { device, afterClientId: id(2), messages: [msg(3, 'user')] })).body.accepted).toBe(1);
+
+    const down = (await h.api(alice, 'GET', `${url}/messages?after=0`)).body.messages as Array<{ content: string; parentClientId: string | null }>;
+    expect(down.map((m) => m.content)).toEqual(['m1', 'm2', 'm3']);
+    expect(down[1]!.parentClientId).toBe(id(1));
+  });
+
+  it('keeps another device out until it takes over, and hides the chat from other users', async () => {
+    const chat = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-2', title: 'Lease' })).body;
+    const url = `/api/sync/chats/${chat.id}`;
+    await h.api(alice, 'POST', `${url}/lease`, { device: 'desktop-a' });
+    expect((await h.api(alice, 'POST', `${url}/lease`, { device: 'web' })).status).toBe(409);
+    expect((await h.api(alice, 'POST', `${url}/lease`, { device: 'web', takeOver: true })).status).toBe(200);
+    expect((await h.api(bob, 'POST', `${url}/lease`, { device: 'x' })).status).toBe(404);
+    expect((await h.api(bob, 'GET', `${url}/messages`)).status).toBe(404);
+    expect((await h.api(bob, 'GET', '/api/sync/chats')).body.chats).toEqual([]);
+  });
+
+  it('rejects a metadata change made against a stale revision', async () => {
+    const chat = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-3', title: 'Meta' })).body;
+    const ok = await h.api(alice, 'PATCH', `/api/sync/chats/${chat.id}`, { metaRev: chat.metaRev, title: 'Renamed' });
+    expect(ok.body).toMatchObject({ title: 'Renamed', metaRev: chat.metaRev + 1 });
+    expect((await h.api(alice, 'PATCH', `/api/sync/chats/${chat.id}`, { metaRev: chat.metaRev, title: 'Stale' })).status).toBe(409);
+  });
+});

@@ -1,3 +1,4 @@
+import { ApiError } from './errors/ApiError.js';
 import compression from 'compression';
 import cors from 'cors';
 import express, { Router, type Application } from 'express';
@@ -27,6 +28,9 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
 import { TemplateSupervisor } from '../apps/datasets/service/templateRunner.js';
 import { createIntegrationsRouter } from '../apps/integrations/routes/index.js';
+import { createDesktopAuthRouter, createDesktopExchangeRouter } from '../apps/desktop-auth/routes/index.js';
+import { DesktopAuthService } from '../apps/desktop-auth/service/desktopAuthService.js';
+import { desktopMayReach } from '../apps/desktop-auth/service/desktopAuthPolicy.js';
 import { createSyncRouter } from '../apps/sync/routes/index.js';
 import { createSharedRouter } from '../apps/chats/routes/sharedRouter.js';
 import { PostgresRateStore } from './middleware/postgresRateStore.js';
@@ -75,10 +79,14 @@ export function createApplication(container: Container): CreatedApp {
   const workspaceService = createWorkspaceService(container);
   const runs = createRunsModule(container, workspaceService);
   app.use('/api/shared', createSharedRouter(container));
+  const desktopAuth = new DesktopAuthService(container.db);
+  app.use('/api/desktop-auth', createDesktopExchangeRouter(desktopAuth));
   const api = Router();
   // Keyed by IP and placed before token verification, so floods of bad or missing tokens are throttled too.
   api.use(rateLimit({ windowMs: 60_000, max: env.PRE_AUTH_RATE_LIMIT_PER_MINUTE, key: (req) => req.ip ?? 'unknown', ...shared('pre-auth') }));
   api.use(requireAuth(container.tokenVerifier));
+  // A desktop token is for sync only; it cannot reach keys, workspaces or anything else.
+  api.use((req, _res, next) => (req.user?.via === 'desktop' && !desktopMayReach(req.path) ? next(ApiError.forbidden('This device token cannot use that feature.')) : next()));
   api.use(rateLimit({ windowMs: 60_000, max: env.API_RATE_LIMIT_PER_MINUTE, ...shared('api') }));
   // Bodies are parsed only for authenticated callers, so anonymous clients cannot make the server buffer large payloads.
   // Only the two routes that carry file contents get a large limit (JSON strings need headroom over the per-file cap);
@@ -100,6 +108,7 @@ export function createApplication(container: Container): CreatedApp {
   api.use('/schedules', createScheduleRouter(container));
   api.use('/integrations', createIntegrationsRouter(container));
   api.use('/sync', createSyncRouter(container));
+  api.use('/desktop-auth', createDesktopAuthRouter(container, desktopAuth));
   api.use('/connectors', createConnectorRouter(container));
   api.use('/skills', createSkillRouter(container));
   api.use('/voice', createVoiceRouter(container));

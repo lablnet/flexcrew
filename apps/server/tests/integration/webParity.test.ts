@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness, type TestUser } from './support/harness.js';
 
@@ -125,5 +126,28 @@ describe('desktop sync', () => {
     const ok = await h.api(alice, 'PATCH', `/api/sync/chats/${chat.id}`, { metaRev: chat.metaRev, title: 'Renamed' });
     expect(ok.body).toMatchObject({ title: 'Renamed', metaRev: chat.metaRev + 1 });
     expect((await h.api(alice, 'PATCH', `/api/sync/chats/${chat.id}`, { metaRev: chat.metaRev, title: 'Stale' })).status).toBe(409);
+  });
+});
+
+describe('desktop browser sign-in', () => {
+  const verifier = 'x'.repeat(43);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const exchange = (code: string, v: string) => fetch(`${h.baseUrl}/api/desktop-auth/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, verifier: v }) });
+
+  it('trades a one-time code for a scoped token that works for sync only', async () => {
+    const { code } = (await h.api(alice, 'POST', '/api/desktop-auth/authorize', { challenge })).body;
+    expect((await exchange(code, 'y'.repeat(43))).status).toBe(401); // wrong verifier burns the code
+    expect((await exchange(code, verifier)).status).toBe(401);
+
+    const second = (await h.api(alice, 'POST', '/api/desktop-auth/authorize', { challenge })).body.code;
+    const { token } = await (await exchange(second, verifier)).json() as { token: string };
+    expect((await exchange(second, verifier)).status).toBe(401); // single use
+    const call = (path: string, method = 'GET', body?: unknown) => fetch(`${h.baseUrl}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    expect((await call('/api/auth/me')).status).toBe(200);
+    expect((await call('/api/sync/chats')).status).toBe(200);
+    expect((await call('/api/provider-keys')).status).toBe(403);
+    expect((await call('/api/desktop-auth/authorize', 'POST', { challenge })).status).toBe(403);
+    expect((await call('/api/desktop-auth/logout', 'POST')).status).toBe(204);
+    expect((await call('/api/sync/chats')).status).toBe(401);
   });
 });

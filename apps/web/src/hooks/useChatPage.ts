@@ -54,8 +54,10 @@ export function useChatPage() {
   }), [session.processing, session.edit, session.switchVersion, choice.model, choice.complete]);
 
   const noModel = !keys.loading && choice.model === null;
+  const onDesktop = !!(chatList.chats.find((entry) => entry.id === chatId)?.leaseOwner ?? session.chat?.leaseOwner);
   const blockedReason = noModel ? 'Add an API key in Settings to start chatting'
-    : choice.model && !choice.complete ? 'Enter a model name above to start chatting' : null;
+    : choice.model && !choice.complete ? 'Enter a model name above to start chatting'
+    : onDesktop ? 'This chat is open on your desktop. It frees up when the desktop finishes.' : null;
   const sendable = choice.model !== null && choice.complete;
 
   /** Hands one message to the server, with the model and workspace chosen at that moment. */

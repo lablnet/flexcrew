@@ -199,6 +199,8 @@ export class RunService {
    */
   async start(user: AuthUser, chatId: string, input: StartRunInput): Promise<{ runId: string; userMessage: StoredMessage }> {
     const chat = await this.deps.chats.require(user.id, chatId);
+    // A chat a desktop is working in has one writer at a time (docs/chat-sync.md); the desktop releases it after each upload.
+    if (chat.leaseOwner) throw new ApiError('This chat is open on your desktop. Wait for it to finish there, or continue on the desktop.', 409, 'lease_held');
     const modelId = input.model ?? chat.model;
     if (!modelId) throw ApiError.badRequest('Choose a model first');
     const { provider, model: modelName } = parseModelId(modelId);

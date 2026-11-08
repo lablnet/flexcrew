@@ -14,6 +14,9 @@ export interface Chat {
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string | null;
+  origin?: 'web' | 'desktop';
+  /** The device working in this chat right now, else null. */
+  leaseOwner?: string | null;
   snippet?: string;
 }
 

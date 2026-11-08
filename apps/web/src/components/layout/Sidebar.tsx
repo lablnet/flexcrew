@@ -43,6 +43,7 @@ export function Sidebar({
       pinned={chat.pinned}
       hidePinIcon={hidePinIcon}
       snippet={chat.snippet}
+      status={chat.leaseOwner ? { tone: 'running', label: 'Open on your desktop' } : undefined}
       editing={sidebar.editingId === chat.id}
       draft={sidebar.draft}
       onDraftChange={sidebar.setDraft}

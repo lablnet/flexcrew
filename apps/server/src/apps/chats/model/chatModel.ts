@@ -10,6 +10,10 @@ export interface Chat {
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string | null;
+  /** `desktop` for a chat that came from the desktop app. */
+  origin?: 'web' | 'desktop';
+  /** The device working in this chat right now (its lease is live), else null. */
+  leaseOwner?: string | null;
   /** Present on search hits: a short excerpt around the match. */
   snippet?: string;
 }
@@ -41,6 +45,7 @@ export const ROOT_FORK = 'root';
 interface ChatRow {
   id: string; title: string; model: string | null; workspace_id: string | null; pinned: boolean; archived: boolean;
   created_at: Date; updated_at: Date; last_message_at: Date | null; snippet?: string;
+  origin?: string; sync_owner?: string | null; sync_lease_until?: Date | null;
 }
 export interface AttachmentMeta { id: string; name: string; mime: string; kind: 'image' | 'file'; size: number }
 
@@ -52,11 +57,13 @@ interface MessageRow {
 /** Drops internal fields before a message leaves the API. */
 export const toWire = ({ modelText: _modelText, ...message }: StoredMessage): Omit<StoredMessage, 'modelText'> => message;
 
-const CHAT_COLUMNS = 'id, title, model, workspace_id, pinned, archived, created_at, updated_at, last_message_at';
+const CHAT_COLUMNS = 'id, title, model, workspace_id, pinned, archived, created_at, updated_at, last_message_at, origin, sync_owner, sync_lease_until';
 
 const toChat = (row: ChatRow): Chat => ({
   id: row.id, title: row.title, model: row.model, workspaceId: row.workspace_id, pinned: row.pinned, archived: row.archived,
   createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), lastMessageAt: row.last_message_at?.toISOString() ?? null,
+  origin: row.origin === 'desktop' ? 'desktop' : 'web',
+  leaseOwner: row.sync_owner && row.sync_lease_until && new Date(row.sync_lease_until) > new Date() ? row.sync_owner : null,
   ...(row.snippet ? { snippet: row.snippet.replace(/<\/?b>/g, '') } : {}),
 });
 

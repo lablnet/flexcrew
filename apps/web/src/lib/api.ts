@@ -123,6 +123,7 @@ export class ApiClient {
   createHolding = (input: { symbol: string; shares: number; avgCost: number; price: number; currency: string }) =>
     this.request<HoldingRecord>('POST', '/api/finance/holdings', input);
   deleteHolding = (id: string) => this.request<void>('DELETE', `/api/finance/holdings/${id}`);
+  authorizeDesktop = (challenge: string) => this.request<{ code: string }>('POST', '/api/desktop-auth/authorize', { challenge });
   githubToken = () => this.request<{ connected: boolean; last4: string | null }>('GET', '/api/integrations/github');
   saveGithubToken = (token: string) => this.request<{ connected: boolean; last4: string | null }>('PUT', '/api/integrations/github', { token });
   removeGithubToken = () => this.request<void>('DELETE', '/api/integrations/github');

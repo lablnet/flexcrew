@@ -5,6 +5,7 @@ import { useAuth } from './hooks/useAuth.js';
 import { AuthPage } from './pages/AuthPage.js';
 import { ChatPage } from './pages/ChatPage.js';
 import { DataHubPage } from './pages/DataHubPage.js';
+import { DesktopConnectPage } from './pages/DesktopConnectPage.js';
 import { DesignPage } from './pages/DesignPage.js';
 import { DiagramPage } from './pages/DiagramPage.js';
 import { FinancePage } from './pages/FinancePage.js';
@@ -29,6 +30,7 @@ export function App() {
         <Route path="/reset-password" element={<AuthPage mode="reset" auth={auth} />} />
         <Route path="/s/:token" element={<SharedChatPage />} />
         <Route element={<RequireAuth auth={auth} />}>
+          <Route path="/desktop/connect" element={<DesktopConnectPage email={auth.session?.user.email} />} />
           <Route element={<AppShell auth={auth} />}>
             <Route path="/" element={<ChatPage />} />
             <Route path="/c/:chatId" element={<ChatPage />} />

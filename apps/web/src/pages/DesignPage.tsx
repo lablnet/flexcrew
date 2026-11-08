@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
-import { Download, Layers, Palette, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
-import { EmptyState, PageHeader } from '@flexcrew/ui';
+import { Code2, Download, Layers, Palette, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { EmptyState, InlineError, PageHeader } from '@flexcrew/ui';
+import { useDesignHandoff } from '../hooks/useDesignHandoff.js';
 import { ANIMATIONS } from '../lib/designExport.js';
 import type { DesignAnimation } from '../lib/types.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
@@ -16,6 +17,7 @@ const ADD_KINDS: ReadonlyArray<{ kind: DesignNodeKind; label: string }> = [
 /** Web Design Studio: interactive canvas, layers panel, properties inspector, and SVG/JSON export. */
 export function DesignPage() {
   const studio = useDesignStudio();
+  const handoff = useDesignHandoff();
   const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   const startDrag = (e: PointerEvent, id: string, origX: number, origY: number) => {
@@ -62,6 +64,11 @@ export function DesignPage() {
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-subtle-light hover:text-white">
               <Download className="h-3.5 w-3.5" /> JSON
             </button>
+            <button type="button" disabled={handoff.busy || studio.nodes.length === 0} onClick={() => void handoff.codeIt('Design', studio.nodes)}
+              title="Start a Code chat that builds this design"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-subtle-light hover:text-white disabled:opacity-40">
+              <Code2 className="h-3.5 w-3.5" /> {handoff.busy ? 'Starting…' : 'Code it'}
+            </button>
             <button type="button" onClick={studio.exportHtml}
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-subtle-light hover:text-white">
               <Download className="h-3.5 w-3.5" /> HTML
@@ -73,6 +80,7 @@ export function DesignPage() {
           </div>
         }
       />
+      {(handoff.error || studio.error) && <div className="px-4 pt-3"><InlineError message={(handoff.error ?? studio.error)!} /></div>}
 
       <div className="flex min-h-0 flex-1">
         {/* Layers panel */}

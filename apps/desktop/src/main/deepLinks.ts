@@ -22,6 +22,8 @@ export interface DeepLinkDeps {
   openCodeChat(folder: string | undefined): Promise<void>;
   /** Bring the app window forward. */
   focus(): void;
+  /** Finish a browser sign-in. Resolves true when the code matched the sign-in this app started. */
+  completeSignIn(code: string, state: string): Promise<boolean>;
   /** Hand the validated action to the renderer. */
   deliver(action: DeepLinkAction): void;
   /** Tell the user why a link was not opened. */
@@ -37,11 +39,18 @@ export async function openDeepLink(raw: unknown, deps: DeepLinkDeps): Promise<De
     deps.refuse(`This FlexCrew link could not be opened. ${parsed.reason}`);
     return 'refused';
   }
+  // Signing in is independent of chats: it needs neither a ready agent nor an idle one, and it changes no chat.
+  if (parsed.ok && parsed.link.kind === 'auth-callback') {
+    const accepted = await deps.completeSignIn(parsed.link.code, parsed.link.state);
+    if (!accepted) deps.refuse('This sign-in link is no longer valid. Choose Continue in browser in FlexCrew again.');
+    return accepted ? 'opened' : 'refused';
+  }
   if (!deps.isReady()) {
     deps.refuse('Finish setting up FlexCrew, then open the link again.');
     return 'refused';
   }
   const { link } = parsed;
+  if (link.kind === 'auth-callback') return 'refused'; // handled above; keeps the union narrow
 
   if (link.kind === 'open-chat') {
     if (!(await deps.sessionExists(link.sessionName))) {

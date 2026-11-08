@@ -10,6 +10,7 @@ function fakeDeps(over: Partial<DeepLinkDeps> = {}) {
     isBusy: () => false,
     sessionExists: async name => name === 'code-1',
     openCodeChat: async folder => { calls.push(`open:${folder ?? ''}`); },
+    completeSignIn: async (code, state) => { calls.push(`signin:${code}:${state}`); return state === 'S'.repeat(20); },
     focus: () => { calls.push('focus'); },
     deliver: action => { calls.push(`deliver:${JSON.stringify(action)}`); },
     refuse: message => { calls.push(`refuse:${message}`); },
@@ -17,6 +18,21 @@ function fakeDeps(over: Partial<DeepLinkDeps> = {}) {
   };
   return { deps, calls };
 }
+
+describe('openDeepLink: browser sign-in', () => {
+  const link = (state: string) => `flexcrew://auth/callback?code=${'c'.repeat(20)}&state=${state}`;
+  it('hands a matching callback to the sign-in even while a task runs', async () => {
+    const { deps, calls } = fakeDeps({ isBusy: () => true, isReady: () => false });
+    expect(await openDeepLink(link('S'.repeat(20)), deps)).toBe('opened');
+    expect(calls).toEqual(['focus', `signin:${'c'.repeat(20)}:${'S'.repeat(20)}`]);
+  });
+  it('tells the user when the sign-in did not match, and opens no chat', async () => {
+    const { deps, calls } = fakeDeps();
+    expect(await openDeepLink(link('X'.repeat(20)), deps)).toBe('refused');
+    expect(calls.some((c) => c.startsWith('refuse:This sign-in link'))).toBe(true);
+    expect(calls.some((c) => c.startsWith('open:') || c.startsWith('deliver:'))).toBe(false);
+  });
+});
 
 describe('openDeepLink', () => {
   it('opens a new code chat in a confirmed folder and only pre-fills the prompt', async () => {

@@ -48,6 +48,7 @@ export function createDesktopDeepLinkDeps(access: WindowAccess): DeepLinkDeps {
       // With a folder the new chat must keep it; without one this is the usual "New chat".
       await createSession('build', undefined, { keepWorkspace: !!folder });
     },
+    completeSignIn: async () => false, // replaced by the account host once it exists (see main/sync/accountHost.ts)
     focus: () => { access.focus(); },
     deliver: action => access.send('deep-link:open', action),
     refuse: message => { void showMessage({ type: 'info', buttons: ['OK'], message: 'Link not opened', detail: message }); },

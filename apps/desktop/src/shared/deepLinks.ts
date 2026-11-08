@@ -8,6 +8,8 @@
  * - `flexcrew://chat/<session name>`: open an existing chat
  * - `flexcrew://issue?folder=<absolute path>&number=<n>`: new Code chat for that repository's issue
  *   (the issue text is only pre-filled, never sent)
+ * - `flexcrew://auth/callback?code=<code>&state=<state>`: the browser handing back a sign-in (the host checks `state`
+ *   against the sign-in it started; a link with no matching sign-in does nothing)
  */
 
 export const DEEP_LINK_SCHEME = 'flexcrew';
@@ -23,7 +25,8 @@ export const DEEP_LINK_LIMITS = {
 export type DeepLink =
   | { kind: 'new-code'; folder?: string; prompt?: string }
   | { kind: 'open-chat'; sessionName: string }
-  | { kind: 'issue'; folder: string; number: number };
+  | { kind: 'issue'; folder: string; number: number }
+  | { kind: 'auth-callback'; code: string; state: string };
 
 export type DeepLinkParseResult = { ok: true; link: DeepLink } | { ok: false; reason: string };
 
@@ -90,6 +93,20 @@ function parseIssue(params: URLSearchParams): DeepLinkParseResult {
   return { ok: true, link: { kind: 'issue', folder, number: Number(raw) } };
 }
 
+const AUTH_VALUE = /^[A-Za-z0-9_-]{16,200}$/;
+
+function parseAuthCallback(segments: string[], params: URLSearchParams): DeepLinkParseResult {
+  if (segments.length !== 1 || segments[0] !== 'callback') return reject('Unknown link.');
+  for (const key of params.keys()) {
+    if (key !== 'code' && key !== 'state') return reject(`Unknown parameter "${key.slice(0, 40)}".`);
+  }
+  const code = single(params, 'code');
+  const state = single(params, 'state');
+  if (code === null || state === null) return reject('A parameter is given more than once.');
+  if (!code || !state || !AUTH_VALUE.test(code) || !AUTH_VALUE.test(state)) return reject('The sign-in link is not valid.');
+  return { ok: true, link: { kind: 'auth-callback', code, state } };
+}
+
 function parseOpenChat(segments: string[], params: URLSearchParams): DeepLinkParseResult {
   if (segments.length !== 1) return reject('The link does not name a chat.');
   if ([...params.keys()].length > 0) return reject('This link does not take parameters.');
@@ -129,6 +146,7 @@ export function parseDeepLink(raw: unknown): DeepLinkParseResult {
     if (segments.length > 0) return reject('Unknown link.');
     return parseIssue(url.searchParams);
   }
+  if (route === 'auth') return parseAuthCallback(segments, url.searchParams);
   if (route === 'chat') return parseOpenChat(segments, url.searchParams);
   return reject('Unknown link.');
 }

@@ -110,3 +110,17 @@ describe('network paths in a deep link', () => {
   });
 });
 
+
+describe('parseDeepLink: auth callback', () => {
+  const code = 'c'.repeat(43);
+  const state = 's'.repeat(24);
+  it('parses a callback and rejects anything extra or malformed', () => {
+    expect(ok(`flexcrew://auth/callback?code=${code}&state=${state}`)).toEqual({ kind: 'auth-callback', code, state });
+    bad(`flexcrew://auth/callback?code=${code}`);
+    bad(`flexcrew://auth/callback?code=${code}&state=${state}&x=1`);
+    bad(`flexcrew://auth/callback?code=${code}&code=${code}&state=${state}`);
+    bad(`flexcrew://auth/callback?code=bad!&state=${state}`);
+    bad(`flexcrew://auth/other?code=${code}&state=${state}`);
+    bad(`flexcrew://auth?code=${code}&state=${state}`);
+  });
+});

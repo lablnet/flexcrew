@@ -29,16 +29,18 @@ export interface SyncRemote {
   listChanged(since: string | null): Promise<RemoteChat[]>;
   acquireLease(chatId: string, takeOver: boolean): Promise<void>;
   releaseLease(chatId: string): Promise<void>;
+  /** Remove the cloud copy of a chat that was started on this computer. Resolves quietly if there is none. */
+  deleteChat(chatId: string): Promise<void>;
   append(chatId: string, afterClientId: string | null, messages: readonly unknown[]): Promise<void>;
   messagesAfter(chatId: string, afterSeq: number): Promise<RemoteMessage[]>;
 }
 
 /** The local conversation store. `append` returns `busy` when the chat is open or working, so nothing is overwritten. */
 export interface SyncHistory {
-  read(key: string): SerializedMessage[] | null;
-  append(key: string, messages: SerializedMessage[]): 'ok' | 'busy' | 'missing';
+  read(key: string): SerializedMessage[] | null | Promise<SerializedMessage[] | null>;
+  append(key: string, messages: SerializedMessage[]): 'ok' | 'busy' | 'missing' | Promise<'ok' | 'busy' | 'missing'>;
   /** A chat that only exists in the cloud: create it here. False when the name is taken. */
-  createFromCloud(key: string, title: string, messages: SerializedMessage[], createdAt: string): boolean;
+  createFromCloud(key: string, title: string, messages: SerializedMessage[], createdAt: string): boolean | Promise<boolean>;
 }
 
 export interface SyncStateStore {
@@ -95,7 +97,7 @@ export class SyncEngine {
         s = { ...s, remoteId: chat.id, tailClientId: chat.tailClientId, downloadCursor: s.downloadCursor ?? 0 };
         state.set(key, s);
       }
-      const messages = history.read(key);
+      const messages = await history.read(key);
       if (!messages) return this.mark(key, 'error');
       const remoteId = s.remoteId!;
 
@@ -131,10 +133,10 @@ export class SyncEngine {
       const cursor = s.downloadCursor ?? 0;
       const incoming = await remote.messagesAfter(s.remoteId, cursor);
       if (incoming.length === 0) return this.mark(key, s.status === 'syncing' ? 'synced' : s.status ?? 'synced');
-      const local = history.read(key);
+      const local = await history.read(key);
       if (!local) return this.mark(key, 'error');
       const result = applyDownload(key, local, incoming, cursor);
-      if (result.append.length && history.append(key, result.append) !== 'ok') return s.status ?? 'synced'; // busy: ask again next time
+      if (result.append.length && (await history.append(key, result.append)) !== 'ok') return s.status ?? 'synced'; // busy: ask again next time
       state.set(key, { ...(state.get(key) ?? {}), downloadCursor: result.cursor });
       return this.mark(key, 'synced');
     } catch (error) {
@@ -160,7 +162,7 @@ export class SyncEngine {
         const key = (this.deps.cloudChatKey ?? cloudKey)(chat.id);
         const messages = applyDownload(key, [], await remote.messagesAfter(chat.id, 0), 0);
         if (!messages.append.length) continue;
-        if (!history.createFromCloud(key, chat.title, messages.append, chat.updatedAt)) continue;
+        if (!(await history.createFromCloud(key, chat.title, messages.append, chat.updatedAt))) continue;
         state.set(key, { choice: 'cloud', remoteId: chat.id, downloadCursor: messages.cursor, tailClientId: chat.tailClientId, status: 'synced' });
         made.push(key);
       }

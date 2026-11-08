@@ -16,6 +16,7 @@ function setup() {
     listChanged: async () => { if (faults.list) throw faults.list; return remoteChats; },
     acquireLease: async () => { log.push('lease'); if (faults.lease) throw faults.lease; },
     releaseLease: async () => { log.push('release'); },
+    deleteChat: async () => undefined,
     append: async (_id, after, messages) => { const f = faults.append?.shift(); if (f) throw f; sent.push({ after, messages: messages as never }); },
     messagesAfter: async (_id, after) => remoteMessages.filter((m) => m.seq > after),
   };

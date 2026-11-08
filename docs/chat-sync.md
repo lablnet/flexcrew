@@ -21,6 +21,7 @@ The two agents cannot share a running turn: desktop tools touch the user's disk,
    - Signed in, plain **Chat** mode: cloud by default. It is stored on the server like a web chat and appears on every device; the user can switch a single chat to "This device only", which keeps its local copy and deletes the synced one after a confirmation.
    - Signed in, **Cowork, Code, Design, Diagram** (and every other mode): device-only by default. A **Sync with cloud** switch appears in the chat's menu and in the right panel header (only while signed in); turning it on uploads that chat's history after a confirmation naming the message count, turning it off offers to delete the cloud copy.
    - Finance and DataHub chats are not offered sync in the first version (their workspaces hold financial and scraped data that does not leave the device); private-mode chats and chats on a remote machine (SSH/WSL) can never sync.
+   - Signing out keeps a cached copy: cloud chats stay on the device and remain readable and continuable locally. They stop syncing (marked "not synced") until the user signs in again, then upload local-only additions and download remote ones through the normal lease rules. Signing out never deletes anything on either side.
    - The rule is one pure function in core, `syncPolicy(mode, signedIn, chatChoice)` → `cloud | device | unavailable`, used by the host and the renderer so the two never disagree. The per-chat choice is stored in `sync.json`; a new Chat-mode chat takes the default, other modes default to `device`.
 2. **Server is the hub, desktop is a client.** The desktop signs in with the same Supabase account (browser sign-in with PKCE, token kept in the OS credential vault through `CredentialStore`). It talks only to `apps/server` over HTTPS; it never gets a database credential.
 3. **Append-only messages, identity by id.** Each message has a client-generated uuid. The desktop maps its `flexcrew_message_id` to that uuid (deterministic: uuid v5 of `<chat key>/<message id>`), so a re-upload is idempotent. Edits and forks already create new messages plus a branch record, so they sync as appends; nothing is rewritten in place.
@@ -88,6 +89,5 @@ The chat list shows a "Desktop" badge for `origin = 'desktop'`. A synced chat op
 ## Open questions for the owner
 
 - Should an opted-in Code/Cowork chat be continuable on web when it used local tools heavily, or read-only there? (Doc assumes continuable.)
-- Should signing out keep cloud Chat-mode chats readable on the device (a cached copy), or hide them until sign-in again?
 - Is plaintext storage on the server acceptable for synced chats, or do you want client-side encryption (which would remove server-side search for them)?
 - Sign-in: reuse the web's Supabase project directly, or add a dedicated device-code endpoint on `apps/server`?

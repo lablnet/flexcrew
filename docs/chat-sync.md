@@ -1,0 +1,87 @@
+# Chat sync between desktop and web (design)
+
+Status: proposal, nothing built. Goal: a chat started on desktop can be read, continued and searched on web, and the other way round, without either side losing a message.
+
+## What differs today
+
+| | Desktop | Web |
+|---|---|---|
+| Store | project SQLite (`sessions`, messages as `SerializedMessage` JSON) | Postgres `chats` / `chat_messages` |
+| Chat key | stable string `name` | uuid |
+| Message id | `additional_kwargs.flexcrew_message_id` | `chat_messages.id` uuid, tree via `parent_id`, `chats.active_leaf_id` |
+| Branches | `sessions.branches_json` (id-keyed forks) | the message tree |
+| Runs | local agent, local tools | server agent loop, sandbox |
+
+The two agents cannot share a running turn: desktop tools touch the user's disk, web tools run in a Docker sandbox. So the unit of sync is the **conversation record**, never a live turn.
+
+## Decisions
+
+1. **Opt-in, per chat, off by default.** A "Sync this chat" switch in the chat menu plus a Settings default for new chats. Nothing leaves the computer otherwise. Existing chats are never uploaded in bulk without a confirmation that states the count.
+2. **Server is the hub, desktop is a client.** The desktop signs in with the same Supabase account (browser sign-in with PKCE, token kept in the OS credential vault through `CredentialStore`). It talks only to `apps/server` over HTTPS; it never gets a database credential.
+3. **Append-only messages, identity by id.** Each message has a client-generated uuid. The desktop maps its `flexcrew_message_id` to that uuid (deterministic: uuid v5 of `<chat key>/<message id>`), so a re-upload is idempotent. Edits and forks already create new messages plus a branch record, so they sync as appends; nothing is rewritten in place.
+4. **One writer at a time (lease), not merging.** A chat has `sync_owner` (`desktop:<device id>` or `web`) and a lease expiry renewed while a turn runs. Only the owner may append messages; a turn started elsewhere first takes the lease (refused while another device's turn is running; offered "take over" when the lease is stale). This removes divergent histories instead of reconciling them.
+5. **Last-writer-wins only for metadata** (title, pinned, archived, model) with a per-chat `meta_rev` integer; a write names the revision it saw and gets 409 on mismatch.
+6. **Local-only content is stripped before upload.** Never synced: private-mode chats, chats on a remote machine (SSH/WSL), Finance and DataHub chats, attachment bytes, screenshots, tool results from the user's disk (kept as a one-line placeholder `[local output not synced]`), and anything `maskSecrets` / `redactPasswordShare` would change. A web continuation of a desktop chat therefore sees the words, not the local files.
+7. **Web continues with web tools.** When the web agent continues a synced desktop chat it uses its own tools and says so in a system note; desktop tool calls in the history are shown as finished steps, not re-run.
+
+## Data model changes (server)
+
+```
+chats
+  + sync_key        text unique per user   -- desktop chat name, null for web-born chats
+  + origin          text check in ('web','desktop')
+  + sync_owner      text, sync_lease_until timestamptz
+  + meta_rev        int not null default 0
+chat_messages
+  + client_id       uuid   -- unique (chat_id, client_id), drives idempotent upsert
+  + seq stays the server order; created_at is the client's time (clamped to now())
+```
+
+Branches: desktop `branches_json` is converted to `parent_id` links on upload (id-keyed forks map directly onto the tree) and back on download. The conversion lives in core `services/session/conversationBranches.ts` next to the existing rules so it has one owner.
+
+## API (new, under `/api/sync`)
+
+- `POST /sync/chats` `{ syncKey, title, model, createdAt }` → chat id, `meta_rev`. Idempotent on `(user, syncKey)`.
+- `POST /sync/chats/:id/messages` `{ afterClientId, messages[≤100] }` → accepted count. Requires the lease; dedupes on `client_id`; rejects a gap (`afterClientId` not the server's tail) with 409 and the server tail so the client resends from there.
+- `GET /sync/chats?since=<cursor>` → changed chats (metadata, tail client id, `meta_rev`).
+- `GET /sync/chats/:id/messages?after=<seq>` → page of messages for download.
+- `POST /sync/chats/:id/lease` `{ device, takeOver? }` and `DELETE` to release.
+- `PATCH /sync/chats/:id` `{ metaRev, title?, pinned?, archived? }`.
+
+Every query is scoped by `user_id`; another user's chat is a 404 like elsewhere. Bodies are size-capped and validated with zod. A synced chat's messages go through the same `AttachmentService`-free path (text only).
+
+## Desktop side
+
+New core service `services/sync/` with ports so hosts supply adapters:
+
+- `SyncRemote` port (HTTP adapter in desktop `main/sync/syncHost.ts`, tested with a fake).
+- `SyncState` store: per chat `{ syncKey, remoteId, uploadedThrough, metaRev, downloadCursor }` in `$FLEXCREW_HOME/sync.json`, mode 0600, written atomically.
+- `planUpload(messages, state)` pure: what to send, with the strip rules from decision 6.
+- `applyDownload(history, remoteMessages)` pure: appends web messages through `ExternalTurnWriter` (never by pushing into `state.messages`), so persisted history and LangGraph state stay consistent.
+
+The host pushes after every `agent:turn-complete` of a synced chat (debounced), polls `GET /sync/chats?since` once a minute and on window focus, and refuses to start a local turn while another device holds the lease (queue reports `not-started` with the reason). Offline: uploads queue and resume from `uploadedThrough`; nothing blocks the local chat.
+
+## Web side
+
+The chat list shows a "Desktop" badge for `origin = 'desktop'`. A synced chat opens like any other; sending takes the lease. If the desktop holds a running lease, the composer shows "Running on your desktop" and is disabled until it is released or expires (5 min without renewal).
+
+## Failure and security notes
+
+- Token theft: the desktop token is a normal Supabase session, revocable by signing out everywhere; sync can be turned off per chat and "Delete synced copy" removes the server chat.
+- Poisoned download: text from the server is data. It enters history as ordinary assistant/user messages only for chats the user turned sync on for, and never triggers a tool call by itself.
+- Clock skew: ordering uses `seq` on the server and append order on the desktop, never timestamps.
+- Quota: reuse the existing per-user limits; a chat over the message cap stops syncing with a visible notice instead of truncating.
+
+## Build order
+
+1. Migration + server endpoints + integration tests (lease, idempotent upsert, gap rejection, tenant isolation).
+2. Core `services/sync/` pure rules (`planUpload`, `applyDownload`, branch conversion) with unit tests and the strip-rule test set.
+3. Desktop host, sign-in flow, per-chat switch, status in the chat header.
+4. Web badge and lease-aware composer.
+5. Real-app test group `sync` against a local server and the fake LLM.
+
+## Open questions for the owner
+
+- Should a desktop-born chat be continuable on web at all when it used local tools heavily, or read-only? (Doc assumes continuable.)
+- Is plaintext storage on the server acceptable for synced chats, or do you want client-side encryption (which would remove server-side search for them)?
+- Sign-in: reuse the web's Supabase project directly, or add a dedicated device-code endpoint on `apps/server`?

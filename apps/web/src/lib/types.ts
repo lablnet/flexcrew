@@ -42,6 +42,7 @@ export type DesignAnimation = 'none' | 'fade' | 'slide-up' | 'pop' | 'pulse';
 export type DesignNodeKind = 'frame' | 'card' | 'button' | 'text';
 export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x: number; y: number; width: number; height: number; fill: string; textColor: string; label: string; radius: number; link?: string; animation?: DesignAnimation }
 export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; createdAt: string; updatedAt: string }
+export interface PullRequestStatus { number: number; title: string; url: string; state: 'open' | 'closed' | 'merged'; draft: boolean; mergeState: string; checks: { total: number; passed: number; failed: number; running: number } }
 export interface TemplateField { name: string; selector: string; attr?: string }
 export interface TemplateRecord { id: string; name: string; url: string; rowSelector: string; fields: TemplateField[]; intervalHours: number | null; nextRunAt: string | null; lastRunAt: string | null; lastStatus: string | null }
 export interface TemplateInput { name: string; url: string; rowSelector: string; fields: TemplateField[]; intervalHours: number | null }

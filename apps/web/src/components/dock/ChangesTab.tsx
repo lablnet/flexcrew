@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { RefreshCw, Undo2 } from 'lucide-react';
 import { DiffBlock, EmptyState, InlineError } from '@flexcrew/ui';
+import { PullRequestBar } from './PullRequestBar.js';
 import { reviewMessage } from '../../lib/reviewComments.js';
 import type { GitChange } from '../../lib/gitStatus.js';
 import type { useGitChanges } from '../../hooks/useGitChanges.js';
 
 /** Changed files of the workspace with a diff for the selected one and a confirmed revert per file. */
-export function ChangesTab({ git, onReview }: { git: ReturnType<typeof useGitChanges>; /** Sends a review comment to the chat; true when it was accepted. */ onReview?: (message: string) => boolean }) {
+export function ChangesTab({ git, workspaceId, onReview }: { workspaceId?: string; git: ReturnType<typeof useGitChanges>; /** Sends a review comment to the chat; true when it was accepted. */ onReview?: (message: string) => boolean }) {
   const [comment, setComment] = useState('');
   const [confirming, setConfirming] = useState<GitChange | null>(null);
   const selected = git.changes?.find((change) => change.path === git.selected) ?? null;
@@ -20,6 +21,7 @@ export function ChangesTab({ git, onReview }: { git: ReturnType<typeof useGitCha
           <RefreshCw className={`h-3 w-3 ${git.busy ? 'animate-spin' : ''}`} /> Refresh
         </button>
       </div>
+      {workspaceId && <PullRequestBar workspaceId={workspaceId} />}
       {git.error && <InlineError message={git.error} />}
       {git.changes === null && <EmptyState compact title="Not loaded" hint="Click Refresh to read the workspace's git status." />}
       {git.notRepo && <EmptyState compact title="Not a git repository" hint="Run `git init` in the terminal to track changes." />}

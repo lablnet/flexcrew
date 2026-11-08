@@ -132,7 +132,7 @@ export function CodeWorkspaceDock({ workspaceId, onClose, onReview, agentTodos =
         </div>
       )}
 
-      {tab === 'changes' && <ChangesTab git={git} onReview={onReview} />}
+      {tab === 'changes' && <ChangesTab git={git} workspaceId={workspaceId} onReview={onReview} />}
 
       {tab === 'tests' && <TestsTab tests={tests} />}
 

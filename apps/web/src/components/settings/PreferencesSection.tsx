@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Settings2 } from 'lucide-react';
 import { InlineError, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
+import { useGithubToken } from '../../hooks/useGithubToken.js';
 import { useUsageToday } from '../../hooks/useUsageToday.js';
 import { useApprovalRules } from '../../hooks/useApprovalRules.js';
 import { APPROVAL_MODES, approvalRuleLabel } from '../../lib/approvalRules.js';
@@ -13,6 +14,8 @@ export function PreferencesSection() {
   const api = useApi();
   const rules = useApprovalRules();
   const usage = useUsageToday();
+  const github = useGithubToken();
+  const [ghDraft, setGhDraft] = useState('');
   const { data, loading, error } = useLoader(() => api.getPreferences(), [api]);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [maxSteps, setMaxSteps] = useState(12);
@@ -100,6 +103,22 @@ export function PreferencesSection() {
               {APPROVAL_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </label>
+
+          <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">
+            <p className="m-0 font-medium">GitHub token <span className="text-xs font-normal text-muted-foreground">for the pull request bar (read access to pull requests and checks)</span></p>
+            {github.connected ? (
+              <p className="m-0 mt-1.5 flex items-center gap-3 text-xs text-subtle-light">Saved (ends in {github.last4}). It is never shown again.
+                <button type="button" onClick={() => void github.remove()} className="cursor-pointer border-0 bg-transparent text-red-300 hover:text-red-200">Remove</button></p>
+            ) : (
+              <div className="mt-1.5 flex gap-2">
+                <input aria-label="GitHub token" type="password" autoComplete="off" value={ghDraft} onChange={(e) => setGhDraft(e.target.value)} placeholder="ghp_… or github_pat_…"
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand" />
+                <button type="button" disabled={ghDraft.trim().length < 8} onClick={() => void github.save(ghDraft.trim()).then(() => setGhDraft(''))}
+                  className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-40">Save token</button>
+              </div>
+            )}
+            {github.error && <p className="m-0 mt-1 text-xs text-red-300">{github.error}</p>}
+          </div>
 
           {usage && <p className="m-0 text-xs text-subtle-light" aria-label="Token use today">{usage}</p>}
 

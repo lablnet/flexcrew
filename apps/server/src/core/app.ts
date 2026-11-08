@@ -26,6 +26,7 @@ import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
 import { TemplateSupervisor } from '../apps/datasets/service/templateRunner.js';
+import { createIntegrationsRouter } from '../apps/integrations/routes/index.js';
 import { createSharedRouter } from '../apps/chats/routes/sharedRouter.js';
 import { PostgresRateStore } from './middleware/postgresRateStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
@@ -96,6 +97,7 @@ export function createApplication(container: Container): CreatedApp {
   api.use('/datasets', createDatasetRouter(container));
   api.use('/finance', createFinanceRouter(container));
   api.use('/schedules', createScheduleRouter(container));
+  api.use('/integrations', createIntegrationsRouter(container));
   api.use('/connectors', createConnectorRouter(container));
   api.use('/skills', createSkillRouter(container));
   api.use('/voice', createVoiceRouter(container));

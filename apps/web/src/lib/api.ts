@@ -2,7 +2,7 @@ import { env } from './env.js';
 import type {
   Chat, ChatMessage, ConnectorRecord, DatasetRecord, OAuthConfigInput, DesignNode, DesignRecord, DiagramRecord, ExecResult,
   FileListing, HoldingRecord, MemoryRecord, ProjectRecord, ProviderId, ProviderKeyView, RaceResultItem,
-  ScheduleRecord, SkillRecord, TemplateInput, TemplateRecord, UserPreferences, Workspace,
+  PullRequestStatus, ScheduleRecord, SkillRecord, TemplateInput, TemplateRecord, UserPreferences, Workspace,
 } from './types.js';
 
 /** A failed API call. `message` is safe to show to the user. */
@@ -123,6 +123,10 @@ export class ApiClient {
   createHolding = (input: { symbol: string; shares: number; avgCost: number; price: number; currency: string }) =>
     this.request<HoldingRecord>('POST', '/api/finance/holdings', input);
   deleteHolding = (id: string) => this.request<void>('DELETE', `/api/finance/holdings/${id}`);
+  githubToken = () => this.request<{ connected: boolean; last4: string | null }>('GET', '/api/integrations/github');
+  saveGithubToken = (token: string) => this.request<{ connected: boolean; last4: string | null }>('PUT', '/api/integrations/github', { token });
+  removeGithubToken = () => this.request<void>('DELETE', '/api/integrations/github');
+  githubPull = (repo: string, branch: string) => this.request<{ pull: PullRequestStatus | null }>('GET', `/api/integrations/github/pull?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}`).then((r) => r.pull);
   listTemplates = () => this.request<{ templates: TemplateRecord[] }>('GET', '/api/datasets/templates').then((r) => r.templates);
   createTemplate = (input: TemplateInput) => this.request<TemplateRecord>('POST', '/api/datasets/templates', input);
   deleteTemplate = (id: string) => this.request<void>('DELETE', `/api/datasets/templates/${id}`);

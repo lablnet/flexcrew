@@ -116,3 +116,7 @@ Words that came down from the cloud are never uploaded, so a fresh copy holds on
 ## Real-app test
 
 `pnpm --filter @flexcrew/desktop test:code-workspace --only sync` drives the built app against an in-memory cloud (`scripts/code-workspace/fixtures/fake-cloud.mjs`: sign-in exchange, `/api/sync` with the lease and gap rules). The harness starts it before the app and sets `FLEXCREW_API_URL` / `FLEXCREW_WEB_URL`; nobody is signed in until the group signs in, so other groups see no sync. It checks the browser sign-in round trip, a web chat arriving, a plain chat uploading, a Code chat staying on the device until opted in, words-only uploads, a lease held elsewhere, take-over, an edited chat and "new cloud chat", turning off with delete, and sign-out. It is not a test of the real server.
+
+## Downloads into a chat that is open
+
+A chat a host holds in memory (open, parked, beside, in a window) is written through its host (`appendCloudMessages` in `agentHost.ts`): messages are inserted into the agent's history without splitting a tool call from its results, saved, and shown at once in the open chat. While that chat works the download waits (`busy`) and is asked again next round. Only words written on the web come down: a message with a `clientId` was uploaded from a desktop, and taking it back would undo a rewind or an edit (`SyncEngine.pull`).

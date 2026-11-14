@@ -83,6 +83,11 @@ export async function startFakeCloud() {
       for (const [role, content] of messages) chat.messages.push({ seq: ++seq, id: randomUUID(), clientId: null, parentClientId: null, role, kind: 'text', content, createdAt: new Date().toISOString() });
       return chat;
     },
+    /** A message written on the web into a chat the desktop already syncs. */
+    addMessage(chat, role, content) {
+      chat.messages.push({ seq: ++seq, id: randomUUID(), clientId: null, parentClientId: null, role, kind: 'text', content, createdAt: new Date().toISOString() });
+      chat.updatedAt = new Date().toISOString();
+    },
     /** What the cloud holds for a chat the desktop uploaded under `syncKey`. */
     byKey: key => [...chats.values()].find(c => c.syncKey === key),
     /** Another device (the web composer, another computer) takes the chat. */

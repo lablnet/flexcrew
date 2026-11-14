@@ -26,7 +26,8 @@ import { listSpecialistBranches, removeSpecialistBranch, type SpecialistBranch }
 import { describeWorktreeLoss } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
-import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
+import type { deserializeMessages } from '@flexcrew/core/services/session/messageSerializer.js';
+import { ExternalTurnWriter, findExternalInsertIndex, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
 import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
@@ -1033,6 +1034,34 @@ const externalTurns = new ExternalTurnWriter({
 /** Whether any host (open, parked, beside or in a window) holds this chat in memory, so a write to its stored copy would be lost. */
 export function isChatLoaded(sessionName: string): boolean {
   return hosts.all().some(host => host.sessionName() === sessionName);
+}
+
+/**
+ * Adds messages that arrived from the cloud to a chat a host holds in memory (open, parked, beside or in a window), so
+ * the open chat shows them at once and a later save does not overwrite them. `busy` while that chat works (it is asked
+ * again on the next round), `missing` when no host holds it. Never splits a tool call from its results.
+ */
+export function appendCloudMessages(sessionName: string, messages: ReadonlyArray<ReturnType<typeof deserializeMessages>[number]>): 'ok' | 'busy' | 'missing' {
+  const host = hosts.all().find(h => h.sessionName() === sessionName);
+  const agent = host?.session.boot?.agent;
+  if (!host || !agent) return 'missing';
+  if (hosts.isBusy(host) || host.turns.processing) return 'busy';
+  const history = agent.context.state.messages;
+  history.splice(findExternalInsertIndex(history), 0, ...messages);
+  agent.saveHistory();
+  if (hosts.active.sessionName() === sessionName) {
+    for (const message of messages) {
+      emit('agent:append-message', {
+        id: message.id ?? `${Date.now()}`,
+        role: message.getType() === 'human' ? 'user' : 'assistant',
+        content: typeof message.content === 'string' ? message.content : '',
+        kind: 'text',
+        timestamp: String(message.additional_kwargs?.timestamp ?? new Date().toISOString()),
+      } satisfies ChatMessage);
+    }
+    pushState();
+  }
+  return 'ok';
 }
 
 /** Whether the chat runs on an SSH/WSL machine (such chats never sync). */

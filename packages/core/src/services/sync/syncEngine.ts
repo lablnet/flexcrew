@@ -157,7 +157,10 @@ export class SyncEngine {
       if (incoming.length === 0) return this.mark(key, s.status === 'syncing' ? 'synced' : s.status ?? 'synced');
       const local = await history.read(key);
       if (!local) return this.mark(key, 'error');
-      const result = applyDownload(key, local, incoming, cursor);
+      // A message with a `clientId` was uploaded from a desktop (this one, whose copy may since have been rewound). Only
+      // words written on the web come down: taking our own back would undo a rewind or an edit.
+      const result = applyDownload(key, local, incoming.filter((m) => !m.clientId), cursor);
+      result.cursor = Math.max(result.cursor, ...incoming.map((m) => m.seq));
       if (result.append.length && (await history.append(key, result.append)) !== 'ok') return s.status ?? 'synced'; // busy: ask again next time
       state.set(key, { ...(state.get(key) ?? {}), downloadCursor: result.cursor });
       return this.mark(key, 'synced');

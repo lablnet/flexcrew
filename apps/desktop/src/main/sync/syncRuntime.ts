@@ -8,7 +8,7 @@ import { SyncEngine } from '@flexcrew/core/services/sync/syncEngine.js';
 import { fileSyncState } from '@flexcrew/core/services/sync/syncStateFile.js';
 import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import { account, accountApiUrl, onAccountChanged } from '../account/accountRuntime.js';
-import { isChatLoaded, isRemoteChat } from '../agentHost.js';
+import { appendCloudMessages, isChatLoaded, isRemoteChat } from '../agentHost.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { sendToPrimaryWindow } from '../windowRegistry.js';
@@ -44,7 +44,7 @@ export function startChatSync(): void {
 
   service = new ChatSyncService({
     engine: new SyncEngine({
-      remote, state, history: createSyncHistory({ sessions: sessions(), isLoaded: isChatLoaded }),
+      remote, state, history: createSyncHistory({ sessions: sessions(), isLoaded: isChatLoaded, appendLoaded: appendCloudMessages }),
       onStatus: (name) => service && sendToPrimaryWindow('sync:changed', { name, info: service.info(name) }),
     }),
     remote, state,

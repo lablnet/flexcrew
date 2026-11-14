@@ -74,6 +74,20 @@ export default async function sync(t) {
   assert.equal(cloud.byKey(plain).owner, null, 'The lease is released after the upload');
   step('sync: a plain chat uploads its user and assistant text after a turn and releases the lease');
 
+  // ---- Messages from the web reach a chat that is open here -----------------------------------------
+  cloud.addMessage(cloud.byKey(plain), 'user', 'a question typed on the web');
+  cloud.addMessage(cloud.byKey(plain), 'assistant', 'and its answer from the web');
+  await api('chatSyncRetry', plain);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).messages.some(m => String(m.content) === 'and its answer from the web'), 'Web messages did not appear in the open chat');
+  const shown = (await evaluate('window.agentApi.getState()')).messages.filter(m => m.role === 'user' || m.role === 'assistant').map(m => String(m.content));
+  assert.deepEqual(shown, ['hello cloud', 'A reply for the cloud', 'a question typed on the web', 'and its answer from the web']);
+  assert.equal(cloud.byKey(plain).messages.length, 4, 'What came down is not uploaded back');
+  S.reply = 'Reply after the web messages';
+  await say('and a follow-up here');
+  await api('chatSyncRetry', plain);
+  assert.deepEqual(texts(cloud.byKey(plain)).slice(4), ['and a follow-up here', 'Reply after the web messages'], 'The chat continues after the web messages and uploads only what was written here');
+  step('sync: messages written on the web appear in the chat while it is open, and the chat continues from them');
+
   // ---- A Code chat stays on the device until the user opts in --------------------------------------
   await showCodeChat(S.codeChat);
   assert.equal((await info(S.codeChat)).place, 'device');

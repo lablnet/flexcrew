@@ -18,22 +18,26 @@ function sessions(initial: Record<string, Msgs> = {}) {
 describe('sync history adapter', () => {
   it('reads a stored chat as serialized messages', async () => {
     const s = sessions({ 'chat-1': chat(['human', 'hi'], ['ai', 'hello']) });
-    const read = await createSyncHistory({ sessions: s.api, isLoaded: () => false }).read('chat-1');
+    const read = await createSyncHistory({ sessions: s.api, isLoaded: () => false, appendLoaded: () => 'missing' }).read('chat-1');
     expect(read?.map((m) => [m.type, m.content])).toEqual([['human', 'hi'], ['ai', 'hello']]);
-    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).read('nope')).toBeNull();
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false, appendLoaded: () => 'missing' }).read('nope')).toBeNull();
   });
-  it('appends to a chat nobody has open, and refuses for one that is loaded', async () => {
+  it('appends to a chat nobody has open, and hands a loaded chat to its host', async () => {
     const s = sessions({ 'chat-1': chat(['human', 'hi']) });
     const added = [{ type: 'ai', content: 'from web', additional_kwargs: { flexcrew_message_id: 'x' } }];
-    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => true }).append('chat-1', added)).toBe('busy');
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => true, appendLoaded: () => 'busy' }).append('chat-1', added)).toBe('busy');
+    const handed: string[] = [];
+    const loaded = createSyncHistory({ sessions: s.api, isLoaded: () => true, appendLoaded: (name, messages) => { handed.push(`${name}:${messages.length}`); return 'ok'; } });
+    expect(await loaded.append('chat-1', added)).toBe('ok');
+    expect(handed).toEqual(['chat-1:1']);
     expect(s.store.get('chat-1')).toHaveLength(1);
-    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).append('chat-1', added)).toBe('ok');
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false, appendLoaded: () => 'missing' }).append('chat-1', added)).toBe('ok');
     expect(s.store.get('chat-1')).toHaveLength(2);
-    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false }).append('gone', added)).toBe('missing');
+    expect(await createSyncHistory({ sessions: s.api, isLoaded: () => false, appendLoaded: () => 'missing' }).append('gone', added)).toBe('missing');
   });
   it('creates a cloud-born chat once', async () => {
     const s = sessions();
-    const h = createSyncHistory({ sessions: s.api, isLoaded: () => false });
+    const h = createSyncHistory({ sessions: s.api, isLoaded: () => false, appendLoaded: () => 'missing' });
     const msgs = [{ type: 'human', content: 'q' }];
     expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(true);
     expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(false);

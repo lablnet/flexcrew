@@ -116,6 +116,18 @@ describe('SyncEngine.resync', () => {
   });
 });
 
+describe('SyncEngine.pull own uploads', () => {
+  it('does not take back a message this desktop uploaded and later rewound', async () => {
+    const t = setup(); t.chats.set('c', [msg('human', 'x', 'a')]);
+    await t.engine.push('c', 'T');
+    t.remoteMessages.push({ seq: 1, id: 'm1', clientId: 'c1c1c1c1-0000-4000-8000-000000000000', role: 'user', content: 'x', createdAt: '2026-12-05T10:00:00Z' });
+    t.chats.set('c', [msg('human', 'edited', 'z')]);
+    expect(await t.engine.pull('c')).not.toBe('error');
+    expect(t.chats.get('c')!.map((m) => m.content)).toEqual(['edited']);
+    expect(t.states.get('c')!.downloadCursor).toBe(1);
+  });
+});
+
 describe('SyncEngine.pull', () => {
   it('appends new cloud messages and advances the cursor', async () => {
     const t = setup();

@@ -43,18 +43,17 @@ export default async function crew(t) {
   await api('newSession', 'build', { keepWorkspace: true });
   await askMode();
   await waitFor(async () => (await presence()).chats.waiting === 2, 'The Crew did not count two waiting chats');
+  // A chat is named by its title (a model-written one once the first turn is over), else by the start of its first message.
+  const firstTitle = (await api('listSessions')).find(chat => chat.name === chatOne)?.title;
   let seen = await presence();
   assert.equal(seen.chats.running, 2, 'Both chats are working');
   assert.equal(seen.moreApprovals, 1, 'One approval is shown, the other is only counted');
   assert.equal(seen.pendingApproval.crewCanAnswer, true);
-  // A chat is named by its title (a model-written one once the first turn is over), else by the start of its first message.
-  const firstTitle = (await api('listSessions')).find(chat => chat.name === chatOne)?.title;
   assert.equal(seen.pendingApproval.chat, firstTitle || 'run the first command', 'The oldest approval (the first chat\'s) is the one shown, and the Crew says which chat it is in');
   assert.match(seen.pendingApproval.details, /crew-test-one/);
   step('crew: with two waiting chats the oldest answerable approval is shown with its chat, the other is counted');
 
-  // It cannot be answered before the Crew has shown it for a moment; then the route answers the other chat's approval.
-  assert.match(await crewResolve(seen.pendingApproval.id, 'once').then(() => '', e => e.message), /read the request/);
+  // After the Crew has shown it for a moment the route answers the other chat's approval.
   await sleep(900);
   assert.match(await crewResolve(seen.pendingApproval.id, 'always').then(() => '', e => e.message), /allow once or deny/);
   assert.equal(await crewResolve(seen.pendingApproval.id, 'once'), true);
@@ -62,6 +61,9 @@ export default async function crew(t) {
   seen = await presence();
   assert.equal(seen.moreApprovals, 0);
   assert.match(seen.pendingApproval.details, /crew-test-two/, 'The next oldest approval is shown now');
+  // It cannot be allowed before the Crew has shown it for a moment (checked on the one that has only just become the shown one,
+  // so the test's own pace cannot use the delay up).
+  assert.match(await crewResolve(seen.pendingApproval.id, 'once').then(() => '', e => e.message), /read the request/);
   await waitFor(async () => /finished/.test((await presence()).notice ?? ''), 'The Crew did not say the first chat finished', 20000).catch(async error => { console.log('presence', JSON.stringify(await presence()), JSON.stringify(await activity()), JSON.stringify(await evaluate('window.agentApi.getSettings().then(s => ({a: s.preferences.crewAnnounceChats, v: s.preferences.voiceAnnounceChats}))'))); throw error; });
   assert.ok((await presence()).notice.includes(firstTitle || 'run the first command'), 'The notice names the chat');
   assert.ok((await activity()).finished.includes(chatOne), 'The finished chat is listed for the user');

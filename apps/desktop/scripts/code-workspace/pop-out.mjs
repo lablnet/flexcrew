@@ -70,7 +70,10 @@ export default async function popOut(t) {
   await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] .monaco-editor .view-line')`), 'The docked file did not show its text');
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out file"]').click()`);
   await waitFor(async () => !!popoutOf() && await inPopout(`Array.from(document.querySelectorAll('.monaco-editor .view-line')).some(line => line.textContent.trim().length > 0)`).catch(() => false), 'The file did not appear in its own window with its text', 25000);
-  const editorBox = await inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+  const measure = () => inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+  // The new window lays the editor out a moment after its text shows, so wait for a real size instead of reading once.
+  await waitFor(async () => { const box = await measure(); return box.w > 250 && box.h > 150; }, 'The editor in its own window did not get a real size').catch(() => {});
+  const editorBox = await measure();
   assert.ok(editorBox.w > 250 && editorBox.h > 150, `The editor in its own window has a real size (${JSON.stringify(editorBox)})`);
   // Making the window bigger makes the editor bigger: it fills the window, not the size it opened with.
   popoutOf().setSize(900, 800);

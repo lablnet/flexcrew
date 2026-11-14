@@ -311,6 +311,7 @@ try {
   await waitFor(async () => {
     const found = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().includes('index.html'));
     if (found && found !== S.win) found.webContents.on('console-message', event => { if (event.level === 'error') consoleLines.push(event.message); });
+    if (found && found !== S.win) { found.webContents.on('render-process-gone', (_e, details) => consoleLines.push(`RENDERER GONE: ${JSON.stringify(details)}`)); found.webContents.on('did-start-navigation', (_e, url, _i, isMain) => { if (isMain) consoleLines.push(`NAVIGATED: ${url}`); }); }
     S.win = found;
     if (!S.win || S.win.webContents.isLoading()) return false;
     S.state = await evaluate('window.agentApi?.getState()');
@@ -428,7 +429,11 @@ try {
     const { body } = registry.get(name);
     const started = Date.now();
     say(`${asSetup ? '  (setup) ' : ''}${name}`);
+    consoleLines.push(`--- group ${name} starts`);
     await body();
+    // A group that leaves the window blank breaks every group after it, so say which one did.
+    const blank = await evaluate(`document.body.innerText.trim().length === 0`).catch(() => true);
+    if (blank) say(`  !! ${name} left the window blank`);
     say(`  … ${name} took ${((Date.now() - started) / 1000).toFixed(1)}s`);
   };
 
@@ -548,6 +553,8 @@ try {
   // Context for a failed check: what the agent was told, what is on screen, and renderer errors.
   console.error('tool results:', toolResults.slice(-4), '\nscript left:', S.script);
   if (S.win) console.error('state:', await evaluate(`window.agentApi.getState().then(s => ({ processing: s.processing, mode: s.permissionMode, tail: s.messages.slice(-4).map(m => [m.role, m.kind, String(m.content).slice(0, 160)]) }))`).catch(() => ''), '\nerrors:', await evaluate('window.__errors').catch(() => ''), '\ndialog:', await evaluate(`document.querySelector('[role="dialog"]')?.innerText.slice(0, 300)`).catch(() => ''));
+  if (S.win) console.error('rail:', await evaluate(`JSON.stringify({ rail: Array.from(document.querySelectorAll('aside[aria-label="Workspaces"] button')).map(b => b.getAttribute('aria-label') || b.title), activity: null })`).catch(error => String(error)), 'activity:', await evaluate('window.agentApi.getSessionActivity().then(a => JSON.stringify(a))').catch(error => String(error)), '\n');
+  if (S.win) console.error('body:', await evaluate(`document.body.innerHTML.length + ' ' + document.body.innerHTML.slice(0, 600)`).catch(error => String(error)), '\n');
   if (S.win) console.error('page:', await evaluate('document.body.innerText.slice(-700)').catch(() => ''), '\nconsole:', consoleLines.slice(-40));
   await leave(1);
 }

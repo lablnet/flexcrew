@@ -12,6 +12,14 @@ export default async function finishCheck(t) {
   const { S, evaluate, idle, setLimits, showCodeChat, sleep, step, userPrompts, waitFor } = t;
   await showCodeChat(S.codeChat);
   const state = () => evaluate('window.agentApi.getState()');
+  // An earlier group (spending) leaves an unfinished item on this chat's task list, and an unfinished item is itself
+  // a reason for a check; finish it first (the harness keeps finish checks off until this group turns them on).
+  const leftOpen = (await state()).todos ?? [];
+  if (leftOpen.length) {
+    S.script = [{ tool: 'update_todos', args: { todos: leftOpen.map(todo => ({ content: todo.content, status: 'completed' })) } }, 'Tidied the list.'];
+    await evaluate(`window.agentApi.sendMessage('close the open items')`);
+    await idle();
+  }
   const modeBefore = (await state()).permissionMode ?? 'ask';
   // Saving settings puts the chat back on the mode from Settings, so Act mode is chosen after it.
   const act = () => evaluate(`window.agentApi.setPermissionMode('act')`);

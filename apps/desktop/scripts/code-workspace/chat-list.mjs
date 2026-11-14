@@ -73,6 +73,19 @@ export default async function chatList(t) {
   // A chat in its own worktree is marked with a branch icon, under its repository.
   await openChat(S.worktreeChat);
   await idle();
+  // The pull-request group (which runs before this one) removes the worktree of the chat the worktree group made,
+  // so a chat that has none gets a new chat with one.
+  if (!(await evaluate('window.agentApi.getState()')).worktree?.enabled) {
+    await evaluate(`window.agentApi.newSession('build')`);
+    await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(S.repoProject)})`);
+    S.worktreeChat = (await evaluate('window.agentApi.getState()')).sessionName;
+    assert.ok(await api('enableWorktree'), 'A new chat in the repository can get a worktree');
+    await waitFor(async () => (await evaluate('window.agentApi.getState()')).worktree?.enabled, 'The new chat did not get a worktree');
+    // The list learns where a chat works when its first turn starts.
+    S.script = []; S.reply = 'Noted.';
+    await evaluate(`window.agentApi.sendMessage('hello from the worktree')`);
+    await idle();
+  }
   await waitFor(async () => (await header()) === basename(S.repoProject), 'A worktree chat is listed under its repository');
   // Back to every folder, the default.
   await openSwitcher();
@@ -85,8 +98,10 @@ export default async function chatList(t) {
   const fork = S.forked.sessionName;
   assert.equal((await api('listChatPlaces'))[fork]?.parent, S.keptChat, 'The host remembers which chat a fork came from');
   await showCodeChat(S.keptChat);
-  const forksUnderParent = () => evaluate(`document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats under"] > li').length`);
-  const forkToggle = expanded => `document.querySelector('[data-chat-list-header]').closest('aside').querySelector('button[aria-expanded="${expanded}"][aria-label*="forked from"]')`;
+  // Other groups may have forks of their own listed under other chats; only this chat's forks are counted.
+  const parentTitle = (await api('listSessions')).find(chat => chat.name === S.keptChat)?.title;
+  const forksUnderParent = () => evaluate(`[...document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats under"]')].filter(ul => ul.getAttribute('aria-label') === ${JSON.stringify(`Chats under ${parentTitle}`)}).reduce((count, ul) => count + ul.children.length, 0)`);
+  const forkToggle = expanded => `[...document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('button[aria-expanded="${expanded}"][aria-label*="forked from"]')].find(button => button.getAttribute('aria-label').includes(${JSON.stringify(parentTitle)}))`;
   await waitFor(async () => (await forksUnderParent()) === 1, 'The fork is not listed under its parent');
   assert.equal(await evaluate(`!!document.querySelector('ul[aria-label^="Chats under"] [aria-label="Works on its own branch"]')`), true, 'The fork works in its own worktree, so it has the branch icon');
   await shot('chat-list-forks');

@@ -19,9 +19,12 @@ export interface AgentLoopHooks {
   onInterimText(text: string): void;
   onToolStart(call: { id: string; name: string; label: string }): void;
   onToolEnd(call: { id: string; name: string; label: string; content: string }): void;
-  /** Asks the user before a tool that has `approval` runs. Without it such tools run unasked. */
   /** Text the user added while the turn runs; asked before every model call. Each message is returned once. */
   takeSteering?(): Promise<string[]>;
+  /**
+   * Decides whether a tool that has `approval` may run. Fails closed: without it such tools are denied, so a
+   * caller that wants them to run unasked must opt in explicitly with `confirm: async () => true`.
+   */
   confirm?(call: { name: string; label: string; details: string; input: Record<string, unknown> }): Promise<boolean>;
 }
 
@@ -98,7 +101,7 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
 
       let content: string;
       if (!entry) content = `[ERROR] Unknown tool "${call.name}"`;
-      else if (entry.approval && hooks.confirm && !(await hooks.confirm({ name: call.name, label, details: entry.approval(args), input: args }))) {
+      else if (entry.approval && !(hooks.confirm && (await hooks.confirm({ name: call.name, label, details: entry.approval(args), input: args })))) {
         content = '[DENIED] The user did not allow this action. Do not retry it; ask what they would like instead.';
       } else {
         try { content = String(await entry.tool.invoke(args)); }

@@ -101,3 +101,25 @@ export async function currentAccessToken(
   }
   return cfg.accessToken ?? null;
 }
+
+/**
+ * The redirect address of a sign-in must be https (or a local address) and on one of the app's own origins,
+ * whether or not the request carries an Origin header. Returns the problem, or null when it is fine.
+ */
+export function redirectProblem(redirectUri: string, allowedOrigins: readonly string[]): string | null {
+  let redirect: URL;
+  try { redirect = new URL(redirectUri); } catch { return 'The redirect address is not valid'; }
+  const local = ['localhost', '127.0.0.1'].includes(redirect.hostname);
+  if (redirect.protocol !== 'https:' && !local) return 'The redirect address must use https';
+  if (!allowedOrigins.includes(redirect.origin)) return 'The redirect address must be on this app';
+  return null;
+}
+
+/**
+ * Reads a stored PKCE verifier. New rows hold it encrypted; rows written before that (plaintext, at most
+ * STATE_TTL_MINUTES old, and a payload has dots while a base64url verifier never does) are still accepted.
+ */
+export function readVerifier(secretBox: SecretBox, stored: string): string {
+  if (!stored.includes('.')) return stored;
+  try { return secretBox.decrypt(stored); } catch { return stored; }
+}

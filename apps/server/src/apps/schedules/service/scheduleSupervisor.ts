@@ -1,11 +1,12 @@
 import { HumanMessage } from '@langchain/core/messages';
 import type { Container } from '../../../core/container.js';
+import type { Database } from '../../../core/ports/database.js';
 import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 import { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
 import { runAgentLoop, type AgentTool } from '../../runs/service/agentLoop.js';
-import { loadUserMcpTools } from '../../connectors/service/mcpTools.js';
 import { parseModelId } from '../../runs/service/runService.js';
+import { readOnlyTools } from '../../runs/service/readOnlyTools.js';
 import { buildUserTools } from '../../runs/service/userTools.js';
 import { buildWebTools } from '../../runs/service/webTools.js';
 import { matchesCron } from './cronMatch.js';
@@ -29,6 +30,14 @@ const DEFAULT_MODELS: Record<string, string> = {
   google: 'gemini-2.5-flash',
 };
 
+/**
+ * Nobody is there to approve, so an unattended run gets read-only tools only: no memory writes or deletes, no
+ * connector (MCP) tools, nothing with an approval step.
+ */
+export function scheduledRunTools(db: Database, userId: string, signal: AbortSignal): AgentTool[] {
+  return readOnlyTools([...buildUserTools(db, userId), ...buildWebTools(signal)]);
+}
+
 /** Executes one schedule using the owner's BYOK key, logs to `schedule_runs`, and fires any configured webhook. */
 export async function executeSchedule(container: Container, row: ScheduleRow): Promise<{ status: 'completed' | 'failed'; output: string; webhookStatus: number | null }> {
   const { db, env, secretBox, modelFactory } = container;
@@ -49,9 +58,7 @@ export async function executeSchedule(container: Container, row: ScheduleRow): P
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), RUN_TIMEOUT_MS);
       try {
-        const mcp = await loadUserMcpTools(db, secretBox, row.user_id, env.ALLOW_PRIVATE_MODEL_HOSTS);
-        // Nobody is there to approve, so tools that change things outside the run are not offered.
-        const tools: AgentTool[] = [...buildUserTools(db, row.user_id), ...buildWebTools(abort.signal), ...mcp].filter((entry) => !entry.approval);
+        const tools = scheduledRunTools(db, row.user_id, abort.signal);
         const result = await runAgentLoop({
           model: llm, tools, history: [new HumanMessage(row.prompt)], signal: abort.signal, maxSteps: MAX_STEPS,
           system: 'You are FlexCrew running a scheduled automation task with no one watching. Use tools when helpful, then finish with a concise, structured result.',

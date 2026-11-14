@@ -1,7 +1,7 @@
 import type { Database } from '../../../core/ports/database.js';
 import { ApiError } from '../../../core/errors/ApiError.js';
 import type { AuthUser, TokenVerifier } from '../../../core/ports/auth.js';
-import { CODE_TTL_MS, SESSION_TTL_MS, isDesktopToken, newDesktopToken, newSecret, sha256Hex, verifierMatches } from './desktopAuthPolicy.js';
+import { CODE_TTL_MS, SESSION_TTL_MS, TOUCH_INTERVAL_MS, isDesktopToken, newDesktopToken, newSecret, sha256Hex, verifierMatches } from './desktopAuthPolicy.js';
 
 export class DesktopAuthService {
   constructor(private readonly db: Database) {}
@@ -42,11 +42,19 @@ export class DesktopAuthService {
     await this.db.query(`delete from public.desktop_sessions where token_hash = $1`, [sha256Hex(token)]);
   }
 
+  /**
+   * The token's lifetime is absolute (`expires_at`, set once at exchange, and never more than SESSION_TTL from
+   * `created_at` even for rows an older build slid forward). Use only records `last_used_at`, at most once an hour.
+   */
   async verify(token: string): Promise<AuthUser> {
-    const [row] = await this.db.query<{ user_id: string; email: string | null }>(
-      `update public.desktop_sessions s set last_used_at = now(), expires_at = greatest(s.expires_at, now() + interval '90 days')
-         from auth.users u where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id returning s.user_id, u.email`, [sha256Hex(token)]);
+    const hash = sha256Hex(token);
+    const [row] = await this.db.query<{ id: string; user_id: string; email: string | null; last_used_at: Date | string }>(
+      `select s.id, s.user_id, u.email, s.last_used_at from public.desktop_sessions s join auth.users u on u.id = s.user_id
+        where s.token_hash = $1 and s.expires_at > now() and s.created_at > now() - make_interval(secs => $2)`, [hash, SESSION_TTL_MS / 1000]);
     if (!row) throw ApiError.unauthorized();
+    if (Date.now() - new Date(row.last_used_at).getTime() > TOUCH_INTERVAL_MS) {
+      await this.db.query(`update public.desktop_sessions set last_used_at = now() where id = $1`, [row.id]).catch(() => undefined);
+    }
     return { id: row.user_id, email: row.email, via: 'desktop' };
   }
 }

@@ -66,6 +66,8 @@ export function createQuickRouter(container: Container): Router {
       model: llm, tools, signal: abort.signal, maxSteps: 12,
       system: `You are FlexCrew, a capable and concise AI assistant.${STUDIO_PROMPTS[mode]}`,
       history: [new HumanMessage(body.message)],
+      // Decision: studio calls are one-shot HTTP requests with no way to ask the user, so there is no `confirm`
+      // and tools that need approval (finance remove_holding) are denied here; the user removes them in the UI.
       hooks: { onDelta: () => undefined, onInterimText: () => undefined, onToolStart: (c) => { steps.push(c.label); }, onToolEnd: () => undefined },
     });
     res.json({ text: result.exhausted ? 'I ran out of steps before finishing. Ask me to continue.' : result.text, steps });

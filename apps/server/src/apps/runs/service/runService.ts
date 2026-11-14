@@ -378,15 +378,14 @@ export class RunService {
         signal: run.abort.signal,
         maxSteps: prefs?.max_steps ?? maxSteps,
         hooks: {
-          ...((prefs?.approval_mode ?? 'ask') !== 'auto' ? {
-            confirm: async (call: { name: string; label: string; details: string; input: Record<string, unknown> }) => {
+          // "auto" is the user's explicit choice to skip approvals; every other mode asks (the loop denies without `confirm`).
+          confirm: (prefs?.approval_mode ?? 'ask') === 'auto' ? async () => true : async (call: { name: string; label: string; details: string; input: Record<string, unknown> }) => {
               if (prefs?.approval_mode === 'smart' && mayRunWithoutAsking(call.name, call.input)) return true;
               if (await rules.has(user.id, call.name)) return true;
               const answer = await interactions.ask(ctx, { kind: 'approval', title: call.label, details: call.details, ...(canAlwaysAllow(call.name) ? { allowAlways: true } : {}) });
               if (answer === ALWAYS_ALLOW) { await rules.add(user.id, call.name).catch(() => undefined); return true; }
               return answer === APPROVED;
             },
-          } : {}),
           takeSteering: async () => {
             const notes = await steering.take(user.id, run.id);
             for (const note of notes) persist({ role: 'user', kind: 'text', content: note });

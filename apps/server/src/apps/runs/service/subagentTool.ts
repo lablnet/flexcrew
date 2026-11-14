@@ -3,9 +3,8 @@ import { HumanMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { runAgentLoop, type AgentTool } from './agentLoop.js';
+import { readOnlyTools } from './readOnlyTools.js';
 
-/** Tools a specialist may use: reading and searching only, never changing the user's data. */
-const READ_ONLY_TOOLS = new Set(['list_files', 'read_file', 'web_search', 'read_url', 'list_skills', 'use_skill', 'read_memory', 'list_diagrams', 'read_diagram', 'list_designs', 'read_design', 'list_datasets', 'read_dataset', 'list_holdings']);
 const SUBAGENT_STEPS = 6;
 
 /**
@@ -13,7 +12,7 @@ const SUBAGENT_STEPS = 6;
  * review, or synthesis subtasks to a scoped child model call (no recursive spawning).
  */
 export function buildSubagentTool(model: BaseChatModel, signal: AbortSignal, available: readonly AgentTool[] = []): AgentTool {
-  const readOnly = available.filter((entry) => READ_ONLY_TOOLS.has(entry.tool.name));
+  const readOnly = readOnlyTools(available);
   return {
     describe: (input) => `Sub-agent (${String(input.role ?? 'specialist')}): ${String(input.task ?? '').slice(0, 60)}`,
     tool: new DynamicStructuredTool({

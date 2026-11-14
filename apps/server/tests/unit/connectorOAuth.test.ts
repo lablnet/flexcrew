@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Database } from '../../src/core/ports/database.js';
 import type { SecretBox } from '../../src/core/ports/secretBox.js';
-import { buildAuthorizationUrl, createPkcePair, currentAccessToken, exchangeCode, needsRefresh, oauthStatus, readOAuth, writeOAuth, type OAuthState } from '../../src/apps/connectors/service/oauth.js';
+import { buildAuthorizationUrl, createPkcePair, currentAccessToken, exchangeCode, needsRefresh, oauthStatus, readOAuth, readVerifier, redirectProblem, writeOAuth, type OAuthState } from '../../src/apps/connectors/service/oauth.js';
 
 const box: SecretBox = { encrypt: (v: string) => `enc:${v}`, decrypt: (v: string) => v.replace(/^enc:/, '') } as SecretBox;
 const cfg: OAuthState = { authUrl: 'https://idp.example/auth', tokenUrl: 'https://idp.example/token', clientId: 'cid', scope: 'read' };
@@ -52,5 +52,28 @@ describe('access token upkeep', () => {
     expect(await currentAccessToken(db, box, tokenFetch({}), 'c', 'u', writeOAuth(box, cfg))).toBeNull();
     const expired = writeOAuth(box, { ...cfg, accessToken: 'x', refreshToken: 'r', expiresAt: 1 });
     expect(await currentAccessToken(db, box, tokenFetch({ error: 'invalid_grant' }, 400), 'c', 'u', expired, 10_000)).toBeNull();
+  });
+});
+
+describe('redirectProblem', () => {
+  const allowed = ['https://app.example', 'http://localhost:5173'];
+  it('accepts an allowed origin', () => {
+    expect(redirectProblem('https://app.example/oauth/callback', allowed)).toBeNull();
+    expect(redirectProblem('http://localhost:5173/cb', allowed)).toBeNull();
+  });
+  it('rejects other origins, plain http and bad addresses', () => {
+    expect(redirectProblem('https://evil.example/cb', allowed)).toMatch(/on this app/);
+    expect(redirectProblem('http://app.example/cb', allowed)).toMatch(/https/);
+    expect(redirectProblem('http://localhost:9999/cb', allowed)).toMatch(/on this app/);
+    expect(redirectProblem('nope', allowed)).toMatch(/not valid/);
+    expect(redirectProblem('https://app.example/cb', [])).toMatch(/on this app/);
+  });
+});
+
+describe('readVerifier', () => {
+  const box = { encrypt: (t: string) => `a.b.${t}`, decrypt: (p: string) => p.slice(4) };
+  it('decrypts new rows and tolerates legacy plaintext', () => {
+    expect(readVerifier(box, box.encrypt('verif'))).toBe('verif');
+    expect(readVerifier(box, 'legacyPlainVerifier')).toBe('legacyPlainVerifier');
   });
 });

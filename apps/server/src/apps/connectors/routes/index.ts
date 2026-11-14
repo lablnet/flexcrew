@@ -7,7 +7,7 @@ import { getValidated, validateZod } from '../../../core/middleware/validateZod.
 import type { SecretBox } from '../../../core/ports/secretBox.js';
 import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
 import { discoverOAuth, registerClient } from '../service/oauthDiscovery.js';
-import { buildAuthorizationUrl, createPkcePair, currentAccessToken, exchangeCode, newOAuthState, oauthStatus, readOAuth, STATE_TTL_MINUTES, writeOAuth } from '../service/oauth.js';
+import { buildAuthorizationUrl, createPkcePair, currentAccessToken, exchangeCode, newOAuthState, oauthStatus, readOAuth, redirectProblem, readVerifier, STATE_TTL_MINUTES, writeOAuth } from '../service/oauth.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 
 interface ConnectorRow {
@@ -160,10 +160,8 @@ export function createConnectorRouter(container: Container): Router {
   router.post('/:id/oauth/start', validateZod({ params: idParams, body: oauthStartBody }), async (req, res) => {
     const { params, body } = getValidated<z.infer<typeof idParams>, unknown, z.infer<typeof oauthStartBody>>(req);
     const userId = currentUser(req).id;
-    const redirect = new URL(body.redirectUri);
-    const local = ['localhost', '127.0.0.1'].includes(redirect.hostname);
-    if (redirect.protocol !== 'https:' && !local) throw ApiError.badRequest('The redirect address must use https');
-    if (req.get('origin') && req.get('origin') !== redirect.origin) throw ApiError.badRequest('The redirect address must be on this app');
+    const problem = redirectProblem(body.redirectUri, env.ALLOWED_ORIGINS);
+    if (problem) throw ApiError.badRequest(problem);
     const [row] = await db.query<ConnectorRow>(`select id, oauth from public.connectors where id = $1 and user_id = $2`, [params.id, userId]) as ConnectorRow[];
     const cfg = row ? readOAuth(secretBox, row.oauth) : null;
     if (!row) throw ApiError.notFound('Connector not found');
@@ -171,7 +169,7 @@ export function createConnectorRouter(container: Container): Router {
     const { verifier, challenge } = createPkcePair();
     const state = newOAuthState();
     await db.query(`delete from public.connector_oauth_states where created_at < now() - make_interval(mins => $1)`, [STATE_TTL_MINUTES]);
-    await db.query(`insert into public.connector_oauth_states (state, connector_id, user_id, verifier, redirect_uri) values ($1, $2, $3, $4, $5)`, [state, params.id, userId, verifier, body.redirectUri]);
+    await db.query(`insert into public.connector_oauth_states (state, connector_id, user_id, verifier, redirect_uri) values ($1, $2, $3, $4, $5)`, [state, params.id, userId, secretBox.encrypt(verifier), body.redirectUri]);
     res.json({ url: buildAuthorizationUrl(cfg, body.redirectUri, state, challenge) });
   });
 
@@ -188,7 +186,7 @@ export function createConnectorRouter(container: Container): Router {
     if (!cfg) throw ApiError.notFound('Connector not found');
     let connected;
     try {
-      connected = await exchangeCode(createGuardedFetch(env.ALLOW_PRIVATE_MODEL_HOSTS), cfg, body.code, pending.verifier, pending.redirect_uri);
+      connected = await exchangeCode(createGuardedFetch(env.ALLOW_PRIVATE_MODEL_HOSTS), cfg, body.code, readVerifier(secretBox, pending.verifier), pending.redirect_uri);
     } catch (error) {
       throw ApiError.badRequest(error instanceof Error ? error.message : 'Could not complete the sign-in');
     }

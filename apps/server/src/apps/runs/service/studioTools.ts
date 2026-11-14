@@ -1,7 +1,7 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import type { Database } from '../../../core/ports/database.js';
-import { designNodeSchema } from '../../designs/routes/index.js';
+import { designNodeSchema } from '../../designs/validations/designNode.js';
 import type { AgentTool } from './agentLoop.js';
 
 export type StudioMode = 'design' | 'diagram' | 'datahub' | 'finance';

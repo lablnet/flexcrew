@@ -7,6 +7,7 @@ import { useEditorLayout } from '../../hooks/useEditorLayout.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { useSystemFileActions } from '../../hooks/useSystemFileActions.js';
 import type { FileChangesState } from '../../contexts/FileViewerContext.js';
+import { guardDispose } from '../../lib/safeDispose.js';
 import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
 
 // Configure monaco to use the local bundled instance instead of requesting remote CDN
@@ -137,7 +138,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
               path={ready.fullPath}
               value={ready.draft}
               onChange={(value) => editor.edit(value ?? '')}
-              onMount={layout.onMount}
+              onMount={editor => { guardDispose(editor); layout.onMount(editor); }}
               options={{
                 readOnly: !!ready.readOnlyReason,
                 domReadOnly: !!ready.readOnlyReason,

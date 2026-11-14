@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type * as monaco from 'monaco-editor';
 import type { DiagramValidationIssue } from '@flexcrew/core/services/diagram/mermaidValidator.js';
+import { guardDispose } from '../lib/safeDispose.js';
 import type { MermaidRenderErrorInfo } from '../lib/mermaidRender.js';
 import {
   applyMermaidEditorMarkers,
@@ -50,7 +51,7 @@ export function useMermaidCodeEditor({
 
   const onMount = useCallback(
     (editor: monaco.editor.IStandaloneCodeEditor) => {
-      editorRef.current = editor;
+      editorRef.current = guardDispose(editor);
       ensureMermaidMonacoLanguage();
       applyMermaidEditorMarkers(editor, validationIssues, renderError);
     },

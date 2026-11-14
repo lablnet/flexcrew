@@ -39,7 +39,7 @@ export function localMessageId(chatKey: string, m: SerializedMessage, index: num
  * the user's own disk and a web agent cannot replay them), system notes, empty turns, attachments, and anything that
  * came from the cloud in the first place. Secret-looking text is masked.
  */
-export function planUpload(chatKey: string, history: readonly SerializedMessage[], tailClientId: string | null, createdAt?: (index: number) => string | undefined): UploadPlan {
+export function planUpload(chatKey: string, history: readonly SerializedMessage[], tailClientId: string | null, createdAt?: (index: number) => string | undefined, scanFrom?: string | null): UploadPlan {
   const items = history.map((m, index) => ({ m, index, id: cloudMessageId(chatKey, localMessageId(chatKey, m, index)) }));
   let start = 0;
   if (tailClientId) {
@@ -48,6 +48,13 @@ export function planUpload(chatKey: string, history: readonly SerializedMessage[
     // the local copy and the cloud one have diverged and a human decides, not this function.
     if (at < 0) return { status: 'resync', reason: 'tail-missing' };
     start = at + 1;
+  }
+  // After another computer got in first, the server's tail is later than where this computer stopped. What this
+  // computer wrote in between is not in the cloud yet: scan from where it stopped, send it after the new tail.
+  if (scanFrom !== undefined && scanFrom !== tailClientId) {
+    const from = scanFrom === null ? -1 : items.findIndex((i) => i.id === scanFrom);
+    if (scanFrom !== null && from < 0) return { status: 'resync', reason: 'tail-missing' };
+    start = Math.min(start, from + 1);
   }
   const out: UploadMessage[] = [];
   let parent: string | null = tailClientId;

@@ -105,8 +105,9 @@ export class SyncEngine {
       if (!messages) return this.mark(key, 'error');
       const remoteId = s.remoteId!;
 
+      let scanFrom: string | null | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const plan = planUpload(key, messages, state.get(key)?.tailClientId ?? null);
+        const plan = planUpload(key, messages, state.get(key)?.tailClientId ?? null, undefined, scanFrom);
         if (plan.status === 'resync') return this.mark(key, 'needs-resync');
         if (plan.batches.length === 0) return this.mark(key, 'synced');
         if (!leased) { await remote.acquireLease(remoteId, options.takeOver ?? false); leased = remoteId; }
@@ -116,7 +117,7 @@ export class SyncEngine {
           return this.mark(key, 'synced');
         } catch (error) {
           // Another upload got in first: take the server's tail and plan again once.
-          if (error instanceof GapError && attempt === 0) { state.set(key, { ...(state.get(key) ?? {}), tailClientId: error.tailClientId }); continue; }
+          if (error instanceof GapError && attempt === 0) { scanFrom = state.get(key)?.tailClientId ?? null; state.set(key, { ...(state.get(key) ?? {}), tailClientId: error.tailClientId }); continue; }
           throw error;
         }
       }

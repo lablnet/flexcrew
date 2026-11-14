@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, and on web a "working on desktop" dot in the chat list plus a composer that waits while the desktop holds the chat. Not built: a applying downloaded messages to a chat while it is open on the desktop (they wait until it is closed), a real-app test group, and a server integration test for the web lease check. Nothing here has been run against a live server and desktop together.
+Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, and on web a "working on desktop" dot in the chat list plus a composer that waits while the desktop holds the chat. Not built: a applying downloaded messages to a chat while it is open on the desktop (they wait until it is closed), a and a server integration test for the web lease check. Nothing here has been run against a live server and desktop together.
 
 ## What differs today
 
@@ -112,3 +112,7 @@ Rewinding or editing a synced chat removes the message the cloud last saw from o
 - **Replace the cloud copy** (`'replace'`): deletes the old cloud copy, then uploads again. Only chats started on this computer can be deleted; otherwise the chat stays in `needs-resync`.
 
 Words that came down from the cloud are never uploaded, so a fresh copy holds only what was written on this device. Nothing local changes. IPC: `sync:resync`.
+
+## Real-app test
+
+`pnpm --filter @flexcrew/desktop test:code-workspace --only sync` drives the built app against an in-memory cloud (`scripts/code-workspace/fixtures/fake-cloud.mjs`: sign-in exchange, `/api/sync` with the lease and gap rules). The harness starts it before the app and sets `FLEXCREW_API_URL` / `FLEXCREW_WEB_URL`; nobody is signed in until the group signs in, so other groups see no sync. It checks the browser sign-in round trip, a web chat arriving, a plain chat uploading, a Code chat staying on the device until opted in, words-only uploads, a lease held elsewhere, take-over, an edited chat and "new cloud chat", turning off with delete, and sign-out. It is not a test of the real server.

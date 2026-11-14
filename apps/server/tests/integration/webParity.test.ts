@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startFakeOpenAi, type FakeOpenAi } from './support/fakeOpenAi.js';
 import { startHarness, type Harness, type TestUser } from './support/harness.js';
 
 /**
@@ -159,5 +160,49 @@ describe('desktop sync: turning sync off', () => {
     const web = (await h.api(alice, 'POST', '/api/chats', { title: 'web chat' })).body;
     expect((await h.api(alice, 'DELETE', `/api/sync/chats/${web.id}`)).status).toBe(404);
     expect((await h.api(alice, 'DELETE', `/api/sync/chats/${mine.id}`)).status).toBe(204);
+  });
+});
+
+describe('desktop sync: the web composer while a desktop holds the chat', () => {
+  let fake: FakeOpenAi;
+  beforeAll(async () => {
+    fake = await startFakeOpenAi();
+    fake.onRequest(() => ({ type: 'text', text: 'Answer from the web.' }));
+    expect((await h.api(alice, 'PUT', '/api/provider-keys/compatible', { baseUrl: fake.baseUrl })).status).toBe(204);
+  });
+  afterAll(async () => { await fake?.close(); });
+
+  const run = (chatId: string) => h.api(alice, 'POST', `/api/chats/${chatId}/runs`, { message: 'from the web', model: 'compatible:fake-model' });
+
+  it('refuses a run while the lease is live, shows who holds it, and allows it once released or expired', async () => {
+    const chat = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-web-lease', title: 'Shared' })).body;
+    await h.api(alice, 'POST', `/api/sync/chats/${chat.id}/lease`, { device: 'desktop-a' });
+
+    const held = await run(chat.id);
+    expect(held.status).toBe(409);
+    expect(held.body.error.code).toBe('lease_held');
+    const shown = (await h.api(alice, 'GET', `/api/chats/${chat.id}`)).body.chat;
+    expect(shown).toMatchObject({ origin: 'desktop', leaseOwner: 'desktop-a' });
+    expect((await h.api(alice, 'GET', '/api/chats')).body.chats.find((c: { id: string }) => c.id === chat.id)).toMatchObject({ leaseOwner: 'desktop-a' });
+    expect(fake.requests.length).toBe(0); // the model was never asked
+
+    // An expired lease (a desktop that vanished) frees the chat on its own.
+    await h.container.db.query(`update public.chats set sync_lease_until = now() - interval '1 minute' where id = $1`, [chat.id]);
+    expect((await h.api(alice, 'GET', `/api/chats/${chat.id}`)).body.chat.leaseOwner).toBeNull();
+    expect((await run(chat.id)).status).toBe(202);
+
+    // A released lease frees it too.
+    await h.api(alice, 'POST', `/api/sync/chats/${chat.id}/lease`, { device: 'desktop-a', takeOver: true });
+    expect((await run(chat.id)).status).toBe(409);
+    await h.api(alice, 'DELETE', `/api/sync/chats/${chat.id}/lease?device=desktop-a`);
+    await expect.poll(async () => (await run(chat.id)).status, { timeout: 15000 }).toBe(202);
+  });
+
+  it('never blocks a chat that has no lease, or another user\'s view of it', async () => {
+    const web = (await h.api(alice, 'POST', '/api/chats', { title: 'plain web chat' })).body;
+    expect((await run(web.id)).status).toBe(202);
+    const mine = (await h.api(alice, 'POST', '/api/sync/chats', { syncKey: 'chat-web-lease-2', title: 'Other' })).body;
+    await h.api(alice, 'POST', `/api/sync/chats/${mine.id}/lease`, { device: 'desktop-a' });
+    expect((await h.api(bob, 'POST', `/api/chats/${mine.id}/runs`, { message: 'x', model: 'compatible:fake-model' })).status).toBe(404);
   });
 });

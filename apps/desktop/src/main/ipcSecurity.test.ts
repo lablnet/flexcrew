@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted } = await import('./ipcSecurity.js');
+const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, assertApplicationSender, trustApplicationContents } = await import('./ipcSecurity.js');
+const { REGION_OVERLAY_URL } = await import('./capture/regionOverlayPage.js');
 
 /** Channels a preload file invokes, read from its source. */
 function invokedChannels(file: string): string[] {
@@ -53,5 +54,18 @@ describe('isFrameUrlTrusted', () => {
     expect(isFrameUrlTrusted('file:///app/out/renderer/index.html')).toBe(true);
     expect(isFrameUrlTrusted('http://localhost:5173/', 'http://localhost:5173')).toBe(true);
     for (const url of [undefined, '', 'https://evil.example/', 'about:blank', 'http://localhost:5173/']) expect(isFrameUrlTrusted(url)).toBe(false);
+  });
+});
+
+describe('assertApplicationSender and the screenshot overlay', () => {
+  it('accepts the overlay only on its own page, and only for its own two channels', () => {
+    const c: { id: number; mainFrame?: unknown; once: () => unknown } = { id: 901, once: () => c };
+    trustApplicationContents(c as never, 'capture');
+    const frame = {};
+    c.mainFrame = frame;
+    const from = (url: string) => ({ sender: c, senderFrame: Object.assign(frame, { url }) }) as never;
+    expect(() => assertApplicationSender(from(REGION_OVERLAY_URL), 'capture:region-done')).not.toThrow();
+    expect(() => assertApplicationSender(from('data:text/html,other'), 'capture:region-done')).toThrow(/application pages/);
+    expect(() => assertApplicationSender(from(REGION_OVERLAY_URL), 'files:write')).toThrow(/not available/);
   });
 });

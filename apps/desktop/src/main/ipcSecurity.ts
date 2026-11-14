@@ -1,4 +1,5 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
+import { REGION_OVERLAY_URL } from './capture/regionOverlayPage.js';
 
 /**
  * Trust scopes for FlexCrew-owned renderers.
@@ -95,7 +96,10 @@ export function assertApplicationSender(event: IpcMainInvokeEvent, channel?: str
     throw new Error('IPC is available only to the application main frame.');
   }
   // The frame must still show one of our pages: a window that was navigated away is not trusted any more.
-  if (!isFrameUrlTrusted(event.senderFrame?.url, process.env.ELECTRON_RENDERER_URL)) {
+  // The screenshot overlay is one fixed in-memory page, not a bundled file: it is trusted only while it still shows exactly that page.
+  const address = event.senderFrame?.url;
+  const addressTrusted = scope === 'capture' ? address === REGION_OVERLAY_URL : isFrameUrlTrusted(address, process.env.ELECTRON_RENDERER_URL);
+  if (!addressTrusted) {
     throw new Error('IPC is available only to the application pages.');
   }
   if (!isChannelAllowedForScope(scope, channel)) {

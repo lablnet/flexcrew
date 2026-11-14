@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, and on web a "working on desktop" dot in the chat list plus a composer that waits while the desktop holds the chat. Not built: a applying downloaded messages to a chat while it is open on the desktop (they wait until it is closed), a and a server integration test for the web lease check. Nothing here has been run against a live server and desktop together.
+Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, resync for diverged chats, downloads into open chats, chats from other computers, and on web a "working on desktop" dot plus a composer that waits while the desktop holds the chat. Tested: unit tests, the server integration tests for sync, sign-in and the web lease (against local Supabase), and a real-app `sync` group against an in-memory cloud. Not tested: the desktop app against the real server, and the real browser round trip.
 
 ## What differs today
 

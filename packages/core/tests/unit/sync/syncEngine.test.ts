@@ -116,15 +116,42 @@ describe('SyncEngine.resync', () => {
   });
 });
 
-describe('SyncEngine.pull own uploads', () => {
+describe('SyncEngine.pull after a rewind', () => {
   it('does not take back a message this desktop uploaded and later rewound', async () => {
     const t = setup(); t.chats.set('c', [msg('human', 'x', 'a')]);
     await t.engine.push('c', 'T');
     t.remoteMessages.push({ seq: 1, id: 'm1', clientId: 'c1c1c1c1-0000-4000-8000-000000000000', role: 'user', content: 'x', createdAt: '2026-12-05T10:00:00Z' });
     t.chats.set('c', [msg('human', 'edited', 'z')]);
-    expect(await t.engine.pull('c')).not.toBe('error');
+    expect(await t.engine.pull('c')).toBe('needs-resync');
     expect(t.chats.get('c')!.map((m) => m.content)).toEqual(['edited']);
-    expect(t.states.get('c')!.downloadCursor).toBe(1);
+  });
+});
+
+describe('SyncEngine.discover chats from another computer', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  it('creates a chat under its own name, keeps the thread, and continues it', async () => {
+    const t = setup();
+    t.remoteChats.push(chat('r9', { syncKey: 'chat-laptop-1', origin: 'desktop', tailClientId: uuid(2) }));
+    t.remoteMessages.push({ seq: 1, id: 'm1', clientId: uuid(1), role: 'user', content: 'from the laptop', createdAt: '2026-12-05T10:00:00Z' }, { seq: 2, id: 'm2', clientId: uuid(2), role: 'assistant', content: 'laptop reply', createdAt: '2026-12-05T10:00:01Z' });
+    expect(await t.engine.discover(() => true)).toEqual(['chat-laptop-1']);
+    expect(t.chats.get('chat-laptop-1')!.map((m) => m.content)).toEqual(['from the laptop', 'laptop reply']);
+    t.chats.get('chat-laptop-1')!.push(msg('human', 'continued here', 'local-1'));
+    expect(await t.engine.push('chat-laptop-1', 'T')).toBe('synced');
+    expect(t.sent.at(-1)!.after).toBe(uuid(2));
+    expect(t.sent.at(-1)!.messages.map((m) => m.content)).toEqual(['continued here']);
+  });
+  it('names a "new copy" chat with characters that are allowed here, and keeps its cloud name for uploads', async () => {
+    const t = setup();
+    t.remoteChats.push(chat('r8', { syncKey: 'code-1~abc', origin: 'desktop', tailClientId: uuid(1) }));
+    t.remoteMessages.push({ seq: 1, id: 'm1', clientId: uuid(1), role: 'user', content: 'hi', createdAt: '2026-12-05T10:00:00Z' });
+    expect(await t.engine.discover(() => true)).toEqual(['code-1-abc']);
+    expect(t.states.get('code-1-abc')!.syncKey).toBe('code-1~abc');
+  });
+  it('leaves a chat this computer already syncs alone', async () => {
+    const t = setup(); t.chats.set('chat-1', [msg('human', 'x', 'a')]);
+    await t.engine.push('chat-1', 'T');
+    t.remoteChats.push(chat('r1', { syncKey: 'chat-1', origin: 'desktop' }));
+    expect(await t.engine.discover(() => true)).toEqual([]);
   });
 });
 
@@ -165,11 +192,11 @@ describe('SyncEngine.discover', () => {
     expect(t.state.cursor()).toBe('2026-12-05T10:00:00Z');
     expect(await t.engine.discover(() => true)).toEqual([]);
   });
-  it('skips chats this device must not hold, chats of ours and empty chats', async () => {
+  it('skips chats the policy refuses and empty chats', async () => {
     const t = setup();
     t.remoteChats.push(chat('w1'), chat('own', { syncKey: 'code-1', origin: 'desktop' }), chat('w3'));
     t.remoteMessages.push({ seq: 1, id: 'bbbbbbbb-0000-4000-8000-000000000001', clientId: null, role: 'user', content: 'x', createdAt: '2026-12-05T09:00:00Z' });
-    expect(await t.engine.discover((c) => c.id !== 'w1')).toEqual(['chat-cloud-w3']);
+    expect(await t.engine.discover((c) => c.id !== 'w1' && c.id !== 'own')).toEqual(['chat-cloud-w3']);
   });
   it('does nothing and does not throw when offline', async () => {
     const t = setup(); t.faults.list = new OfflineError();

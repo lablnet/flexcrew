@@ -64,6 +64,8 @@ export interface SyncEngineDeps {
 }
 
 const cloudKey = (id: string) => `chat-cloud-${id}`;
+/** A chat name safe to use here: the cloud name of a "new copy" carries a `~`, which chat names do not allow. */
+const localNameFor = (syncKey: string) => syncKey.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^[^A-Za-z0-9]+/, 'c').slice(0, 200);
 
 /** Maps a failure to what the user sees. Anything unexpected is `error`, never swallowed silently. */
 function statusOf(error: unknown): SyncStatus {
@@ -157,10 +159,10 @@ export class SyncEngine {
       if (incoming.length === 0) return this.mark(key, s.status === 'syncing' ? 'synced' : s.status ?? 'synced');
       const local = await history.read(key);
       if (!local) return this.mark(key, 'error');
-      // A message with a `clientId` was uploaded from a desktop (this one, whose copy may since have been rewound). Only
-      // words written on the web come down: taking our own back would undo a rewind or an edit.
-      const result = applyDownload(key, local, incoming.filter((m) => !m.clientId), cursor);
-      result.cursor = Math.max(result.cursor, ...incoming.map((m) => m.seq));
+      // Not diverged? If this copy was rewound or edited, the first thing a download would do is bring the old
+      // messages back, so the chat waits for the user's choice instead.
+      if (planUpload(key, local, s.tailClientId ?? null).status === 'resync') return this.mark(key, 'needs-resync');
+      const result = applyDownload(key, local, incoming, cursor);
       if (result.append.length && (await history.append(key, result.append)) !== 'ok') return s.status ?? 'synced'; // busy: ask again next time
       state.set(key, { ...(state.get(key) ?? {}), downloadCursor: result.cursor });
       return this.mark(key, 'synced');
@@ -170,8 +172,8 @@ export class SyncEngine {
   }
 
   /**
-   * Chats started on the web or on another computer. Only a chat the user's policy says is cloud is created here, so the
-   * caller passes `wants` (true for plain Chat chats when signed in). Returns the local names that were created.
+   * Chats started on the web or on another computer that this computer does not have yet. The caller's `wants` decides
+   * which ones may be created here (the sync policy). Returns the local names that were created.
    */
   async discover(wants: (chat: RemoteChat) => boolean): Promise<string[]> {
     const { remote, history, state } = this.deps;
@@ -183,12 +185,13 @@ export class SyncEngine {
       for (const chat of chats) {
         newest = !newest || chat.updatedAt > newest ? chat.updatedAt : newest;
         const known = state.find(chat.id) ?? (chat.syncKey && state.get(chat.syncKey)?.remoteId === chat.id ? chat.syncKey : undefined);
-        if (known || chat.syncKey || !wants(chat)) continue; // a chat of ours, or one this device must not hold
-        const key = (this.deps.cloudChatKey ?? cloudKey)(chat.id);
+        if (known || !wants(chat)) continue;
+        // A chat another computer saved keeps the name it has there (so both computers call it the same); a web chat gets a cloud name.
+        const key = chat.syncKey ? localNameFor(chat.syncKey) : (this.deps.cloudChatKey ?? cloudKey)(chat.id);
         const messages = applyDownload(key, [], await remote.messagesAfter(chat.id, 0), 0);
         if (!messages.append.length) continue;
         if (!(await history.createFromCloud(key, chat.title, messages.append, chat.updatedAt))) continue;
-        state.set(key, { choice: 'cloud', remoteId: chat.id, downloadCursor: messages.cursor, tailClientId: chat.tailClientId, status: 'synced' });
+        state.set(key, { choice: 'cloud', remoteId: chat.id, ...(chat.syncKey && chat.syncKey !== key ? { syncKey: chat.syncKey } : {}), downloadCursor: messages.cursor, tailClientId: chat.tailClientId, status: 'synced' });
         made.push(key);
       }
       if (newest && newest !== since) state.setCursor(newest);

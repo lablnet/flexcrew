@@ -24,6 +24,7 @@ export default async function sync(t) {
   assert.ok(account.configured, 'The test app must know a cloud address');
   assert.equal(account.signedIn, false);
   const webChat = cloud.addWebChat('From the web', [['user', 'hello from the web'], ['assistant', 'hi, this was written on the web'], ['tool', 'web-only tool step']]);
+  const laptop = cloud.addDesktopChat('Started on the laptop', 'chat-laptop-1', [['user', 'asked on the laptop'], ['assistant', 'answered on the laptop']]);
   assert.equal((await info(S.codeChat)).place, 'unavailable', 'Signed out, no chat may sync');
   step('sync: signed out, chats are not offered for sync');
 
@@ -60,6 +61,20 @@ export default async function sync(t) {
     assert.equal((await info(name)).status, 'synced');
     assert.equal(webChat.messages.length, 3, 'Downloading never changes the cloud');
   }
+
+  // ---- A chat another computer saved arrives under the same name ------------------------------------------
+  await waitFor(async () => (await api('listSessions')).some(chat => chat.name === 'chat-laptop-1'), 'The other computer\'s chat was not created here', 15000);
+  created.push('chat-laptop-1');
+  await api('setMode', 'chat');
+  const fromLaptop = await api('switchSession', 'chat-laptop-1');
+  assert.deepEqual(fromLaptop.messages.map(m => [m.role, String(m.content)]), [['user', 'asked on the laptop'], ['assistant', 'answered on the laptop']]);
+  assert.deepEqual(await info('chat-laptop-1'), { place: 'cloud', status: 'synced', canChoose: true });
+  S.reply = 'answered here too';
+  await say('continuing on the desktop');
+  await api('chatSyncRetry', 'chat-laptop-1');
+  assert.deepEqual(texts(laptop).slice(2), ['continuing on the desktop', 'answered here too'], 'The chat continues from the other computer\'s last message');
+  assert.equal(cloud.chats.size >= 1 && [...cloud.chats.values()].filter(c => c.syncKey === 'chat-laptop-1').length, 1, 'It stays one cloud chat');
+  step('sync: a chat saved on another computer arrives under its own name, and continues in the same cloud chat');
 
   // ---- A plain chat uploads after a turn -----------------------------------------------------------
   await api('newSession', 'chat');

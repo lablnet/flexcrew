@@ -71,6 +71,20 @@ describe('ChatSyncService', () => {
     await t.service.syncAll();
     expect(t.calls).toEqual([]);
   });
+  it('takes chats from other computers only where the policy allows them here', async () => {
+    const t = setup({ modes: { 'finance-9': 'finance' } });
+    await t.service.syncAll();
+    const wants = (t.engine.discover as unknown as { mock: { calls: Array<[(c: unknown) => boolean]> } }).mock.calls[0]![0];
+    const remote = (syncKey: string | null, origin = 'desktop') => ({ id: 'r', title: 't', syncKey, origin, metaRev: 0, updatedAt: '', tailClientId: null });
+    expect(wants(remote(null, 'web'))).toBe(true);
+    expect(wants(remote('chat-laptop'))).toBe(true);
+    expect(wants(remote('code-laptop'))).toBe(true); // the user opted that chat in on the other computer
+    expect(wants(remote('finance-9'))).toBe(false); // finance never syncs
+    const priv = setup({ priv: true });
+    await priv.service.syncAll();
+    const privWants = (priv.engine.discover as unknown as { mock: { calls: Array<[(c: unknown) => boolean]> } }).mock.calls[0]![0];
+    expect(privWants(remote(null, 'web'))).toBe(false);
+  });
   it('refuses to change a chat the policy rules out', async () => {
     const t = setup({ modes: { 'finance-1': 'finance' } });
     expect((await t.service.setChoice('finance-1', 'cloud')).place).toBe('unavailable');

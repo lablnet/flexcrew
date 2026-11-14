@@ -83,6 +83,12 @@ export async function startFakeCloud() {
       for (const [role, content] of messages) chat.messages.push({ seq: ++seq, id: randomUUID(), clientId: null, parentClientId: null, role, kind: 'text', content, createdAt: new Date().toISOString() });
       return chat;
     },
+    /** A chat another computer saved under its own name, with the messages it uploaded. */
+    addDesktopChat(title, syncKey, messages) {
+      const chat = make(title, syncKey, 'desktop');
+      for (const [role, content] of messages) chat.messages.push({ seq: ++seq, id: randomUUID(), clientId: randomUUID(), parentClientId: null, role, kind: 'text', content, createdAt: new Date().toISOString() });
+      return chat;
+    },
     /** A message written on the web into a chat the desktop already syncs. */
     addMessage(chat, role, content) {
       chat.messages.push({ seq: ++seq, id: randomUUID(), clientId: null, parentClientId: null, role, kind: 'text', content, createdAt: new Date().toISOString() });

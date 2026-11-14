@@ -98,6 +98,14 @@ export class ChatSyncService {
     return this.info(name);
   }
 
+  /** Whether a chat found in the cloud may be created here: web chats are plain chats; another computer's chat follows the policy for its own kind. */
+  private mayHold(chat: RemoteChat): boolean {
+    const d = this.deps;
+    if (chat.origin === 'web' || !chat.syncKey) return d.signedIn() && !d.isPrivate();
+    const place = syncPolicy({ mode: d.modeOf(chat.syncKey), signedIn: d.signedIn(), choice: 'cloud', isPrivate: d.isPrivate(), isRemote: false });
+    return place === 'cloud';
+  }
+
   /** One round for every chat that lives in the cloud, plus chats other devices started. */
   async syncAll(): Promise<void> {
     if (this.rounding || !this.deps.signedIn()) return;
@@ -105,7 +113,7 @@ export class ChatSyncService {
     try {
       const chats = await this.deps.chats();
       for (const chat of chats) if (!chat.archived) await this.syncChat(chat.name);
-      const made = await this.deps.engine.discover((c: RemoteChat) => c.origin === 'web' || !c.syncKey);
+      const made = await this.deps.engine.discover((c: RemoteChat) => this.mayHold(c));
       for (const name of made) this.announce(name);
     } finally { this.rounding = false; }
   }

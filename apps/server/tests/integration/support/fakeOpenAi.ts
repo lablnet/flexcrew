@@ -13,6 +13,9 @@ export type Reply =
   /** A provider-side failure; `message` is what the provider's error body says. */
   | { type: 'error'; status: number; message: string };
 
+/** What the fake model answers when asked to title a chat. */
+export const FAKE_TITLE = 'Fake title';
+
 export interface FakeOpenAi {
   baseUrl: string;
   requests: ChatRequest[];
@@ -35,8 +38,11 @@ export async function startFakeOpenAi(options: { port?: number } = {}): Promise<
     req.on('end', async () => {
       if (!req.url?.endsWith('/chat/completions')) { res.writeHead(404).end(); return; }
       const body = JSON.parse(raw) as ChatRequest;
-      const reply = handler(body, requests.length);
-      requests.push(body);
+      // The server asks the model for a short chat title after the first message. That side request is answered
+      // here and not recorded, so tests about the conversation see only the conversation's own requests.
+      const isTitle = String(body.messages[0]?.content ?? '').startsWith('Write a title of at most 6 words');
+      const reply: Reply = isTitle ? { type: 'text', text: FAKE_TITLE } : handler(body, requests.length);
+      if (!isTitle) requests.push(body);
       if (reply.type === 'error') {
         res.writeHead(reply.status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: reply.message, type: 'invalid_request_error' } }));
         return;

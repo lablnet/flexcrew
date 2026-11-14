@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startFakeOpenAi, type FakeOpenAi } from './support/fakeOpenAi.js';
+import { FAKE_TITLE, startFakeOpenAi, type FakeOpenAi } from './support/fakeOpenAi.js';
 import { readRunEvents, startHarness, type Harness, type TestUser } from './support/harness.js';
 
 let h: Harness;
@@ -331,7 +331,8 @@ describe('agent runs', () => {
     expect(events.find((e) => e.type === 'title')?.data.title).toBe('Say hello please');
 
     const loaded = (await h.api(alice, 'GET', `/api/chats/${chat.id}`)).body;
-    expect(loaded.chat.title).toBe('Say hello please');
+    // The first message names the chat at once; a short model-written title replaces it a moment later.
+    await expect.poll(async () => (await h.api(alice, 'GET', `/api/chats/${chat.id}`)).body.chat.title, { timeout: 5000 }).toBe(FAKE_TITLE);
     expect(loaded.chat.model).toBe(modelId());
     expect(loaded.messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
       ['user', 'Say hello please'], ['assistant', 'Hello from the fake model.'],
@@ -349,11 +350,14 @@ describe('agent runs', () => {
     fake.onRequest((request) => request.messages.some((m) => m.role === 'tool')
       ? { type: 'text', text: 'I created todo.md for you.' }
       : { type: 'tool', name: 'write_file', args: { path: 'todo.md', content: '- ship it\n' } });
+    // File writes ask by default; "smart" lets them through (they stay in the user's workspace and keep a backup trail).
+    expect((await h.api(alice, 'PUT', '/api/preferences', { approvalMode: 'smart' })).status).toBe(200);
     const ws = (await h.api(alice, 'POST', '/api/workspaces', { name: 'agent-ws' })).body;
     const chat = (await h.api(alice, 'POST', '/api/chats', { workspaceId: ws.id })).body;
     const started = await h.api(alice, 'POST', `/api/chats/${chat.id}/runs`, { message: 'Create a todo file', model: modelId() });
     const events = await readRunEvents(h.baseUrl, alice, started.body.runId);
     expect(events.at(-1)?.type).toBe('done');
+    await h.api(alice, 'PUT', '/api/preferences', { approvalMode: 'ask' });
 
     const file = await h.api(alice, 'GET', `/api/workspaces/${ws.id}/file?path=todo.md`);
     expect(file.body.content).toBe('- ship it\n');
@@ -389,7 +393,7 @@ describe('agent runs', () => {
     const second = await h.api(alice, 'POST', `/api/chats/${chat.id}/runs`, { message: 'again' });
     expect(second.status).toBe(409);
 
-    const seen = await readRunEvents(h.baseUrl, alice, started.body.runId, { until: (e) => e.type === 'delta' && e.id >= 3 });
+    const seen = await readRunEvents(h.baseUrl, alice, started.body.runId, { until: (() => { let deltas = 0; return (e: { type: string }) => e.type === 'delta' && ++deltas >= 3; })() });
     expect((await h.api(alice, 'POST', `/api/runs/${started.body.runId}/cancel`)).status).toBe(202);
     const rest = await readRunEvents(h.baseUrl, alice, started.body.runId, { after: seen.at(-1)!.id });
     expect(rest.at(-1)).toMatchObject({ type: 'done', data: { status: 'cancelled' } });

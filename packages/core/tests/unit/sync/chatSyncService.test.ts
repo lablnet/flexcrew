@@ -80,10 +80,6 @@ describe('ChatSyncService', () => {
     expect(wants(remote('chat-laptop'))).toBe(true);
     expect(wants(remote('code-laptop'))).toBe(true); // the user opted that chat in on the other computer
     expect(wants(remote('finance-9'))).toBe(false); // finance never syncs
-    const priv = setup({ priv: true });
-    await priv.service.syncAll();
-    const privWants = (priv.engine.discover as unknown as { mock: { calls: Array<[(c: unknown) => boolean]> } }).mock.calls[0]![0];
-    expect(privWants(remote(null, 'web'))).toBe(false);
   });
   it('refuses to change a chat the policy rules out', async () => {
     const t = setup({ modes: { 'finance-1': 'finance' } });
@@ -94,5 +90,26 @@ describe('ChatSyncService', () => {
     const t = setup();
     await t.service.setChoice('chat-1', 'device');
     expect(t.changes.at(-1)).toEqual(['chat-1', { place: 'device', canChoose: true, status: null }]);
+  });
+  it('does not bring chats down in private mode, so the cloud position is not moved past them', async () => {
+    const t = setup({ priv: true });
+    await t.service.syncAll();
+    expect(t.engine.discover).not.toHaveBeenCalled();
+  });
+  it('never runs two syncs of one chat at once, and one failing does not stop the next', async () => {
+    const t = setup();
+    let active = 0; let most = 0;
+    (t.engine.push as unknown as { mockImplementation(f: () => Promise<string>): void }).mockImplementation(async () => { active++; most = Math.max(most, active); await new Promise((r) => setTimeout(r, 5)); active--; return 'synced'; });
+    await Promise.all([t.service.syncChat('chat-1'), t.service.syncChat('chat-1'), t.service.syncChat('chat-1')]);
+    expect(most).toBe(1);
+    (t.engine.pull as unknown as { mockImplementationOnce(f: () => Promise<string>): void }).mockImplementationOnce(async () => { throw new Error('boom'); });
+    expect(await t.service.syncChat('chat-1')).toBeNull();
+    expect(t.states.get('chat-1')).toMatchObject({ status: 'error' });
+    expect(await t.service.syncChat('chat-1')).toBe('synced');
+  });
+  it('tells the windows about every chat again after the account changes', async () => {
+    const t = setup();
+    await t.service.announceAll();
+    expect(t.changes.map(([name]) => name).sort()).toEqual(['chat-1', 'chat-old', 'code-1']);
   });
 });

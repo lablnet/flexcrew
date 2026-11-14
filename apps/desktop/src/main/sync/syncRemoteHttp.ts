@@ -7,6 +7,10 @@ export interface HttpSyncRemoteDeps {
   token(): string | undefined;
   device: string;
   fetch?: typeof fetch;
+  /** Longest a single request may take before it counts as being offline (default 30 s). */
+  timeoutMs?: number;
+  /** The server said the token is not valid any more (revoked elsewhere). */
+  onUnauthorized?(): void;
 }
 
 /** `/api/sync` over HTTPS. Maps the server's answers to the errors the engine understands. */
@@ -22,12 +26,15 @@ export function createHttpSyncRemote(deps: HttpSyncRemoteDeps): SyncRemote {
         method,
         headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         body: body === undefined ? undefined : JSON.stringify(body),
+        // A request that never answers must not hold the sync round for ever.
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 30_000),
       });
     } catch { throw new OfflineError(); }
     if (response.status === 204) return empty as T;
-    const json = await response.json().catch(() => ({})) as { error?: { code?: string; message?: string; details?: { tailClientId?: string | null } } } & Record<string, unknown>;
+    // Timing out while the body is still arriving is being offline, not an empty answer.
+    const json = await response.json().catch((error: unknown) => { if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new OfflineError(); return {}; }) as { error?: { code?: string; message?: string; details?: { tailClientId?: string | null } } } & Record<string, unknown>;
     if (response.ok) return json as T;
-    if (response.status === 401) throw new SignedOutError();
+    if (response.status === 401) { deps.onUnauthorized?.(); throw new SignedOutError(); }
     const code = json.error?.code;
     if (response.status === 409 && code === 'lease_held') throw new LeaseHeldError();
     if (response.status === 409 && code === 'gap') throw new GapError(json.error?.details?.tailClientId ?? null);

@@ -26,7 +26,9 @@ export function createSyncHistory(deps: {
       const messages = await deps.sessions.load(name);
       if (!messages) return 'missing';
       await deps.sessions.save(name, [...messages, ...deserializeMessages(added)]);
-      return 'ok';
+      // The chat may have been opened while this was being written; its agent then holds the older copy and will save over
+      // ours. Say so, and the next round (its download position did not move) puts the messages in the open chat instead.
+      return deps.isLoaded(name) ? 'busy' : 'ok';
     },
     async createFromCloud(name, title, added, createdAt) {
       if (!deps.sessions.importSession) return false;

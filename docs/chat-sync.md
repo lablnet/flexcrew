@@ -132,3 +132,11 @@ A chat another computer saved (origin `desktop`, with a sync key) is created her
 ## Real-cloud test
 
 `node scripts/test-code-workspace.mjs --only real-cloud` (from `apps/desktop`, after `pnpm build`) drives the built desktop against the real server and web app on local Supabase. It skips itself unless `FLEXCREW_TEST_REAL_API`, `_REAL_WEB`, `_EMAIL`, `_PASSWORD`, `_ANON` and `_HANDOFF` are set. The browser half is done by a person or a browser tool: the group writes the address the app opened to `<handoff>/url.txt` and waits for the `flexcrew://auth/callback?...` link in `<handoff>/callback.txt`. It checks sign-in, a plain chat uploading to the real server with the lease released, a web chat (made through `/api/chats/import`) arriving, and sign-out.
+
+## Hardening (audit)
+
+- Switching accounts on one computer: the first sign-in of a different account resets the sync cursor and sets every local chat to device-only, so one account's cloud ids and chats are never carried to another.
+- An unreadable sync state file is kept as `<file>.unreadable-<time>` instead of being overwritten.
+- Requests time out after 30 s and count as offline; a 401 signs the app out.
+- Sync work for one chat is serialized, and a failure becomes the chat's `error` status.
+- `sync:*` calls for a name that is not a stored chat are refused; the "turn on" preview counts only what would upload.

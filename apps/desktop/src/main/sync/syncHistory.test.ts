@@ -42,4 +42,10 @@ describe('sync history adapter', () => {
     expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(true);
     expect(await h.createFromCloud('chat-cloud-1', 'T', msgs, '2026-12-05T00:00:00Z')).toBe(false);
   });
+  it('says busy when the chat was opened while the messages were being saved', async () => {
+    const s = sessions({ 'chat-1': chat(['human', 'hi']) });
+    let calls = 0;
+    const history = createSyncHistory({ sessions: s.api, isLoaded: () => calls++ > 0, appendLoaded: () => 'ok' });
+    expect(await history.append('chat-1', [{ type: 'ai', content: 'late', additional_kwargs: { flexcrew_message_id: 'y' } }])).toBe('busy');
+  });
 });

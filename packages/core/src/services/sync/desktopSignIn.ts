@@ -25,13 +25,18 @@ export class SignInConfigError extends Error {}
 
 const b64url = (buf: Buffer): string => buf.toString('base64url');
 
+/** An address this app may talk to with a token: https, or http only on this computer. Anything else (or one with a password in it) is refused. */
+export function isSecureAddress(address: string): boolean {
+  let base: URL;
+  try { base = new URL(address); } catch { return false; }
+  const local = base.hostname === 'localhost' || base.hostname === '127.0.0.1' || base.hostname === '[::1]';
+  return (base.protocol === 'https:' || (base.protocol === 'http:' && local)) && !base.username && !base.password;
+}
+
 /** The page the browser opens must be the web app itself: https, or http only on this computer. */
 export function connectUrl(webUrl: string, challenge: string, state: string): string {
-  let base: URL;
-  try { base = new URL(webUrl); } catch { throw new SignInConfigError('The web app address is not valid.'); }
-  const local = base.hostname === 'localhost' || base.hostname === '127.0.0.1' || base.hostname === '[::1]';
-  if (base.protocol !== 'https:' && !(base.protocol === 'http:' && local)) throw new SignInConfigError('The web app address must use https.');
-  if (base.username || base.password) throw new SignInConfigError('The web app address is not valid.');
+  if (!isSecureAddress(webUrl)) throw new SignInConfigError(URL.canParse(webUrl) ? 'The web app address must use https.' : 'The web app address is not valid.');
+  const base = new URL(webUrl);
   const url = new URL('/desktop/connect', base.origin);
   url.searchParams.set('challenge', challenge);
   url.searchParams.set('state', state);

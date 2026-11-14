@@ -35,6 +35,8 @@ export interface ChatSyncDeps {
  */
 export class ChatSyncService {
   private timers = new Map<string, unknown>();
+  /** The work in progress for each chat, so a chat is never synced by two things at once (timer, round, the user's buttons). */
+  private chains = new Map<string, Promise<unknown>>();
   private round: unknown;
   private rounding = false;
 
@@ -61,22 +63,43 @@ export class ChatSyncService {
     this.timers.set(name, schedule(() => { this.timers.delete(name); void this.syncChat(name); }, this.deps.debounceMs ?? 2000));
   }
 
-  async syncChat(name: string, options: { takeOver?: boolean } = {}): Promise<SyncStatus | null> {
-    if (this.place(name) !== 'cloud') return null;
-    const { engine } = this.deps;
-    const title = await this.deps.titleOf(name);
-    await engine.pull(name);
-    const status = await engine.push(name, title, options);
-    this.announce(name);
-    return status;
+  /** Runs `work` for a chat after whatever is already running for it. Never rejects: a failure becomes the chat's `error` status. */
+  private serial<T>(name: string, work: () => Promise<T>): Promise<T | null> {
+    const previous = this.chains.get(name) ?? Promise.resolve();
+    const next: Promise<T | null> = previous.then(work).catch(() => {
+      const { state } = this.deps;
+      state.set(name, { ...(state.get(name) ?? {}), status: 'error' });
+      this.announce(name);
+      return null;
+    });
+    this.chains.set(name, next);
+    void next.then(() => { if (this.chains.get(name) === next) this.chains.delete(name); });
+    return next;
+  }
+
+  syncChat(name: string, options: { takeOver?: boolean } = {}): Promise<SyncStatus | null> {
+    return this.serial(name, async () => {
+      if (this.place(name) !== 'cloud') return null;
+      const { engine } = this.deps;
+      const title = await this.deps.titleOf(name);
+      await engine.pull(name);
+      const status = await engine.push(name, title, options);
+      this.announce(name);
+      return status;
+    });
   }
 
   /** The user's answer to "changed here and in the cloud" (see `SyncEngine.resync`). */
   async resync(name: string, mode: 'new-copy' | 'replace'): Promise<ChatSyncInfo> {
     if (this.place(name) !== 'cloud') return this.info(name);
-    await this.deps.engine.resync(name, await this.deps.titleOf(name), mode);
+    await this.serial(name, async () => { await this.deps.engine.resync(name, await this.deps.titleOf(name), mode); });
     this.announce(name);
     return this.info(name);
+  }
+
+  /** Tell the windows every chat's info again (the account changed, so what a chat may do did too). */
+  async announceAll(): Promise<void> {
+    for (const chat of await this.deps.chats().catch(() => [])) this.announce(chat.name);
   }
 
   /** The user's switch. Turning it off can also delete the cloud copy; the chat itself always stays here. */
@@ -113,9 +136,9 @@ export class ChatSyncService {
     try {
       const chats = await this.deps.chats();
       for (const chat of chats) if (!chat.archived) await this.syncChat(chat.name);
-      const made = await this.deps.engine.discover((c: RemoteChat) => this.mayHold(c));
-      for (const name of made) this.announce(name);
-    } finally { this.rounding = false; }
+      // In private mode nothing is brought down, and the cursor must not move past chats that were left for later.
+      if (!this.deps.isPrivate()) for (const name of await this.deps.engine.discover((c: RemoteChat) => this.mayHold(c))) this.announce(name);
+    } catch { /* the stored chats could not be listed: the next round tries again */ } finally { this.rounding = false; }
   }
 
   start(): void {

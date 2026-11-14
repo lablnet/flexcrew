@@ -39,7 +39,8 @@ export function startChatSync(): void {
   if (service || !accountApiUrl) return;
   const sessions = () => getStorageProvider(getDesktopAppRoot()).sessions;
   const state = fileSyncState(join(getFlexCrewHome(), 'sync.json'));
-  const remote = createHttpSyncRemote({ apiUrl: accountApiUrl, token: () => account.token(), device: deviceId() });
+  // A token the server no longer accepts (revoked elsewhere) means this computer is signed out, whatever the local expiry says.
+  const remote = createHttpSyncRemote({ apiUrl: accountApiUrl, token: () => account.token(), device: deviceId(), onUnauthorized: () => void account.signOut() });
   const titles = new Map<string, string>();
 
   service = new ChatSyncService({
@@ -62,7 +63,16 @@ export function startChatSync(): void {
   });
 
   chatTurnEnded.on((name) => service?.turnEnded(name));
-  onAccountChanged((signedIn) => { if (signedIn) void service?.syncAll(); });
+  onAccountChanged((signedIn) => {
+    void (async () => {
+      // Another account on the same computer must not inherit the first one's cloud ids, nor upload its chats unasked.
+      if (signedIn && state.claim(account.state().email)) {
+        for (const chat of await Promise.resolve(sessions().list()).catch(() => [])) state.set(chat.name, { ...(state.get(chat.name) ?? {}), choice: 'device' });
+      }
+      await service?.announceAll();
+      if (signedIn) await service?.syncAll();
+    })();
+  });
   service.start();
   if (account.state().signedIn) void service.syncAll();
 }

@@ -42,19 +42,22 @@ export function localMessageId(chatKey: string, m: SerializedMessage, index: num
 export function planUpload(chatKey: string, history: readonly SerializedMessage[], tailClientId: string | null, createdAt?: (index: number) => string | undefined, scanFrom?: string | null): UploadPlan {
   const items = history.map((m, index) => ({ m, index, id: cloudMessageId(chatKey, localMessageId(chatKey, m, index)) }));
   let start = 0;
+  // After another computer got in first, the server's tail is later than where this computer stopped (`scanFrom`).
+  const gap = scanFrom !== undefined && scanFrom !== tailClientId;
   if (tailClientId) {
     const at = items.findIndex((i) => i.id === tailClientId);
     // The server's tail is the last message it has from us. If it is not in our history any more (rewind, edit),
-    // the local copy and the cloud one have diverged and a human decides, not this function.
-    if (at < 0) return { status: 'resync', reason: 'tail-missing' };
-    start = at + 1;
+    // the local copy and the cloud one have diverged and a human decides, not this function. After a gap it can be
+    // missing only because the other computer's message was not downloaded yet: then what this computer wrote since
+    // `scanFrom` is sent after that message.
+    if (at >= 0) start = at + 1;
+    else if (!gap) return { status: 'resync', reason: 'tail-missing' };
   }
-  // After another computer got in first, the server's tail is later than where this computer stopped. What this
-  // computer wrote in between is not in the cloud yet: scan from where it stopped, send it after the new tail.
-  if (scanFrom !== undefined && scanFrom !== tailClientId) {
+  if (gap) {
     const from = scanFrom === null ? -1 : items.findIndex((i) => i.id === scanFrom);
     if (scanFrom !== null && from < 0) return { status: 'resync', reason: 'tail-missing' };
-    start = Math.min(start, from + 1);
+    // What this computer wrote in between is not in the cloud yet: scan from where it stopped.
+    start = tailClientId && items.some((i) => i.id === tailClientId) ? Math.min(start, from + 1) : from + 1;
   }
   const out: UploadMessage[] = [];
   let parent: string | null = tailClientId;

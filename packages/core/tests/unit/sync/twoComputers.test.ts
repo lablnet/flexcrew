@@ -105,4 +105,15 @@ describe('two computers with the same chat open', () => {
     expect(a.words()).toHaveLength(4);
     expect(b.words()).toHaveLength(4);
   });
+
+  it('a computer that did not download the other\'s message yet still uploads its own after it (no false "needs resync")', async () => {
+    const { cloud, a, b } = await bothHaveIt();
+    a.chats.get('chat-1')!.push(msg('human', 'A says', 3));
+    await a.round();
+    b.chats.get('chat-1')!.push(msg('human', 'B says', 4));
+    expect(await b.engine.push('chat-1', 'T')).toBe('synced'); // pushed without pulling first, as when the chat was busy
+    expect(cloud.messages.map((m) => m.content)).toEqual(['hello', 'hi there', 'A says', 'B says']);
+    await b.round(); await a.round();
+    expect([...a.words()].sort()).toEqual([...b.words()].sort());
+  });
 });

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
-import { DesktopSignIn } from '@flexcrew/core/services/sync/desktopSignIn.js';
+import { DesktopSignIn, isSecureAddress } from '@flexcrew/core/services/sync/desktopSignIn.js';
 import { hostname } from 'node:os';
 import { desktopSettings } from '../settings/settingsService.js';
 import { openExternalSafe } from '../safeExternal.js';
@@ -10,7 +10,10 @@ import { createAccountHost } from './accountHost.js';
 /** The web app and API this build signs in to. Unset means sign-in is not offered (the UI says so). */
 function address(name: string): string | null {
   const value = process.env[name]?.trim().replace(/\/+$/, '');
-  return value || null;
+  if (!value) return null;
+  // The token and the sign-in secret travel to these addresses, so a plain-http one that is not this computer is not used.
+  if (!isSecureAddress(value)) { console.warn(`${name} must be an https address (or http on this computer); sign-in is not offered.`); return null; }
+  return value;
 }
 
 const webUrl = address('FLEXCREW_WEB_URL');

@@ -431,3 +431,9 @@ The `model=` parameter rides on the existing `plan_turn` call — it does **not*
 ## Web agent parity
 
 - The web agent (`apps/server/src/apps/runs/service/`) has its own loop; add a tool as an `AgentTool` in `userTools.ts` (memory, skills, todos), `webTools.ts` (network, always through `createGuardedFetch`), `studioTools.ts` (design, diagram, DataHub, finance; every query filtered by `user_id`) or `workspaceTools.ts`. Never call `fetch` directly for a user-supplied URL. Studio assistants use `POST /api/quick/studio`; scheduled runs use `executeSchedule`. See `docs/web-app.md` for what is and is not on web.
+
+## Chat sync and web parity (audit notes)
+
+- Chat sync (`packages/core/src/services/sync/`, desktop `main/sync/`): see `docs/chat-sync.md`. Work for one chat runs through `ChatSyncService.serial` (never two at once). `SyncStateFile.claim(email)` makes every local chat device-only when a different account signs in on this computer, and an unreadable state file is renamed aside, never overwritten. The HTTP remote times out (`OfflineError`) and a 401 signs the app out (`onUnauthorized`). A desktop sign-in address must pass `isSecureAddress`. IPC handlers for `sync:*` refuse a name that is not a stored chat.
+- Web server: an approval tool with no `hooks.confirm` is denied (fail closed); auto-approval of shell commands treats `sort`, `uniq`, `tree`, `sed` and `git branch` per option; connector OAuth redirects must be in `ALLOWED_ORIGINS` and the PKCE verifier is stored encrypted; scheduled runs get only `readOnlyTools()`; finance FX and price refresh never invent numbers (502 / `missing`).
+- Web app: debounced saves go through `createDebouncedSaver`/`useDebouncedSave`, CSV through `lib/csv.ts`, chat import parsing through `lib/chatImportParse.ts`, diagram layout through `lib/diagramLayout.ts`; holdings without an FX rate are left out of totals, not counted at 1.

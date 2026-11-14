@@ -1,6 +1,6 @@
 # Chat sync between desktop and web (design)
 
-Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, resync for diverged chats, downloads into open chats, chats from other computers, and on web a "working on desktop" dot plus a composer that waits while the desktop holds the chat. Tested: unit tests, the server integration tests for sync, sign-in and the web lease (against local Supabase), and a real-app `sync` group against an in-memory cloud. Not tested: the desktop app against the real server, and the real browser round trip.
+Status: built end to end: server endpoints, core rules and engine, browser sign-in, desktop sync with the per-chat Sync with cloud control, resync for diverged chats, downloads into open chats, chats from other computers, and on web a "working on desktop" dot plus a composer that waits while the desktop holds the chat. Tested: unit tests, the server integration tests for sync, sign-in and the web lease (against local Supabase), a real-app `sync` group against an in-memory cloud, a `real-cloud` group (below) that signs the desktop in through the real web page and server, and a two-computer test of the engine. Not tested: two real desktops at once, and a hosted (non-local) Supabase.
 
 ## What differs today
 
@@ -124,3 +124,11 @@ A chat a host holds in memory (open, parked, beside, in a window) is written thr
 ## Chats from other computers
 
 A chat another computer saved (origin `desktop`, with a sync key) is created here by `SyncEngine.discover` when this computer does not have it, under the same name it has there, so both computers call it the same thing and keep one cloud chat. A name with characters chats cannot have (a "new cloud copy" key contains `~`) is made safe locally and the cloud key is kept in `ChatSyncState.syncKey` for uploads. What may be created here is `ChatSyncService.mayHold`: the same `syncPolicy`, with the chat counted as opted in (the user turned it on on the other computer); Finance/DataHub and private mode never. A Code or Cowork chat arrives without a project folder; its history is readable and the user picks a folder to continue. A downloaded chat continues from the other computer's last message. Because of that, `SyncEngine.pull` first checks the local copy still contains what was last uploaded, and a rewound chat goes to `needs-resync` instead of taking its old messages back.
+
+## Two computers with the same chat
+
+`packages/core/tests/unit/sync/twoComputers.test.ts` runs two engines against one cloud that enforces the server's lease and tail rules. Turns alternate without duplicates; a held lease makes the other computer wait and then succeed; and when both write before either syncs, both messages reach the cloud once. (This last case used to lose the second computer's message: the gap retry skipped what it had written before the other computer's message. `planUpload` now scans from where this computer stopped.)
+
+## Real-cloud test
+
+`node scripts/test-code-workspace.mjs --only real-cloud` (from `apps/desktop`, after `pnpm build`) drives the built desktop against the real server and web app on local Supabase. It skips itself unless `FLEXCREW_TEST_REAL_API`, `_REAL_WEB`, `_EMAIL`, `_PASSWORD`, `_ANON` and `_HANDOFF` are set. The browser half is done by a person or a browser tool: the group writes the address the app opened to `<handoff>/url.txt` and waits for the `flexcrew://auth/callback?...` link in `<handoff>/callback.txt`. It checks sign-in, a plain chat uploading to the real server with the lease released, a web chat (made through `/api/chats/import`) arriving, and sign-out.

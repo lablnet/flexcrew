@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function screenshots(t) {
-  const { BrowserWindow, api, captureScale, clickButton, desktopCapturer, evaluate, nativeImage, refused, shot, sleep, step, systemPreferences, waitFor } = t;
+  const { BrowserWindow, S, api, captureScale, clickButton, desktopCapturer, evaluate, nativeImage, refused, shot, sleep, step, systemPreferences, waitFor } = t;
   // ---- Screenshot capture into chat -------------------------------------------------------------
   // The real screen is never read in this test (it would also raise the macOS permission prompt):
   // the system capture calls are replaced with fakes that return solid images.
@@ -66,7 +66,8 @@ export default async function screenshots(t) {
   let regionResult = evaluate('window.agentApi.captureRegion()');
   await waitFor(() => !!overlayWindow() && !overlayWindow().webContents.isLoading(), 'The region overlay did not open');
   // The application window cannot answer for the overlay.
-  await evaluate(`window.electron.ipcRenderer.invoke('capture:region-done', { x: 0, y: 0, width: 500, height: 500 }).catch(() => null)`);
+  // The app window has no raw IPC at all (only the named `agentApi` calls), so it has no way to send that message.
+  assert.equal(await evaluate(`typeof window.electron === 'undefined' && typeof window.require === 'undefined' && !Object.keys(window.agentApi).some(name => /region.?done/i.test(name))`), true, 'The application window must have no way to answer for the overlay');
   await sleep(150);
   assert.ok(overlayWindow(), 'Only the overlay may report a region');
   assert.equal(await overlayWindow().webContents.executeJavaScript(`typeof window.captureOverlay.done === 'function' && typeof window.require === 'undefined' && typeof window.agentApi === 'undefined'`), true, 'The overlay must expose only its two messages');
@@ -91,4 +92,13 @@ export default async function screenshots(t) {
     assert.equal(captureCalls, calls, 'A cancelled selection must not read the screen');
   }
   step('screenshot: a dragged area is cropped and attached; Esc, a click or closing the overlay cancels');
+  // The overlay took the keyboard and the active app; give both back, or later groups run in a background window whose timers are throttled.
+  S.win.show();
+  S.win.focus();
+  // The pictures this group attached are still in the message box; later groups type there, so take them out.
+  for (let left = 10; left > 0 && await evaluate(`!!document.querySelector('button[title="Remove attachment"]')`); left--) {
+    await evaluate(`document.querySelector('button[title="Remove attachment"]').click()`);
+    await sleep(100);
+  }
+  await sleep(300);
 }

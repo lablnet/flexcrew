@@ -47,7 +47,9 @@ export default async function crew(t) {
   assert.equal(seen.chats.running, 2, 'Both chats are working');
   assert.equal(seen.moreApprovals, 1, 'One approval is shown, the other is only counted');
   assert.equal(seen.pendingApproval.crewCanAnswer, true);
-  assert.equal(seen.pendingApproval.chat, 'run the first command', 'The oldest approval (the first chat\'s) is the one shown, and the Crew says which chat it is in');
+  // A chat is named by its title (a model-written one once the first turn is over), else by the start of its first message.
+  const firstTitle = (await api('listSessions')).find(chat => chat.name === chatOne)?.title;
+  assert.equal(seen.pendingApproval.chat, firstTitle || 'run the first command', 'The oldest approval (the first chat\'s) is the one shown, and the Crew says which chat it is in');
   assert.match(seen.pendingApproval.details, /crew-test-one/);
   step('crew: with two waiting chats the oldest answerable approval is shown with its chat, the other is counted');
 
@@ -61,7 +63,7 @@ export default async function crew(t) {
   assert.equal(seen.moreApprovals, 0);
   assert.match(seen.pendingApproval.details, /crew-test-two/, 'The next oldest approval is shown now');
   await waitFor(async () => /finished/.test((await presence()).notice ?? ''), 'The Crew did not say the first chat finished', 20000).catch(async error => { console.log('presence', JSON.stringify(await presence()), JSON.stringify(await activity()), JSON.stringify(await evaluate('window.agentApi.getSettings().then(s => ({a: s.preferences.crewAnnounceChats, v: s.preferences.voiceAnnounceChats}))'))); throw error; });
-  assert.ok((await presence()).notice.includes('run the first command'), 'The notice names the chat');
+  assert.ok((await presence()).notice.includes(firstTitle || 'run the first command'), 'The notice names the chat');
   assert.ok((await activity()).finished.includes(chatOne), 'The finished chat is listed for the user');
   step('crew: the Crew answers a background chat\'s approval through its own checked route, then shows the next one and says the first chat finished');
 

@@ -53,7 +53,9 @@ export default async function remoteChat(t) {
     assert.ok(told.includes(remoteFolder) && told.includes('Tier: ssh'), 'run_shell ran on the machine, in its folder');
     assert.ok(told.includes('hello.txt:1: hello from the other machine'), 'text_search searched the remote folder');
     assert.ok(/hello\.txt \| file \| \d+ bytes/.test(told), 'file_info reads the remote file');
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Remote machine"]')?.textContent`), 'Fake box', 'The chat header names the machine');
+    // With the side panel the machine is named at the top of the Files pane (the header keeps only the title, VM status and context ring).
+    await t.openInPanel('Files');
+    await waitFor(async () => (await evaluate(`document.querySelector('[aria-label="Remote machine"]')?.textContent`)) === 'Fake box', 'The Files pane names the machine');
     // The chat keeps working there after another chat was opened in between.
     await openChat(S.codeChat);
     assert.equal((await evaluate('window.agentApi.getState()')).remote, undefined, 'A local chat is not remote');

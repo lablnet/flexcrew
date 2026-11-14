@@ -64,6 +64,7 @@ import sidePanelGroup from './code-workspace/side-panel.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
 import subagentsGroup from './code-workspace/subagents.mjs';
 import syncGroup from './code-workspace/sync.mjs';
+import realCloudGroup from './code-workspace/real-cloud.mjs';
 import { startFakeCloud } from './code-workspace/fixtures/fake-cloud.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,7 +81,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'sync', 'marketing-captures'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'sync', 'real-cloud', 'marketing-captures'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -296,9 +297,15 @@ const shot = async name => {
 try {
   // The cloud the `sync` group talks to. The app reads its address when it starts, so it exists first; nobody is
   // signed in until that group signs in, so no other group sees any sync activity.
-  S.cloud = await startFakeCloud();
-  process.env.FLEXCREW_API_URL = S.cloud.url;
-  process.env.FLEXCREW_WEB_URL = S.cloud.url;
+  // `real-cloud` is the one group that talks to a real server and web app instead (see that file): it is opt-in.
+  if (process.env.FLEXCREW_TEST_REAL_API && process.env.FLEXCREW_TEST_REAL_WEB) {
+    process.env.FLEXCREW_API_URL = process.env.FLEXCREW_TEST_REAL_API;
+    process.env.FLEXCREW_WEB_URL = process.env.FLEXCREW_TEST_REAL_WEB;
+  } else {
+    S.cloud = await startFakeCloud();
+    process.env.FLEXCREW_API_URL = S.cloud.url;
+    process.env.FLEXCREW_WEB_URL = S.cloud.url;
+  }
   await import(pathToFileURL(resolve(desktop, 'out/main/index.js')).href);
   // (shared state lives on S)
   await waitFor(async () => {
@@ -513,7 +520,8 @@ try {
 
   group('schedules', ['worktree'], () => schedulesGroup(t));
 
-  group('sync', ['deep-links'], () => syncGroup(t));
+  group('sync', ['deep-links'], () => (S.cloud ? syncGroup(t) : undefined));
+  group('real-cloud', ['deep-links'], () => realCloudGroup(t));
   group('layout', ['deep-links'], () => layoutGroup(t));
 
   group('text-fit', ['deep-links'], () => textFitGroup(t));

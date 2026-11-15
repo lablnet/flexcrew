@@ -189,7 +189,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
       out.push({
         id: m.id ?? fallbackId,
         role: 'user',
-        content: String(m.content).trim(),
+        content: humanText,
         kind: 'text',
         timestamp,
         attachments,
@@ -245,7 +245,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
         });
       }
     } else if (type === 'system') {
-      const content = String(m.content).trim();
+      const content = extractTextContent(m.content).trim();
       if (content) {
         out.push({
           id: `hist-${index++}`,

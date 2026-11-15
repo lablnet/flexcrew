@@ -1,6 +1,7 @@
 import { allProviderCatalog } from '@flexcrew/core/services/settings/types.js';
 import { useModelPicker } from '../../hooks/useModelPicker.js';
 import { SearchableSelect } from './SearchableSelect.js';
+import { useEffortPicker } from '../../hooks/useEffortPicker.js';
 
 /** One provider credential unlocks its discovered models throughout the workspace. */
 export function ModelPicker({ model, disabled }: { model?: string; disabled?: boolean }) {
@@ -18,6 +19,7 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
     switchModel,
     selectProvider,
   } = useModelPicker(model, disabled);
+  const effort = useEffortPicker(`${providerId}:${modelId}`);
 
   return <div className="relative flex min-w-0 items-center rounded-xl bg-white/[0.04] px-0.5">
     <SearchableSelect label="Provider" placeholder={settings?.providers.length ? 'Choose provider' : 'Set up provider'} value={providerId}
@@ -30,6 +32,11 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
       open={modelOpen} onOpenChange={setModelOpen}
       options={group?.models.map(item => ({ value: item.id, label: item.name, description: item.id === item.name ? undefined : item.id })) ?? []}
       onSelect={value => void switchModel(providerId, value)} />
-    {error && <p role="alert" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-lg border border-white/10 bg-surface-sidebar p-3 text-xs text-rose-300">{error}</p>}
+    {effort.menu && <>
+      <span aria-hidden="true" className="text-subtle-dim">/</span>
+      <SearchableSelect label="Effort" placeholder="Effort" value={effort.menu.value} disabled={blocked || effort.busy} loading={effort.busy}
+        options={effort.menu.options} onSelect={value => void effort.choose(value)} />
+    </>}
+    {(error || effort.error) && <p role="alert" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-lg border border-white/10 bg-surface-sidebar p-3 text-xs text-rose-300">{error || effort.error}</p>}
   </div>;
 }

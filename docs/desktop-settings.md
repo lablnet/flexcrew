@@ -64,6 +64,13 @@ applies its saved default (or first enabled model), then opens that provider's m
 Search matches display names and model IDs. Arrow keys, Enter and Escape are supported;
 disabled models are excluded and both controls are disabled during an active turn.
 
+**Effort.** When the chosen model supports it, an effort menu sits next to the model picker in the composer: Default, Low, Medium, High, Extra high and Max. It saves the **Effort** preference in Settings → Agent & generation, so, like the model, it applies to every chat and mode. It is sent as each provider's own control (core `services/llm/effort.ts`):
+- Claude models from 4.5 on get `output_config.effort`, with adaptive thinking turned on for Opus 4.6 to 4.8 and Sonnet 4.6, which do not think by default.
+- OpenAI reasoning models (o-series, GPT-5 family) get `reasoning.effort` (Low to High).
+- Claude Code gets `--effort`.
+
+A level a model lacks is sent as the nearest lower one (Max on GPT-5 is High). Models without a control (Gemini, Ollama, OpenAI-compatible servers, other CLIs, older Claude models) hide the menu. Effort no longer changes the temperature. `/effort <level>` changes it for the open chat until settings change.
+
 Assistant replies show their captured model ID beside FlexCrew, including during streaming.
 The provider-qualified ID is available on hover. Model provenance is stored in assistant
 message metadata and survives session restore and later model changes. Older messages without

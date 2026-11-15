@@ -1,7 +1,7 @@
 import { CHAT_COLUMN_WIDTH } from '../lib/chatLayout.js';
-import { Fragment, useContext, useMemo } from 'react';
+import { Fragment, useCallback, useContext, useMemo, useState } from 'react';
 import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
-import { findRetryTarget, runRetry, type RetryTarget } from '../lib/messageEditing.js';
+import { findRetryTarget, runRetry, userMessageAfterReplies, type RetryTarget } from '../lib/messageEditing.js';
 import type { ReactNode } from 'react';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../utils/groupToolMessages.js';
@@ -41,6 +41,12 @@ export function ChatTranscript({
   const retry = (target: RetryTarget) =>
     void runRetry(target, { edit: compact ? undefined : branching?.edit, resend: onRetry });
 
+  // For each reply, your next message: the host's Fork stops before it, and Rewind edits it.
+  const nextUserMessage = useMemo(() => userMessageAfterReplies(messages), [messages]);
+  const canRewind = !compact && !!branching && !branching.busy && !processing;
+  const [editRequest, setEditRequest] = useState<string | null>(null);
+  const clearEditRequest = useCallback(() => setEditRequest(null), []);
+
   return (
     <div className="flex-1 flex flex-col">
       <div className={`mx-auto w-full ${CHAT_COLUMN_WIDTH} flex-1 px-4 ${compact ? 'space-y-2' : ''}`}>
@@ -59,7 +65,19 @@ export function ChatTranscript({
               />
             );
           }
-          return <MessageBubble key={item.sourceId ?? item.id} message={item} compact={compact} onRetry={retryTarget && retryTarget.reply === item.id ? () => retry(retryTarget) : undefined} />;
+          const next = nextUserMessage.get(item.id);
+          return (
+            <MessageBubble
+              key={item.sourceId ?? item.id}
+              message={item}
+              compact={compact}
+              onRetry={retryTarget && retryTarget.reply === item.id ? () => retry(retryTarget) : undefined}
+              nextUserMessageId={next}
+              onRewind={canRewind && next ? () => setEditRequest(next) : undefined}
+              editRequested={!!item.sourceId && editRequest === item.sourceId}
+              onEditRequestHandled={clearEditRequest}
+            />
+          );
         })}
 
         {streamText && (

@@ -195,8 +195,10 @@ function createHost(): DesktopHost {
     processing: () => host.turns.processing,
     canPark: () =>
       BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
-      // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
-      !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
+      // A side chat and a scheduled run each use something only one chat can hold. A local CLI turn
+      // does not: its tool bridge, approvals and process belong to its own chat, so it keeps running
+      // in the background like any other chat.
+      !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
     backgroundWork: () => {
       const name = host.sessionName();
       return !!name && (hasBackgroundWork(name) || backgroundWake.holdsHost(name));

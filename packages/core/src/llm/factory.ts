@@ -12,6 +12,7 @@ import type { AgentConfig } from '../types/core.js';
 import { wrapModelRequests } from './modelRequests.js';
 import { resolveModelIdentifier } from './modelIdentifier.js';
 import { assertPrivateModel, privacyConfiguration } from '../services/privacy/runtime.js';
+import { anthropicEffortOptions, openAIEffortOptions } from '../services/llm/effort.js';
 
 /**
  * Whether an Anthropic model accepts a custom `temperature`.
@@ -117,12 +118,16 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
         const rawOpenAIKey = credentials ? credentials.apiKey : process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
         const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
+        // Reasoning models only (services/llm/effort.ts); other models get nothing.
+        const reasoning = provider === 'openai' ? openAIEffortOptions(name, config.effort) : {};
         model = new ChatOpenAI({
           model: name,
+          ...reasoning,
           ...(openAIApiKey ? { apiKey: openAIApiKey } : {}),
           // Gateways (OpenRouter, proxies) forward Claude models such as `anthropic/claude-fable-5`
           // and relay Anthropic's 400 for a custom temperature, so apply the same rule as above.
-          ...(anthropicSupportsTemperature(name) ? commonParams : { ...commonParams, temperature: undefined }),
+          // Reasoning models reject a custom temperature too.
+          ...(anthropicSupportsTemperature(name) && !reasoning.reasoning ? commonParams : { ...commonParams, temperature: undefined }),
           ...(openAIBaseURL ? { configuration: { baseURL: openAIBaseURL } } : {}),
         });
         break;
@@ -137,11 +142,14 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         }
         if (credentials?.baseURL) clientOptions.baseURL = credentials.baseURL.replace(/\/v1\/?$/, '');
         const { temperature: _temperature, ...anthropicParams } = commonParams;
+        const effort = anthropicEffortOptions(name, config.effort);
         model = new ChatAnthropic({
           model: name,
           apiKey: anthropicApiKey,
           anthropicApiKey: anthropicApiKey,
-          ...(anthropicSupportsTemperature(name) ? commonParams : anthropicParams),
+          // A model that thinks takes no custom temperature, so thinking turned on by effort drops it.
+          ...(anthropicSupportsTemperature(name) && !effort.thinking ? commonParams : anthropicParams),
+          ...effort,
           maxTokens: anthropicMaxTokens(name, config.maxTokens, config.stream !== false),
           ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });

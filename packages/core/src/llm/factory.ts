@@ -120,7 +120,9 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         model = new ChatOpenAI({
           model: name,
           ...(openAIApiKey ? { apiKey: openAIApiKey } : {}),
-          ...commonParams,
+          // Gateways (OpenRouter, proxies) forward Claude models such as `anthropic/claude-fable-5`
+          // and relay Anthropic's 400 for a custom temperature, so apply the same rule as above.
+          ...(anthropicSupportsTemperature(name) ? commonParams : { ...commonParams, temperature: undefined }),
           ...(openAIBaseURL ? { configuration: { baseURL: openAIBaseURL } } : {}),
         });
         break;

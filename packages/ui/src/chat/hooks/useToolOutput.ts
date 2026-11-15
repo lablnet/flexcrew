@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
+import { isToolOutputError } from '../lib/toolOutput.js';
 
 /** Own output classification and expansion behavior outside the presentational component. */
 export function useToolOutput(content: string, pending?: boolean) {
-  const isError = /^\[ERROR\]/i.test(content) || /Exit:\s*[1-9]/i.test(content) ||
-    /\[FAIL\]|command not found|No such file or directory|\[DENIED BY USER\]/i.test(content);
+  const isError = isToolOutputError(content);
   const hasContent = content.trim().length > 0;
   const [userToggled, setUserToggled] = useState(false);
   const [expanded, setExpanded] = useState(isError);

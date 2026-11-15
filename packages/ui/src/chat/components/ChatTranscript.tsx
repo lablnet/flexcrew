@@ -1,6 +1,7 @@
 import { CHAT_COLUMN_WIDTH } from '../lib/chatLayout.js';
 import { Fragment, useContext, useMemo } from 'react';
 import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
+import { useChatHost } from '../contexts/ChatHostContext.js';
 import { findRetryTarget, runRetry, type RetryTarget } from '../lib/messageEditing.js';
 import type { ReactNode } from 'react';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
@@ -37,6 +38,7 @@ export function ChatTranscript({
 
   // Retry applies to the last assistant reply; it runs as a new version of the prompt when possible.
   const branching = useContext(MessageBranchingContext);
+  const { ErrorAction } = useChatHost();
   const retryTarget = useMemo(() => (!onRetry || processing ? null : findRetryTarget(messages)), [messages, onRetry, processing]);
   const retry = (target: RetryTarget) =>
     void runRetry(target, { edit: compact ? undefined : branching?.edit, resend: onRetry });
@@ -83,8 +85,9 @@ export function ChatTranscript({
         {footer}
 
         {error && (
-          <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
-            {error}
+          <div role="alert" className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
+            <p className="m-0 whitespace-pre-wrap break-words">{error}</p>
+            {ErrorAction && <ErrorAction error={error} />}
           </div>
         )}
       </div>

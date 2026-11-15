@@ -36,6 +36,38 @@ export function canHandOver(text: unknown): boolean {
   return !!message && !isSlashCommand(message);
 }
 
+/** How much of a reply "Ask in side chat" quotes; a side question is about one point, not the whole reply. */
+export const MAX_SIDE_CHAT_QUOTE = 2_000;
+
+/**
+ * The question "Ask in side chat" starts with: the reply quoted (shortened when long), then an
+ * empty line for the user's question. Null when the reply has no text. It is only placed in Side
+ * Chat's box; nothing is sent until the user does.
+ */
+export function quoteForSideChat(reply: unknown): string | null {
+  if (typeof reply !== 'string' || !reply.trim()) return null;
+  const text = reply.trim();
+  const quoted = text.length > MAX_SIDE_CHAT_QUOTE ? `${text.slice(0, MAX_SIDE_CHAT_QUOTE).trimEnd()}…` : text;
+  return `${quoted.split(/\r?\n/).map(line => `> ${line}`).join('\n')}\n\n`;
+}
+
+/**
+ * A question waiting for Side Chat's box: "Ask in side chat" sets it and opens Side Chat, whose
+ * composer takes it once it is showing (it may not be mounted yet when the button is pressed).
+ */
+let pendingSideChatQuestion: string | null = null;
+
+export function setSideChatQuestion(text: string): void {
+  pendingSideChatQuestion = text;
+}
+
+/** The waiting question, removed so it is used once. */
+export function takeSideChatQuestion(): string | null {
+  const text = pendingSideChatQuestion;
+  pendingSideChatQuestion = null;
+  return text;
+}
+
 /** Finance sends only text to its agent, so a hand-off with files would lose them there. */
 export function mainChatTakesFiles(mode: AgentMode | undefined): boolean {
   return mode !== 'finance';

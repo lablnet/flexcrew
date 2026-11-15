@@ -88,6 +88,15 @@ Every chat transcript (desktop chats in all modes, Side Chat tabs and the web ap
 - A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
 - Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
 
+## Fork, Ask in side chat and Rewind on a reply
+
+The toolbar under a reply in the main chat (every mode) offers, besides Copy, Read aloud and Retry:
+- **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works and for chats on another machine). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
+- **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it.
+- **Rewind.** On an earlier reply, it opens your next message for editing. Sending it continues the chat from that reply, and what came after is kept as another version ("‹ 1 / 2 ›"), as with any edit. The reply that ends the chat has no Rewind. Which message follows each reply is `userMessageAfterReplies` in `packages/ui/src/chat/lib/messageEditing.ts`.
+
+The buttons are added only around the main chat's transcript (`WithReplyActions` in `ChatView`), because they act on the open chat. Side Chat and chats beside the open one keep their own buttons.
+
 ## Approvals and questions in the chat
 
 Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.

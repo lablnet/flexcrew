@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Volume2, Square } from 'lucide-react';
+import { usePersistedFlag } from '@flexcrew/ui';
 
 let activeText: string | null = null;
 const listeners = new Set<() => void>();
@@ -10,11 +11,6 @@ function notify() {
 
 function isSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
-}
-
-function isEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  try { return window.localStorage.getItem('flexcrew.web.voice.readAloud') !== 'false'; } catch { return true; }
 }
 
 function toggleSpeech(text: string): void {
@@ -40,7 +36,8 @@ export function WebReadAloudButton({ text }: { text: string }) {
     (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
     () => activeText,
   );
-  if (!isSupported() || !isEnabled()) return null;
+  const [enabled] = usePersistedFlag('flexcrew.web.voice.readAloud', true);
+  if (!isSupported() || !enabled) return null;
   const playing = current === text;
   return (
     <button

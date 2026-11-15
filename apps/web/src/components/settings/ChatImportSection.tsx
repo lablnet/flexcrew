@@ -3,45 +3,7 @@ import { CheckCircle2, FileUp, Upload } from 'lucide-react';
 import { InlineError } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
 import { errorMessage } from '../../hooks/useAsync.js';
-
-interface ParsedImportChat {
-  title: string;
-  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
-}
-
-function extractConversations(raw: unknown): ParsedImportChat[] {
-  if (!Array.isArray(raw)) return [];
-  const results: ParsedImportChat[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const obj = item as Record<string, unknown>;
-    const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : 'Imported chat';
-    const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
-
-    // ChatGPT conversations.json format (mapping graph)
-    if (obj.mapping && typeof obj.mapping === 'object') {
-      for (const node of Object.values(obj.mapping as Record<string, Record<string, unknown>>)) {
-        const msg = node?.message as Record<string, unknown> | undefined;
-        const author = (msg?.author as Record<string, unknown> | undefined)?.role;
-        const parts = (msg?.content as Record<string, unknown> | undefined)?.parts;
-        if ((author === 'user' || author === 'assistant') && Array.isArray(parts)) {
-          const text = parts.filter((p): p is string => typeof p === 'string').join('\n').trim();
-          if (text) messages.push({ role: author, content: text });
-        }
-      }
-    }
-    // Claude conversations.json format (chat_messages array)
-    else if (Array.isArray(obj.chat_messages)) {
-      for (const m of obj.chat_messages as Array<Record<string, unknown>>) {
-        const sender = m.sender === 'human' ? 'user' : m.sender === 'assistant' ? 'assistant' : null;
-        const text = typeof m.text === 'string' ? m.text.trim() : '';
-        if (sender && text) messages.push({ role: sender, content: text });
-      }
-    }
-    if (messages.length > 0) results.push({ title, messages });
-  }
-  return results;
-}
+import { extractConversations, type ParsedImportChat } from '../../lib/chatImportParse.js';
 
 /** Settings → Import data: import ChatGPT or Claude conversations.json exports into web chats. */
 export function ChatImportSection({ onImported }: { onImported: () => void }) {

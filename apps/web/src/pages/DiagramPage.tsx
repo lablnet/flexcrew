@@ -2,17 +2,12 @@ import { Download, GitBranch, Plus, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@flexcrew/ui';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { DIAGRAM_TEMPLATES, useDiagramStudio } from '../hooks/useDiagramStudio.js';
+import { DIAGRAM_LAYOUT, layoutDiagram, nodeCentre } from '../lib/diagramLayout.js';
 
 /** Web Diagram Studio: Mermaid editor, live node-edge preview, templates, and SVG/MMD export. */
 export function DiagramPage() {
   const studio = useDiagramStudio();
-  const cols = Math.max(1, Math.min(3, studio.graph.nodes.length));
-  const positions = new Map<string, { x: number; y: number }>();
-  studio.graph.nodes.forEach((n, idx) => {
-    positions.set(n.id, { x: 40 + (idx % cols) * 220, y: 40 + Math.floor(idx / cols) * 96 });
-  });
-  const svgW = Math.max(480, 80 + cols * 220);
-  const svgH = Math.max(260, 80 + Math.max(1, Math.ceil(studio.graph.nodes.length / cols)) * 96);
+  const { positions, width: svgW, height: svgH } = layoutDiagram(studio.graph);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -102,8 +97,8 @@ export function DiagramPage() {
                       const a = positions.get(edge.from);
                       const b = positions.get(edge.to);
                       if (!a || !b) return null;
-                      const x1 = a.x + 80; const y1 = a.y + 24;
-                      const x2 = b.x + 80; const y2 = b.y + 24;
+                      const { x: x1, y: y1 } = nodeCentre(a);
+                      const { x: x2, y: y2 } = nodeCentre(b);
                       return (
                         <g key={`${edge.from}-${edge.to}-${idx}`}>
                           <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-brand" strokeWidth={2} markerEnd="url(#web-arrow)" />
@@ -117,8 +112,8 @@ export function DiagramPage() {
                       const pos = positions.get(node.id)!;
                       return (
                         <g key={node.id} transform={`translate(${pos.x}, ${pos.y})`}>
-                          <rect width={160} height={48} rx={10} className="fill-surface-input stroke-brand" strokeWidth={1.5} />
-                          <text x={80} y={29} textAnchor="middle" className="fill-white text-xs font-medium">{node.label}</text>
+                          <rect width={DIAGRAM_LAYOUT.nodeWidth} height={DIAGRAM_LAYOUT.nodeHeight} rx={10} className="fill-surface-input stroke-brand" strokeWidth={1.5} />
+                          <text x={DIAGRAM_LAYOUT.nodeWidth / 2} y={29} textAnchor="middle" className="fill-white text-xs font-medium">{node.label}</text>
                         </g>
                       );
                     })}

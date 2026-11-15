@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Plus, Trash2, TrendingUp, Wallet } from 'lucide-react';
-import { PageHeader, SegmentedControl } from '@flexcrew/ui';
+import { InlineError, PageHeader, SegmentedControl } from '@flexcrew/ui';
 import { RiskPanel } from '../components/finance/RiskPanel.js';
 import { ScenarioPanel } from '../components/finance/ScenarioPanel.js';
 import { StudioAiBar } from '../components/chat/StudioAiBar.js';
@@ -56,6 +56,12 @@ export function FinancePage() {
 
       <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
         {note && <p role="status" className="m-0 text-xs text-subtle-light">{note}</p>}
+        {fin.fxError && <InlineError title="Exchange rates unavailable" message={`${fin.fxError}. Holdings not in ${fin.baseCurrency} are left out of the totals.`} />}
+        {!fin.fxError && fin.notConverted.length > 0 && (
+          <p role="status" className="m-0 text-xs text-amber-300">
+            Not converted (no exchange rate): {fin.notConverted.map((h) => `${h.symbol} (${h.currency})`).join(', ')}. Excluded from the totals.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-white/10 bg-surface-card p-4">
             <p className="m-0 text-xs text-subtle">Total Value</p>
@@ -73,11 +79,11 @@ export function FinancePage() {
           </div>
         </div>
 
-        {fin.rows.length > 0 && fin.totals.value > 0 && (
+        {fin.convertedRows.length > 0 && fin.totals.value > 0 && (
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
             <p className="m-0 text-xs font-medium text-subtle">Portfolio Allocation &amp; Concentration</p>
             <div className="flex flex-wrap gap-2">
-              {fin.rows.map((r) => {
+              {fin.convertedRows.map((r) => {
                 const weight = (r.valueBase / fin.totals.value) * 100;
                 return (
                   <span key={r.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface-card px-2.5 py-1 text-xs text-white">
@@ -90,9 +96,9 @@ export function FinancePage() {
           </div>
         )}
 
-        <RiskPanel positions={fin.rows.map((r) => ({ symbol: r.symbol, valueBase: r.valueBase }))} />
+        <RiskPanel positions={fin.convertedRows.map((r) => ({ symbol: r.symbol, valueBase: r.valueBase }))} />
 
-        <ScenarioPanel positions={fin.rows.map((r) => ({ symbol: r.symbol, currency: r.currency, valueBase: r.valueBase }))} format={fmt} />
+        <ScenarioPanel positions={fin.convertedRows.map((r) => ({ symbol: r.symbol, currency: r.currency, valueBase: r.valueBase }))} format={fmt} />
 
         <form onSubmit={submit} className="grid gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-6">
           <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="Ticker (NVDA)"
@@ -133,9 +139,9 @@ export function FinancePage() {
                   <td className="px-4 py-2.5 font-semibold">{row.symbol} <span className="ml-1 text-3xs font-normal text-subtle-dim">{row.currency}</span></td>
                   <td className="px-4 py-2.5 text-right font-mono">{row.shares}</td>
                   <td className="px-4 py-2.5 text-right font-mono">{row.price.toFixed(2)} {row.currency}</td>
-                  <td className="px-4 py-2.5 text-right font-mono">{fmt(row.valueBase)}</td>
-                  <td className={`px-4 py-2.5 text-right font-mono ${row.gainBase >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {row.gainPct >= 0 ? '+' : ''}{row.gainPct.toFixed(1)}%
+                  <td className="px-4 py-2.5 text-right font-mono">{row.valueBase === null ? 'Not converted' : fmt(row.valueBase)}</td>
+                  <td className={`px-4 py-2.5 text-right font-mono ${(row.gainBase ?? 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {row.gainPct === null ? '—' : `${row.gainPct >= 0 ? '+' : ''}${row.gainPct.toFixed(1)}%`}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <button type="button" aria-label={`Remove ${row.symbol}`} onClick={() => fin.removeHolding(row.id)}
@@ -154,7 +160,7 @@ export function FinancePage() {
         onChanged={fin.reload}
         placeholder="Ask Finance AI about your portfolio (e.g. 'Analyze my currency exposure and top holdings')…"
         systemPrompt="You are FlexCrew Finance Analyst. Give concise, structured portfolio insights based strictly on the provided holdings and totals."
-        context={`Base currency: ${fin.baseCurrency}. Total value: ${fmt(fin.totals.value)}, P&L: ${fmt(fin.totals.gain)} (${fin.totals.gainPct.toFixed(1)}%). Holdings: ${JSON.stringify(fin.rows.map((r) => ({ symbol: r.symbol, shares: r.shares, price: r.price, currency: r.currency, valueBase: Math.round(r.valueBase), gainPct: Number(r.gainPct.toFixed(1)) })))}`}
+        context={`Base currency: ${fin.baseCurrency}. Total value: ${fmt(fin.totals.value)}, P&L: ${fmt(fin.totals.gain)} (${fin.totals.gainPct.toFixed(1)}%). Holdings: ${JSON.stringify(fin.convertedRows.map((r) => ({ symbol: r.symbol, shares: r.shares, price: r.price, currency: r.currency, valueBase: Math.round(r.valueBase), gainPct: Number(r.gainPct.toFixed(1)) })))}`}
       />
     </div>
   );

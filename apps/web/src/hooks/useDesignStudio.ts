@@ -4,6 +4,7 @@ import { downloadFile, downloadJson } from '@flexcrew/ui';
 import type { DesignNode, DesignNodeKind, DesignRecord } from '../lib/types.js';
 import { useApi } from './useApi.js';
 import { errorMessage, useLoader } from './useAsync.js';
+import { useDebouncedSave } from './useDebouncedSave.js';
 
 export type { DesignNode, DesignNodeKind };
 
@@ -23,30 +24,35 @@ export function useDesignStudio() {
   const [selectedId, setSelectedId] = useState<string>(DEFAULT_NODES[0].id);
   const [zoom, setZoom] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Id of the saved design; set as soon as the first create resolves so later saves update it. */
+  const designId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!data) return;
     if (data.length > 0 && !design) {
+      designId.current = data[0].id;
       setDesign(data[0]);
       setNodes(data[0].nodes);
       setSelectedId(data[0].nodes[0]?.id ?? '');
     }
   }, [data, design]);
 
+  const saveNodes = useCallback(async (nextNodes: DesignNode[]) => {
+    if (designId.current) {
+      await api.updateDesign(designId.current, { nodes: nextNodes });
+      return;
+    }
+    const created = await api.createDesign({ title: 'Untitled Design', nodes: nextNodes });
+    designId.current = created.id;
+    setDesign(created);
+    setData([created]);
+  }, [api, setData]);
+  const scheduleSave = useDebouncedSave(saveNodes, (e) => setActionError(errorMessage(e)));
+
   const persist = useCallback((nextNodes: DesignNode[]) => {
     setNodes(nextNodes);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      if (design) {
-        void api.updateDesign(design.id, { nodes: nextNodes }).catch((e) => setActionError(errorMessage(e)));
-      } else {
-        void api.createDesign({ title: 'Untitled Design', nodes: nextNodes })
-          .then((created) => { setDesign(created); setData([created]); })
-          .catch((e) => setActionError(errorMessage(e)));
-      }
-    }, 450);
-  }, [api, design, setData]);
+    scheduleSave(nextNodes);
+  }, [scheduleSave]);
 
   const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
 

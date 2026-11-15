@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { downloadCsv, downloadJson } from '@flexcrew/ui';
+import { csvRow } from '../lib/csv.js';
 import type { DatasetRecord } from '../lib/types.js';
 import { useApi } from './useApi.js';
 import { errorMessage, useLoader } from './useAsync.js';
@@ -86,8 +87,8 @@ export function useDataHub() {
 
   const exportActiveCsv = useCallback(() => {
     if (!active) return;
-    const header = active.columns.join(',');
-    const body = filteredRows.map((r) => active.columns.map((c) => `"${(r[c] ?? '').replace(/"/g, '""')}"`).join(','));
+    const header = csvRow(active.columns);
+    const body = filteredRows.map((r) => csvRow(active.columns.map((c) => r[c] ?? '')));
     downloadCsv(`${active.name}.csv`, [header, ...body].join('\n'));
   }, [active, filteredRows]);
 

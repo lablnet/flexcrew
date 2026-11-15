@@ -1,8 +1,6 @@
 import { useCallback, useState } from 'react';
-import { CheckSquare, FlaskConical, FileCode, FilePlus, GitCompare, Plus, RefreshCw, Save, Terminal as TerminalIcon, Trash2, X } from 'lucide-react';
-import { DiffBlock, EmptyState, InlineError, SegmentedControl, Skeleton } from '@flexcrew/ui';
-import { useApi } from '../../hooks/useApi.js';
-import { errorMessage } from '../../hooks/useAsync.js';
+import { CheckSquare, FlaskConical, FileCode, FilePlus, GitCompare, Plus, Save, Terminal as TerminalIcon, Trash2, X } from 'lucide-react';
+import { EmptyState, InlineError, SegmentedControl, Skeleton } from '@flexcrew/ui';
 import { useNewFileForm } from '../../hooks/useNewFileForm.js';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles.js';
 import type { AgentTodo } from '../../lib/agentTodos.js';
@@ -27,12 +25,8 @@ interface TaskItem { id: string; text: string; done: boolean }
 
 /** Desktop-parity Code Workspace Dock: multi-tab Files + inline editor, Git Changes/Diff, Tasks, and Sandbox Terminal. */
 export function CodeWorkspaceDock({ workspaceId, onClose, onReview, agentTodos = [] }: { workspaceId: string; onClose: () => void; /** Sends a review comment to the chat. */ onReview?: (message: string) => boolean; /** The agent's latest task list (from its `update_todos` calls). */ agentTodos?: readonly AgentTodo[] }) {
-  const api = useApi();
   const [tab, setTab] = useState<DockTab>('files');
   const [openTabs, setOpenTabs] = useState<string[]>([]);
-  const [diffText, setDiffText] = useState<string>('');
-  const [gitBusy, setGitBusy] = useState(false);
-  const [gitError, setGitError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [taskDraft, setTaskDraft] = useState('');
 
@@ -149,15 +143,16 @@ export function CodeWorkspaceDock({ workspaceId, onClose, onReview, agentTodos =
               ))}
             </div>
           )}
+          <p className="m-0 text-2xs text-subtle-dim">Scratch list for this session only: it is cleared when you reload the page.</p>
           <form onSubmit={(e) => { e.preventDefault(); if (!taskDraft.trim()) return; setTasks((prev) => [...prev, { id: crypto.randomUUID(), text: taskDraft.trim(), done: false }]); setTaskDraft(''); }} className="flex gap-1.5">
-            <input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Add workspace task…"
+            <input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Add a scratch note…"
               className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand" />
             <button type="submit" disabled={!taskDraft.trim()} className="cursor-pointer rounded-lg border-0 bg-brand px-2.5 py-1.5 text-xs font-medium text-brand-on disabled:opacity-40">
               <Plus className="h-3.5 w-3.5" />
             </button>
           </form>
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-            {tasks.length === 0 ? <EmptyState compact title="No tasks" hint="Track steps for this coding session." /> : tasks.map((t) => (
+            {tasks.length === 0 ? <EmptyState compact title="No scratch tasks" hint="Jot down steps for this session. They are not saved." /> : tasks.map((t) => (
               <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-2 text-xs">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={t.done} onChange={() => setTasks((prev) => prev.map((x) => x.id === t.id ? { ...x, done: !x.done } : x))} className="accent-brand" />

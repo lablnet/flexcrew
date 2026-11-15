@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { usePersistedFlag } from '@flexcrew/ui';
 
 interface SpeechRecognitionResultLike {
   readonly isFinal: boolean;
@@ -35,9 +36,7 @@ export function useDictation(onTranscript: (text: string) => void) {
   const recRef = useRef<SpeechRecognitionLike | null>(null);
 
   const supported = getSpeechCtor() !== null;
-  const enabled = typeof window === 'undefined'
-    ? false
-    : (() => { try { return window.localStorage.getItem('flexcrew.web.voice.dictation') !== 'false'; } catch { return true; } })();
+  const [enabled] = usePersistedFlag('flexcrew.web.voice.dictation', true);
 
   const stop = useCallback(() => {
     recRef.current?.stop();

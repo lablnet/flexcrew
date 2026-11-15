@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ChatHostProvider, type ChatHostApi } from '@flexcrew/ui';
 import { apiClient } from '../../hooks/useApi.js';
-import { parseMermaidPreview } from '../../hooks/useDiagramStudio.js';
+import { parseMermaidPreview } from '../../lib/diagramLayout.js';
 import { blobToDataUrl } from '../../lib/files.js';
 import { modelLabel } from '../../lib/models.js';
 import { WebReadAloudButton } from './WebReadAloudButton.js';

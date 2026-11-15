@@ -1,6 +1,7 @@
 import type { DesignNode } from './types.js';
 
-const esc = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/** Escapes text and attribute values for XML/HTML output. */
+export const esc = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 /** Colours come from user input; anything that could leave the attribute or the style is dropped. */
 const color = (value: string): string => (/^[#\w(),.\s%-]{1,40}$/.test(value) ? value : 'transparent');
 export const ANIMATIONS: ReadonlyArray<{ value: NonNullable<DesignNode['animation']>; label: string }> = [

@@ -545,6 +545,15 @@ export function createDesktopTurns({
       // Calls of one model reply run at the same time, so each result is labelled by its own call.
       const labelsByCall = new Map<string, string>();
       agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
+        // A local CLI's text before this call is a working note: keep it where it was written (it
+        // is saved with the turn's tool steps) instead of letting it run into the next note and the
+        // answer. Other models already end their text in a message of its own.
+        if (localAgent && !side) {
+          const note = modelCallbacks.takeStreamed().trim();
+          if (note) {
+            appendToolMessage({ id: msgId(), role: 'assistant', content: note, model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+          }
+        }
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
 
@@ -600,8 +609,7 @@ export function createDesktopTurns({
         }
       };
 
-      const callbacks = [
-        createDesktopModelCallbacks(
+      const modelCallbacks = createDesktopModelCallbacks(
           agent.config.stream,
           publishTurn,
           (content, outputAttachments) => {
@@ -620,10 +628,10 @@ export function createDesktopTurns({
               });
             }
           }
-        ),
-      ];
+        );
+      const callbacks = [modelCallbacks];
 
-      const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
+      const rawInput =(side?.input ?? trimmed) || 'Please review the attached files.';
       const effectiveInput = resolveSkillPrompt(rawInput, agent);
       const invoke = () =>
         agent.invoke(effectiveInput, attachedContext, undefined, {
@@ -644,6 +652,7 @@ export function createDesktopTurns({
             url: bridge.url,
             transient: !!side,
             watchInteractions: prompts.watch,
+            watchToolCalls: bridge.watchBusy,
           },
           invoke
         );

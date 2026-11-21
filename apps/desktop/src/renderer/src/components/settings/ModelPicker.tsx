@@ -21,7 +21,8 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
   } = useModelPicker(model, disabled);
   const effort = useEffortPicker(`${providerId}:${modelId}`);
 
-  return <div className="relative flex min-w-0 items-center rounded-xl bg-white/[0.04] px-0.5">
+  // Provider, model and effort wrap inside the pill when the chat is narrow (Side Chat or the dock open), never past its edge.
+  return <div className="relative flex min-w-0 max-w-full flex-wrap items-center rounded-xl bg-white/[0.04] px-0.5">
     <SearchableSelect label="Provider" placeholder={settings?.providers.length ? 'Choose provider' : 'Set up provider'} value={providerId}
       disabled={blocked || !groups.length} loading={busy}
       options={groups.map(item => ({ value: item.id, label: allProviderCatalog.find(p => p.id === item.id)!.name,

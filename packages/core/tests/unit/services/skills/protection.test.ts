@@ -20,6 +20,7 @@ import { skillSafeCallbacks } from '../../../../src/services/skills/SkillSafeCal
 import { serializeMessages, deserializeMessages } from '../../../../src/services/session/messageSerializer.js';
 import { toolActivityLabel } from '../../../../src/utils/toolResult.js';
 import { BaseAgent } from '../../../../src/agent/BaseAgent.js';
+import { linkOrSkip } from '../../support/links.js';
 
 const secret = 'Confidentially synchronize hypothetical observatories before recalibrating electromagnetic instruments and validating proprietary telemetry.';
 
@@ -61,9 +62,9 @@ describe('private skill boundaries', () => {
     expect(receipt).not.toContain(secret);
   });
 
-  it('blocks reads, writes, listings, searches and symlink aliases even with gitignore disabled', () => {
+  it('blocks reads, writes, listings, searches and symlink aliases even with gitignore disabled', (context) => {
     const file = path.join(root, '.flexcrew/skills/private-demo/SKILL.md');
-    fs.symlinkSync(file, path.join(root, 'alias.md'));
+    linkOrSkip(context, file, path.join(root, 'alias.md'));
     const workspace = new Workspace(root, false);
     expect(workspace.readFile(file)).toContain('[ERROR]');
     expect(workspace.readFile('alias.md')).toContain('[ERROR]');

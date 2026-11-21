@@ -5,6 +5,7 @@ import { providerCatalog, type ProviderId, type SettingsSnapshot } from '@flexcr
 import { ModelList } from './ModelList.js';
 import { Cpu, KeyRound, ShieldCheck, Server, RefreshCw } from 'lucide-react';
 import { useProviderDraft } from '../../hooks/useProviderDraft.js';
+import { LockedKeysNotice } from './LockedKeysNotice.js';
 
 export const settingsInputClass = 'w-full rounded-lg border border-white/10 bg-surface-sidebar px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500';
 
@@ -60,7 +61,9 @@ function ProviderForm({ snapshot, onSaved, onDirty, onboarding, disabled, provid
         <label className="mt-3 block text-sm text-muted-foreground space-y-2">Custom model ID<input className={settingsInputClass} value={manualModel} onChange={e => setManualModel(e.target.value)} placeholder="Paste an exact model ID from the provider" /></label>
         <Button className="mt-3" variant="outline" disabled={!canAddModel} onClick={addModel}>Add custom model ID</Button>
       </details>
-      {provider === 'anthropic' && <label className="block text-sm text-muted-foreground space-y-2">Workspace ID (optional)<input className={settingsInputClass} value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); change(); }} /></label>}
+      {provider === 'anthropic' && <label className="block text-sm text-muted-foreground space-y-2">Workspace ID
+        <span className="block text-xs">Needed only for a key made for a whole organization. Leave it empty for a key made inside a workspace. Find the ID in the Anthropic Console under Workspaces.</span>
+        <input className={settingsInputClass} value={workspaceId} placeholder="wrkspc_…" onChange={e => { setWorkspaceId(e.target.value); change(); }} /></label>}
       <label className="flex gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={makeDefault} onChange={e => { setMakeDefault(e.target.checked); change(); }} />Use as default provider and model</label>
       <Button variant="primary" disabled={!model.trim() || (!!onboarding && !enabled.length)} onClick={() => void save()}>{`Save ${providerCatalog.find(p => p.id === provider)!.name}`}</Button>
     </fieldset>
@@ -102,6 +105,7 @@ export const ProviderSettings = forwardRef<ProviderSettingsHandle, Props>(functi
   return <div className="space-y-6">
     <div><h2 className="text-xl font-semibold text-white">{onboarding ? 'Or add an API provider' : 'Models & providers'}</h2>
       <p className="mt-2 text-sm text-muted-foreground">Connect as many providers as you like. Switch between them freely — your keys and model selections stay here until you save.</p></div>
+    <LockedKeysNotice snapshot={snapshot} disabled={disabled || saving} onSaved={onSaved} />
     <div className="grid grid-cols-3 gap-3">{[
       { label: 'Saved providers', value: snapshot.providers.length, icon: KeyRound },
       { label: 'Enabled models', value: snapshot.providers.reduce((n,p) => n + (p.enabledModels?.length ?? 1), 0), icon: Cpu },

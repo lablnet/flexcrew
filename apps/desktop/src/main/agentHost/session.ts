@@ -1,5 +1,6 @@
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
+import { setModelSetupHint } from '@flexcrew/core/llm/factory.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
@@ -158,6 +159,8 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   function installSettingsCredentials(): void {
     setLocalAgentRunner(runLocalAgent);
+    // The desktop never reads .env files: a model that cannot start is fixed in Settings.
+    setModelSetupHint(() => 'Open Settings → Models & providers to add or fix the key for this provider.');
     setFlexCrewSettingsResolver((key) => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
     // Read on each lookup so a key saved in Settings applies without restarting.

@@ -48,7 +48,9 @@ export function parseAnnotatedSource(text: string): AnnotatedSource {
   const expected: ExpectedSymbol[] = [];
   const open: ExpectedSymbol[] = [];
   const alternatives: Array<{ name: string; line: number }> = [];
-  const lines = text.split('\n').map((raw, index) => {
+  // A Windows checkout gives the samples `\r\n` endings, and `.` in MARK stops at `\r`, so no mark
+  // would be found and the marks would stay in the code (in Haskell `--@` is an operator, not a comment).
+  const lines = text.replace(/\r\n/g, '\n').split('\n').map((raw, index) => {
     const match = MARK.exec(raw);
     if (!match) return raw;
     const line = index + 1;

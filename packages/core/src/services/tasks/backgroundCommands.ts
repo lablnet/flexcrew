@@ -36,8 +36,13 @@ function logFileFor(root: string, taskId: string): string {
   return path.join(dir, `${taskId}.log`);
 }
 
-/** List the task, and tell its chat when it ends by itself (a task someone stopped is not news). */
-function track(task: BackgroundTask, child: ChildProcess, owner: string | undefined, afterClose: () => void): void {
+/**
+ * List the task, and tell its chat when it ends by itself (a task someone stopped is not news).
+ *
+ * @param closeLog Closes the task's log. The chat is told only once it has resolved, because the
+ *   report quotes the log: read any earlier and the command's last lines can still be in flight.
+ */
+function track(task: BackgroundTask, child: ChildProcess, owner: string | undefined, closeLog: () => void | Promise<void>): void {
   activeTasks.set(task.id, task);
   watchedTasks.add(task.id);
   persistBackgroundTasks();
@@ -49,12 +54,23 @@ function track(task: BackgroundTask, child: ChildProcess, owner: string | undefi
     const endedByItself = !!current && current.status === 'running';
     if (current && endedByItself) current.status = code === 0 ? 'completed' : 'failed';
     persistBackgroundTasks();
-    afterClose();
-    if (owner) {
+    const report = () => {
+      if (!owner) return;
       endBackgroundWork(owner, task.id, endedByItself && task.root
         ? { kind: 'task', title: task.command, outcome: code === 0 ? 'finished' : 'failed', text: readBackgroundTaskOutput(task.root, task.id) }
         : undefined);
-    }
+    };
+    // A log that fails to close still gets its end reported, with whatever reached the file.
+    void Promise.resolve().then(closeLog).catch(() => undefined).then(report);
+  });
+}
+
+/** Ends a log stream and resolves once everything written to it is on disk (or it has failed). */
+function endLog(log: fs.WriteStream): Promise<void> {
+  return new Promise((resolve) => {
+    if (log.closed) { resolve(); return; }
+    log.once('close', () => resolve());
+    log.end();
   });
 }
 
@@ -98,6 +114,6 @@ export function adoptRunningCommand(request: BackgroundCommandRequest, running: 
   running.child.stdout?.pipe(log, { end: false });
   running.child.stderr?.pipe(log, { end: false });
   const task: BackgroundTask = { id: taskId, command: request.command, pid: running.child.pid, root: request.root, owner: request.owner, status: 'running' };
-  track(task, running.child, request.owner, () => log.end());
+  track(task, running.child, request.owner, () => endLog(log));
   return task;
 }

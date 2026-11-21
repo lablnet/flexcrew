@@ -33,6 +33,11 @@ export interface ChatHostApi {
    * fork copies the chat up to that message; absent means the reply is where the chat ends).
    */
   ReplyAction?: ComponentType<{ text: string; nextUserMessageId?: string }>;
+  /**
+   * Drawn inside the error card of a failed turn, for an action the host can offer for that error
+   * (the desktop opens its model settings when the error points there). Renders nothing for other errors.
+   */
+  ErrorAction?: ComponentType<{ error: string }>;
   /** "Read aloud" button shown under assistant replies. */
   ReadAloudButton?: ComponentType<{ text: string }>;
   /** Mounted beside an assistant reply to highlight the sentence being read aloud. */

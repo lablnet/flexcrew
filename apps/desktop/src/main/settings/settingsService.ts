@@ -188,8 +188,19 @@ export class DesktopSettingsService {
           !selected.enabledModels.includes(selected.model)) ||
         (providerNeedsKey(selected.id) && !selected.hasKey),
       secureStorage: this.credentials.available(),
+      credentialsLocked: this.credentials.locked(),
       storagePath: this.store.directory,
     };
+  }
+
+  /**
+   * Moves an unreadable saved-keys file aside (kept as a backup) so keys can be saved again.
+   * Every saved key, token and password is in that file, so each one has to be entered again.
+   * Returns the snapshot, which then reports `credentialsLocked: false`.
+   */
+  startFreshCredentials(): SettingsSnapshot {
+    this.credentials.startFresh();
+    return this.snapshot();
   }
 
   save(input: ProviderInput, prepare?: PrepareActivation): SettingsSnapshot {

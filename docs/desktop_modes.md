@@ -97,6 +97,10 @@ The toolbar under a reply in the main chat (every mode) offers, besides Copy, Re
 
 The buttons are added only around the main chat's transcript (`WithReplyActions` in `ChatView`), because they act on the open chat. Side Chat and chats beside the open one keep their own buttons.
 
+## Tool steps folded into one line
+
+Two or more tool steps in a row (with no text between them) show as one line, for example "Read 6 files, searched 3 times, ran 1 command", with an arrow that opens the full list. While the turn works, the line shows a spinner and the step running now. A step that failed makes the line say "1 failed" and opens it. A lone step, a step with attachments (a screenshot), and a step the host draws as a card (specialists, review findings, test results, nested chats) stay on their own. The rules are pure in `packages/ui/src/chat/lib/toolRuns.ts` (`foldToolRuns`, `toolRunSummary`), and failure detection is one shared function (`lib/toolOutput.ts`). The markup is `ToolRunGroup` with `useToolRunGroup`. `ChatTranscript` applies it, so every desktop mode, Side Chat, chats beside the open one, chat windows and the web app get it.
+
 ## Approvals and questions in the chat
 
 Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.

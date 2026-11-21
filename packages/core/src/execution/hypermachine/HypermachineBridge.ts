@@ -1,4 +1,4 @@
-import { protectedGuestCommand } from '../protectedGuestCommand.js';
+import { guestMaskPaths, protectedGuestCommand } from '../protectedGuestCommand.js';
 import { VmBridge } from '../../types/bridge.js';
 import { getHypermachine, HypermachineManager } from '../hypermachine/HypermachineManager.js';
 import * as fs from 'node:fs';
@@ -94,11 +94,9 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
         { tag: 'flexcrew-workspace', hostPath: workspace, guestPath: guestWorkspace, readOnly: false },
       ] }, async () => {
         const nativeGuest = hypermachine.getReadiness().guestIsolation === 'v1';
-        const maskPaths = getProtectedSkillRoots().flatMap(root => {
-          const relative = path.relative(workspace, root);
-          return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) ? [path.posix.join(guestWorkspace, ...relative.split(path.sep))] : [];
-        });
-        const result = await hypermachine.run({ cmd: nativeGuest ? command : protectedGuestCommand(command, guestWorkspace), maskPaths: nativeGuest ? maskPaths : undefined, cwd: guestWorkspace, timeoutSec, network: options?.network === true, env: guestEnvironment(), signal: currentToolSignal() });
+        // The same guest paths for both kinds of guest: built-in isolation masks them itself, older guests in a mount namespace.
+        const maskPaths = guestMaskPaths(getProtectedSkillRoots(), workspace, guestWorkspace);
+        const result = await hypermachine.run({ cmd: nativeGuest ? command : protectedGuestCommand(command, maskPaths), maskPaths: nativeGuest ? maskPaths : undefined, cwd: guestWorkspace, timeoutSec, network: options?.network === true, env: guestEnvironment(), signal: currentToolSignal() });
         return { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr };
       }, { releaseAfter: true });
     },

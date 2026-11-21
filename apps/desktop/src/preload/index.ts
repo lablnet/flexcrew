@@ -55,6 +55,7 @@ const agentApi = {
   ) => ipcRenderer.invoke('settings:save-preferences', input),
   saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) =>
     ipcRenderer.invoke('settings:save-provider', input),
+  startFreshCredentials: () => ipcRenderer.invoke('settings:start-fresh-credentials'),
   discoverModels: (
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,

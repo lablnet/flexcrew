@@ -1,4 +1,5 @@
 import { formatAssistantContent } from './messages.js';
+import { turnErrorMessage } from '@flexcrew/core/services/llm/providerErrors.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesktopAgentState } from '../../shared/types.js';
@@ -263,7 +264,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
         sessionName: session.config!.sessionName,
       }, storeRoot);
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
+      const message = turnErrorMessage(e, session.config?.model);
       const durationMs = Date.now() - started;
       const provider = getStorageProvider(storeRoot);
       provider.schedules.updateScheduleRunMeta(task.id, {

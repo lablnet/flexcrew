@@ -14,6 +14,12 @@ describe('dictationSetupProblem', () => {
     }
   });
 
+  it('counts the browser speech service as missing in a host without one (the desktop)', () => {
+    expect(dictationSetupProblem({ dictationBackend: 'browser' })?.actions).toContain('download-whisper');
+    expect(dictationSetupProblem({ dictationBackend: 'browser' }, { browserSpeech: true })).toBeNull();
+    expect(callSetupProblem({ dictationBackend: 'browser', defaultCallResolution: resolution('cascade'), callSupportedInMode: true })).not.toBeNull();
+  });
+
   it('explains the missing engine and offers the offline model and settings', () => {
     const problem = dictationSetupProblem({ dictationBackend: 'none' });
     expect(problem?.actions).toEqual(['download-whisper', 'open-voice-settings']);

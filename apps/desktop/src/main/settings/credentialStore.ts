@@ -63,6 +63,38 @@ export class CredentialStore {
     }
   }
 
+  /**
+   * True when a saved-keys file exists but cannot be opened, for example because it was encrypted
+   * by another install of the app (another data folder, so another encryption key). Nothing can be
+   * saved then, because every save reads the file first; `startFresh` is the way out.
+   */
+  locked(): boolean {
+    if (!fs.existsSync(this.file) || !this.available()) return false;
+    try {
+      this.read();
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Moves an unreadable saved-keys file aside as `credentials.enc.bak-<time>` so new keys can be
+   * saved. The old file is never deleted: if it can be unlocked again (on the install that wrote it),
+   * nothing is lost. Does nothing when the file can be read. Returns the backup's file name.
+   */
+  startFresh(now: Date = new Date()): string | undefined {
+    if (!this.locked()) return undefined;
+    const stamp = now.toISOString().replace(/[:.]/g, '-');
+    const backup = `credentials.enc.bak-${stamp}`;
+    fs.renameSync(this.file, path.join(this.directory, backup));
+    return backup;
+  }
+
+  private get file(): string {
+    return path.join(this.directory, 'credentials.enc');
+  }
+
   get(id?: string): string | undefined {
     if (!id) return undefined;
     if (this.session.has(id)) return this.session.get(id);

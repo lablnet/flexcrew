@@ -69,6 +69,8 @@ export interface AgentApi {
   saveProvider(
     input: import('@flexcrew/core/services/settings/types.js').ProviderInput
   ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  /** Moves an unreadable saved-keys file aside (kept as a backup) so keys can be saved again. */
+  startFreshCredentials(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   discoverModels(
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,

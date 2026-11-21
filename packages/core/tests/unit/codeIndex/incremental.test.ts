@@ -99,9 +99,11 @@ describe('reading a file only when its stat cannot vouch for it', () => {
   });
 
   it('reads a file edited in the last moments, finds its content unchanged, and then trusts its stat', async () => {
-    let clock = Date.now();
+    let clock = 0;
     const k = kit({ now: () => clock });
     k.write('a.ts', 'export function a() {}');
+    // Count from the file's own modification time: a slow write (a virus scanner on Windows) must not eat the margin below.
+    clock = statSync(join(k.root, 'a.ts')).mtimeMs;
     await k.service.refresh();
     expect(k.readsOf('a.ts')).toBe(1);
     await k.service.refresh();
@@ -342,5 +344,5 @@ describe('a search that finds nothing', () => {
     const refresh = vi.spyOn(k.service, 'refresh');
     expect(await k.service.search('nothinglikethis')).toEqual([]);
     expect(refresh).toHaveBeenCalledTimes(1);
-  });
+  }, 30_000); // Writes and walks 1,100 files: slow where a virus scanner checks each one (Windows).
 });

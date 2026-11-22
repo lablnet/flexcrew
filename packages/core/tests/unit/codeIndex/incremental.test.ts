@@ -344,5 +344,5 @@ describe('a search that finds nothing', () => {
     const refresh = vi.spyOn(k.service, 'refresh');
     expect(await k.service.search('nothinglikethis')).toEqual([]);
     expect(refresh).toHaveBeenCalledTimes(1);
-  }, 30_000); // Writes and walks 1,100 files: slow where a virus scanner checks each one (Windows).
+  }, 60_000); // Writes and walks 1,100 files: slow where a virus scanner checks each one (Windows).
 });

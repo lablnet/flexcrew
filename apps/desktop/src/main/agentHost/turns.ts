@@ -104,6 +104,11 @@ interface TurnDependencies {
    * so writers outside the turn — e.g. voice captions — can defer until history is final.
    */
   trackTurn?<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * A tool call of the chat's own conversation ended (not Side Chat): its name, input and the
+   * output text. Used to notice pull requests the chat opened; must not throw or block.
+   */
+  onToolResult?(call: { sessionName: string; toolName: string; input: unknown; output: string }): void;
 }
 
 function resolveSkillPrompt(input: string, agent: AgentInstance): string {
@@ -124,6 +129,7 @@ export function createDesktopTurns({
   isReloadingSettings,
   isSecondary,
   trackTurn = (work) => work(),
+  onToolResult,
 }: TurnDependencies) {
   let processing = false;
   let localToolTurn = false;
@@ -537,14 +543,19 @@ export function createDesktopTurns({
       // and tell the window, which stops treating it as waiting.
       if (!side) {
         agent.onSteered = (steered) => {
-          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString() });
+          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString(), ...(message.attachments?.length ? { attachments: message.attachments } : {}) });
           emit('agent:steered', { sessionName: session.config?.sessionName, ids: steered.map((message) => message.id) });
         };
       }
 
       // Calls of one model reply run at the same time, so each result is labelled by its own call.
       const labelsByCall = new Map<string, string>();
+      // What each call was given, for `onToolResult` (a parallel batch ends in any order).
+      const inputsByCall = new Map<string, unknown>();
+      let lastToolInput: unknown;
       agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
+        lastToolInput = input;
+        if (callId) inputsByCall.set(callId, input);
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
 
@@ -571,6 +582,15 @@ export function createDesktopTurns({
         const callLabel = (callId && labelsByCall.get(callId)) || lastToolLabel;
         if (callId) labelsByCall.delete(callId);
         const content = normalizeToolResult(output);
+        const callInput = callId && inputsByCall.has(callId) ? inputsByCall.get(callId) : lastToolInput;
+        if (callId) inputsByCall.delete(callId);
+        if (!side && onToolResult) {
+          try {
+            onToolResult({ sessionName: session.config?.sessionName || 'default', toolName, input: callInput, output: content });
+          } catch {
+            // A listener must never break the turn.
+          }
+        }
         const result = projectToolResult({
           toolName,
           content,
@@ -811,12 +831,13 @@ export function createDesktopTurns({
      * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn, a
      * slash command, which may run a turn of its own that reports nothing back to the window).
      */
-    steer(id: string, text: string): boolean {
+    steer(id: string, text: string, attachments?: MessageAttachment[]): boolean {
       const agent = session.boot?.agent;
       if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
       const clean = withoutSecrets(text);
       if (clean.passwords.length) removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
-      return addSteering(agent, { id, text: clean.text });
+      // `attachments` were checked by the caller against the files staged for this chat.
+      return addSteering(agent, { id, text: clean.text, ...(attachments?.length ? { attachments } : {}) });
     },
     /** Take back a message added to the running turn that the agent has not taken yet. */
     withdrawSteer(id: string): boolean {

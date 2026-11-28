@@ -10,7 +10,7 @@ function windowApi(): LiveChatApi {
     close: () => undefined,
     send: (text, attachments) => api.send(text, attachments),
     stage: async files => api.stage(await Promise.all(files.map(async file => ({ name: file.name, mimeType: file.type || undefined, data: await fileToBase64(file) })))),
-    steer: (id, text) => api.steer(id, text),
+    steer: (id, text, attachments) => api.steer(id, text, attachments),
     unsteer: id => { void api.withdrawSteer(id).catch(() => undefined); },
     interrupt: () => { void api.interrupt(); },
     approve: (id, choice) => { void api.approve(id, choice); },

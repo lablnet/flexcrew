@@ -24,3 +24,4 @@ export * from './safety/returnTargets.js';
 export * from './safety/fastPath.js';
 export * from './safety/riskScorer.js';
 export * from './safety/safetyGate.js';
+export * from './safety/confirmations.js';

@@ -1,0 +1,102 @@
+/**
+ * Parsed Flex Pilot commands.
+ *
+ * A planner writes one command per line. Each line becomes either a typed
+ * `PilotCommand` or a `RejectedLine` with a reason the model is shown. Prose
+ * is neither and is dropped by the parser.
+ */
+
+export type MouseButton = 'left' | 'right' | 'middle';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect extends Point {
+  w: number;
+  h: number;
+}
+
+export interface Segment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/**
+ * One accessibility element as the model was shown it. Every string comes
+ * from the target app and is untrusted text.
+ */
+export interface PilotElement {
+  role?: string;
+  title?: string;
+  label?: string;
+  placeholder?: string;
+  help?: string;
+  id?: string;
+  ancestor?: string;
+  dialog?: string;
+  enabled?: boolean;
+}
+
+/** The element table the model was shown this turn. */
+export interface PilotElementTable {
+  get(id: number): PilotElement | undefined;
+  /** Identity of the table, so a client can refuse lines for another one. */
+  readonly table?: string;
+}
+
+export interface ElementArgs {
+  el: number;
+  element: PilotElement;
+  table?: string;
+}
+
+export type HoldArgs =
+  | { key: 'mouse'; button: MouseButton; modifier: false }
+  | { key: 'all' }
+  | { key: string; modifier: boolean };
+
+export type TaskArgs = { op: 'add'; text: string } | { op: 'activate' | 'done'; id: number };
+
+/** Verbs whose only argument is one quoted string. */
+export type TextVerb = 'type' | 'say' | 'done' | 'note' | 'point' | 'open';
+
+export type PilotCommandBody =
+  | { verb: 'move' | 'double'; args: Point }
+  | { verb: 'click'; args: Point & { button: MouseButton; count: number } }
+  | { verb: 'drag'; args: Segment }
+  | { verb: 'scroll'; args: Point & { dx: number; dy: number } }
+  | { verb: 'inspect' | 'copy'; args: Rect }
+  | { verb: TextVerb; args: { text: string } }
+  | { verb: 'press'; args: { keys: string[] } }
+  | { verb: 'hold' | 'release'; args: HoldArgs }
+  | { verb: 'wait'; args: { ms: number } }
+  | { verb: 'task'; args: TaskArgs }
+  | { verb: 'point_at'; args: Point & { label: string } }
+  | { verb: 'el_press' | 'el_focus'; args: ElementArgs }
+  | { verb: 'el_type'; args: ElementArgs & { text: string } }
+  | { verb: 'el_point'; args: ElementArgs & { label: string } };
+
+export type PilotVerb = PilotCommandBody['verb'];
+
+export type PilotCommand = PilotCommandBody & {
+  kind: 'command';
+  /** Canonical line; what logs, confirmations and the client see. */
+  raw: string;
+  /** Position among the commands of one plan. */
+  index: number;
+  /** The line as the model wrote it, when `raw` was rewritten. */
+  source?: string;
+};
+
+export interface RejectedLine {
+  kind: 'rejected';
+  raw: string;
+  reason: string;
+  index: number;
+}
+
+export type ParsedLine = PilotCommand | RejectedLine;

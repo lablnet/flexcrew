@@ -1,0 +1,14 @@
+/**
+ * Flex Pilot: voice and screen desktop assistance (core rules only).
+ * Hosts import from here; nothing in this folder touches the OS.
+ */
+
+export * from './modes.js';
+export * from './grammar/types.js';
+export * from './grammar/verbs.js';
+export * from './grammar/keys.js';
+export * from './grammar/links.js';
+export * from './grammar/text.js';
+export * from './grammar/elements.js';
+export * from './grammar/parseLine.js';
+export * from './grammar/lineParser.js';

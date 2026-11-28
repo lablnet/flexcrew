@@ -72,7 +72,7 @@ describe('PlanRunner', () => {
   it('runs streamed lines in order as they complete', async () => {
     const t = setup('background', ['click 10 ', '20\ntype "Jev"\npress return\n', 'done "Found Jev"']);
     const outcome = await t.run();
-    expect(outcome).toEqual({ status: 'done', ran: 3, note: 'Found Jev', actions: ['click 10 20', 'type "Jev"', 'press return'], said: [] });
+    expect(outcome).toEqual({ status: 'done', ran: 3, note: 'Found Jev', actions: ['click 10 20', 'type "Jev"', 'press return'], said: [], notes: [] });
     expect(t.exec.ran).toEqual(['click 10 20', 'type "Jev"', 'press return']);
     expect(t.summary()).toEqual(['dispatched: click 10 20', 'dispatched: type "Jev"', 'dispatched: press return', 'message: done "Found Jev"']);
     expect(t.session.state).toMatchObject({ phase: 'working', steps: 3 });

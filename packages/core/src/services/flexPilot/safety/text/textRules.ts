@@ -6,13 +6,14 @@
 
 import type { DesktopPlatform } from '../../../../types/desktopControl.js';
 import type { TextRules } from '../keyRules.js';
+import { PILOT_NAME } from '../../product.js';
 import { verdict } from '../verdict.js';
 import { startsAgent } from './agentCommand.js';
 import { denyText, windowsDeny } from './denyPatterns.js';
 import { ansiCSpellsCommand, ESCAPED_REASON } from './shellReadings.js';
 
-export const AGENT_REASON = 'starts another Flex Pilot agent';
-export const AGENT_CHECKS_OFF_REASON = 'starts another Flex Pilot agent with its checks off';
+export const AGENT_REASON = `starts another ${PILOT_NAME} agent`;
+export const AGENT_CHECKS_OFF_REASON = `starts another ${PILOT_NAME} agent with its checks off`;
 export const SHELL_REASON = 'dangerous shell text';
 
 /**

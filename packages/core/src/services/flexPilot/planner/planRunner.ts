@@ -34,8 +34,15 @@ export interface PlanRequest {
   task: string;
   mode: PilotMode;
   frame?: unknown;
+  /** 1-based turn of the task, and the most it may take. */
+  turn?: number;
+  maxTurns?: number;
   /** Notes about the previous turn (what ran, what failed). */
-  feedback?: string;
+  feedback?: readonly string[];
+  /** The planner's own `note` lines from earlier turns. */
+  notes?: readonly string[];
+  /** Commands that ran in earlier turns, as written. */
+  confirmed?: readonly string[];
 }
 
 /** A planner: the reply text as it streams. */
@@ -75,6 +82,8 @@ export interface PlanOutcome {
   actions: string[];
   /** What the planner said to the user this turn (`say` lines). */
   said: string[];
+  /** What the planner noted for later turns (`note` lines). */
+  notes: string[];
 }
 
 type Ending = Pick<PlanOutcome, 'status' | 'note'>;
@@ -103,7 +112,7 @@ export class PlanRunner {
   async run(request: PlanRequest, signal: AbortSignal): Promise<PlanOutcome> {
     const { session } = this.deps;
     const generation = session.state.generation;
-    if (session.state.phase !== 'thinking') return { status: 'stopped', ran: 0, note: 'no task is being planned', actions: [], said: [] };
+    if (session.state.phase !== 'thinking') return { status: 'stopped', ran: 0, note: 'no task is being planned', actions: [], said: [], notes: [] };
 
     const turn = new AbortController();
     const stopTurn = () => turn.abort();
@@ -149,6 +158,7 @@ class TurnState {
   private outcome: Ending | null = null;
   private readonly actions: string[] = [];
   private readonly said: string[] = [];
+  private readonly notes: string[] = [];
   private seen = 0;
   private planned = false;
 
@@ -207,7 +217,7 @@ class TurnState {
   async settle(): Promise<PlanOutcome> {
     await this.chain;
     const outcome = this.outcome ?? { status: 'ended' as const, note: '' };
-    return { ...outcome, ran: this.actions.length, actions: [...this.actions], said: [...this.said] };
+    return { ...outcome, ran: this.actions.length, actions: [...this.actions], said: [...this.said], notes: [...this.notes] };
   }
 
   private queue(work: () => Promise<void>): void {
@@ -230,6 +240,7 @@ class TurnState {
     if (MESSAGE_VERBS.has(command.verb)) {
       onEvent?.({ type: 'message', command });
       if (command.verb === 'say') this.said.push(command.args.text);
+      if (command.verb === 'note') this.notes.push(command.args.text);
       if (command.verb === 'done') this.end({ status: 'done', note: 'text' in command.args ? command.args.text : '' });
       return;
     }

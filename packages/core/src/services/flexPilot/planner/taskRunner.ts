@@ -93,6 +93,9 @@ export class TaskRunner {
     const { session, planner, observer } = this.deps;
     const started = this.now();
     const feedback: string[] = [];
+    /** Kept across turns, bounded: the planner sees the latest only. */
+    const notes: string[] = [];
+    const confirmed: string[] = [];
     let commands = 0;
     /** The turn before, and the one before that, for repeat detection. */
     let last: { actions: string[]; changes: number } | null = null;
@@ -118,9 +121,14 @@ export class TaskRunner {
       }
       if (turn > 1 && session.dispatch({ type: 'replan', generation })) return end('stopped', 'stopped', turn - 1);
 
-      const outcome = await planner.run({ task, mode, frame: look.frame, feedback: feedback.join('\n') || undefined }, signal);
+      const outcome = await planner.run(
+        { task, mode, frame: look.frame, turn, maxTurns: this.limits.maxTurns, feedback: [...feedback], notes: [...notes], confirmed: [...confirmed] },
+        signal,
+      );
       commands += outcome.ran;
       feedback.length = 0;
+      keepLatest(notes, outcome.notes, KEPT_NOTES);
+      keepLatest(confirmed, outcome.actions, KEPT_CONFIRMED);
       if (outcome.actions.length > 0) {
         before = last?.actions ?? null;
         last = { actions: outcome.actions, changes: look.changes };
@@ -181,4 +189,14 @@ export class TaskRunner {
 
 function same(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+/** Notes and confirmed commands kept between turns. */
+const KEPT_NOTES = 20;
+const KEPT_CONFIRMED = 50;
+
+/** Append `added` to `list`, keeping only its newest `max` entries. */
+function keepLatest(list: string[], added: readonly string[], max: number): void {
+  list.push(...added);
+  if (list.length > max) list.splice(0, list.length - max);
 }

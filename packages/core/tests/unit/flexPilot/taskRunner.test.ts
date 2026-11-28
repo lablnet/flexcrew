@@ -61,12 +61,22 @@ function setup(
 }
 
 describe('TaskRunner', () => {
+  it('tells each turn its number, the earlier notes and the commands that ran', async () => {
+    const t = setup('background', ['note "search field is top right"\nclick 10 20\n', 'done "found"\n'], { maxTurns: 4 });
+    const result = await t.run();
+    expect(result.status).toBe('done');
+    expect(t.planner.requests.map((r) => [r.turn, r.maxTurns])).toEqual([[1, 4], [2, 4]]);
+    expect(t.planner.requests[0].notes).toEqual([]);
+    expect(t.planner.requests[1].notes).toEqual(['search field is top right']);
+    expect(t.planner.requests[1].confirmed).toEqual(['click 10 20']);
+  });
+
   it('plans again with feedback until the planner says done', async () => {
     const t = setup('background', ['click 1 1\n', 'click 9999 1\n', 'click 2 2\ndone "Found Jev"\n']);
     const result = await t.run();
     expect(result).toEqual({ status: 'done', summary: 'Found Jev', turns: 3, commands: 2 });
     expect(t.ran).toEqual(['click 1 1', 'click 2 2']);
-    expect(t.planner.requests[2].feedback).toContain('Your last turn stopped: point 9999,1 outside screenshot');
+    expect(t.planner.requests[2].feedback?.join('\n')).toContain('Your last turn stopped: point 9999,1 outside screenshot');
     expect(t.planner.requests.map((r) => r.frame)).toEqual(['frame-1', 'frame-2', 'frame-3']);
     expect(t.session.state).toMatchObject({ phase: 'done', note: 'Found Jev' });
   });
@@ -93,7 +103,7 @@ describe('TaskRunner', () => {
     const t = setup('background', Array(6).fill('click 1 1\n'), { screen: () => 7 });
     const result = await t.run();
     expect(result).toMatchObject({ status: 'stuck', turns: 3 });
-    expect(t.planner.requests[2].feedback).toContain('exactly the same actions');
+    expect(t.planner.requests[2].feedback?.join('\n')).toContain('exactly the same actions');
   });
 
   it('keeps going when the same action changes the screen', async () => {
@@ -106,7 +116,7 @@ describe('TaskRunner', () => {
     const verifier: StepDonePort = { stepDone: async () => scores.shift() ?? null };
     const t = setup('background', ['click 1 1\ndone "Sent"\n', 'click 2 2\ndone "Sent"\n'], { verifier });
     expect(await t.run()).toMatchObject({ status: 'done', turns: 2 });
-    expect(t.planner.requests[1].feedback).toContain('not done yet (p=0.20)');
+    expect(t.planner.requests[1].feedback?.join('\n')).toContain('not done yet (p=0.20)');
 
     const silent = setup('background', ['click 1 1\ndone "Sent"\n'], { verifier: { stepDone: async () => Number.NaN } });
     expect(await silent.run()).toMatchObject({ status: 'unverified', summary: 'Sent' });

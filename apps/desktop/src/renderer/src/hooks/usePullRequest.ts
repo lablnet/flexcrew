@@ -4,8 +4,9 @@ import { ipcErrorMessage } from '../lib/ipcError.js';
 import { useLatestRequest } from './useLatestRequest.js';
 import { useAppCommands } from './useAppCommands.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
-import { rememberChatPullRequest } from '../lib/chatPullRequests.js';
 import { isOpenablePullRequestUrl, pullRequestBarModel } from '../lib/pullRequest.js';
+import { otherChatPullRequests } from '../lib/chatPullRequests.js';
+import { useChatPullRequestLists } from './useChatPullRequests.js';
 
 interface PullRequestOptions {
   /** The Changes view is open for a Code chat. */
@@ -34,7 +35,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     setError(null);
     try {
       const next = await action(current);
-      if (current() && next) { setView(next); rememberChatPullRequest(sessionName, next); }
+      if (current() && next) setView(next);
       // The offer in the chat reads the pull request again (it may be new, or Auto-fix may have changed).
       if (current() && next && announce) dispatchAppCommand({ type: 'pull-request-changed' });
     } catch (problem) {
@@ -50,7 +51,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     setError(null);
     try {
       const next = await window.agentApi.pullRequestStatus(sessionName);
-      if (current()) { setView(next); rememberChatPullRequest(sessionName, next); }
+      if (current()) setView(next);
     } catch (problem) {
       if (!current()) return;
       setView(null);
@@ -90,8 +91,16 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     }, 'The pull request was not created.', true);
   }, [form, run, sessionName]);
 
+  const lists = useChatPullRequestLists();
+  const chatList = sessionName ? lists.get(sessionName) : undefined;
   return {
     model: useMemo(() => pullRequestBarModel(view, loading), [view, loading]),
+    /** The chat's other pull requests (earlier branches, linked ones). */
+    others: useMemo(() => otherChatPullRequests(chatList, view?.pullRequest?.url), [chatList, view]),
+    openOther: useCallback((url: string) => {
+      if (!sessionName) return;
+      window.agentApi.openChatPullRequest(sessionName, url).catch((problem: unknown) => setError(ipcErrorMessage(problem, 'The pull request could not be opened.')));
+    }, [sessionName]),
     autoFix: view?.autoFix === true,
     busy,
     error,

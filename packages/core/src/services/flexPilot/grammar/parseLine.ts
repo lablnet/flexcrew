@@ -23,6 +23,7 @@
  */
 
 import type { DesktopPlatform } from '../../../types/desktopControl.js';
+import { drawShapeOf, parseDrawLine } from './draw.js';
 import { elementName } from './elements.js';
 import { MODIFIER_KEYS, normalizeKey, parseCombo } from './keys.js';
 import { openTargetError } from './links.js';
@@ -132,11 +133,13 @@ export function parseLine(line: string, options: ParseLineOptions = {}): ParsedL
   if (!match) return null;
   const verbWord = match[1];
   const verbRaw = verbWord.toLowerCase();
-  const verb = Object.prototype.hasOwnProperty.call(VERB_ALIASES, verbRaw) ? VERB_ALIASES[verbRaw] : verbRaw;
-  if (!LINE_VERBS.has(verb)) return null;
   const rest = match[2].trim();
   const ctx: LineContext = { raw: s, index: options.index ?? 0, options };
   const prose = startsUpperCase(verbWord);
+  const drawing = parseDrawing(ctx, verbWord, rest);
+  if (drawing !== undefined) return drawing;
+  const verb = Object.prototype.hasOwnProperty.call(VERB_ALIASES, verbRaw) ? VERB_ALIASES[verbRaw] : verbRaw;
+  if (!LINE_VERBS.has(verb)) return null;
 
   if (verb === 'focus' || (['press', 'click', 'type', 'point'].includes(verb) && rest.startsWith('#'))) {
     return parseElementLine(ctx, verb, verbRaw, prose, rest);
@@ -201,6 +204,23 @@ export function parseLine(line: string, options: ParseLineOptions = {}): ParsedL
     default:
       return null;
   }
+}
+
+/**
+ * A draw line (`box 1 1 5 5`, or with the `ink ` prefix `ink box 1 1 5 5`),
+ * or undefined when the line does not start with a drawing word.
+ */
+function parseDrawing(ctx: LineContext, verbWord: string, rest: string): ParsedLine | null | undefined {
+  const { width, height, elements } = ctx.options;
+  const drawCtx = { raw: ctx.raw, index: ctx.index, verbWord, width, height, elements };
+  if (verbWord.toLowerCase() === 'ink') {
+    const sub = VERB_LINE.exec(rest);
+    const shape = sub ? drawShapeOf(sub[1]) : null;
+    if (!sub || !shape) return startsUpperCase(verbWord) ? null : reject(ctx, 'ink needs a shape: box, circle, arrow, line, pen, clear...');
+    return parseDrawLine(shape, sub[2].trim(), drawCtx);
+  }
+  const shape = drawShapeOf(verbWord);
+  return shape ? parseDrawLine(shape, rest, drawCtx) : undefined;
 }
 
 function parseClick(ctx: LineContext, verbRaw: string, tokens: string[], startsWithNumber: boolean): ParsedLine | null {

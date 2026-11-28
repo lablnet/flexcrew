@@ -70,6 +70,41 @@ export type TaskArgs = { op: 'add'; text: string } | { op: 'activate' | 'done'; 
 /** Verbs whose only argument is one quoted string. */
 export type TextVerb = 'type' | 'say' | 'done' | 'note' | 'point' | 'open';
 
+/** Overlay drawings (`grammar/draw.ts`); `clear` takes nothing. */
+export type DrawShape =
+  | 'box' | 'highlight' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'stroke' | 'step'
+  | 'label' | 'card' | 'text' | 'pen' | 'marker' | 'erase' | 'answer' | 'clear';
+
+/** One drawing: a place (or an element of the turn's table), its text and options. */
+export interface DrawArgs {
+  shape: DrawShape;
+  el?: number;
+  element?: PilotElement;
+  table?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  r?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  pts?: Array<[number, number]>;
+  moves?: Array<[number, number]>;
+  /** Step badge number. */
+  n?: number;
+  label?: string;
+  text?: string;
+  id?: string;
+  color?: string;
+  keep?: true;
+  icon?: string;
+  width?: number;
+  speed?: number;
+  straight?: true;
+}
+
 export type PilotCommandBody =
   | { verb: 'move' | 'double'; args: Point }
   | { verb: 'click'; args: Point & { button: MouseButton; count: number } }
@@ -84,7 +119,8 @@ export type PilotCommandBody =
   | { verb: 'point_at'; args: Point & { label: string } }
   | { verb: 'el_press' | 'el_focus'; args: ElementArgs }
   | { verb: 'el_type'; args: ElementArgs & { text: string } }
-  | { verb: 'el_point'; args: ElementArgs & { label: string } };
+  | { verb: 'el_point'; args: ElementArgs & { label: string } }
+  | { verb: 'draw'; args: DrawArgs };
 
 export type PilotVerb = PilotCommandBody['verb'];
 

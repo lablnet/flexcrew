@@ -12,6 +12,7 @@
  */
 
 import type { DesktopPlatform } from '../../../types/desktopControl.js';
+import { drawShapeOf, drawToFrame } from './draw.js';
 import { parseLine } from './parseLine.js';
 import { quote } from './text.js';
 import type { ParsedLine, PilotCommand, PilotElementTable } from './types.js';
@@ -63,7 +64,8 @@ export function formatCommand(command: PilotCommand): string {
  * rectangle sizes are scaled; scroll amounts are amounts, not places, so they
  * stay as written.
  */
-export function gridToFrame(command: PilotCommand, width: number, height: number): PilotCommand {
+export function gridToFrame(command: PilotCommand, width: number, height: number): ParsedLine {
+  if (command.verb === 'draw') return drawToFrame(command, width, height, gridToPixel, gridLengthToPixels);
   if (!COORD_VERBS.has(command.verb)) return command;
   const args: Record<string, unknown> = { ...command.args };
   for (const [kx, ky] of [['x', 'y'], ['x1', 'y1'], ['x2', 'y2']] as const) {
@@ -149,7 +151,7 @@ export class LineParser {
       this.inFence = !this.inFence;
       const rest = stripped.replace(/^`+/, '').trim();
       // ```text is a language tag; ```click 1 2``` is a command.
-      if (!rest || (/^[A-Za-z0-9_-]+$/.test(rest) && !LINE_VERBS.has(rest.toLowerCase()))) return [];
+      if (!rest || (/^[A-Za-z0-9_-]+$/.test(rest) && !isLineVerb(rest))) return [];
       line = rest;
     }
     const { elements, platform } = this.options;
@@ -170,6 +172,12 @@ export class LineParser {
     this.count++;
     return [parsed];
   }
+}
+
+/** A word a planner line may start with: a verb, a drawing or the `ink` prefix. */
+function isLineVerb(word: string): boolean {
+  const w = word.toLowerCase();
+  return LINE_VERBS.has(w) || w === 'ink' || drawShapeOf(w) !== null;
 }
 
 /** Parse a whole plan at once. */

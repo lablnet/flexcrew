@@ -40,10 +40,10 @@ export const MUTATING_VERBS: ReadonlySet<PilotVerb> = new Set([
 export const POINTER_VERBS: ReadonlySet<PilotVerb> = new Set(['move', 'click', 'double', 'drag', 'scroll', 'inspect']);
 
 /** Commands that only show something on the overlay. */
-export const SHOW_VERBS: ReadonlySet<PilotVerb> = new Set(['point_at', 'el_point']);
+export const SHOW_VERBS: ReadonlySet<PilotVerb> = new Set(['point_at', 'el_point', 'draw']);
 
 /** Element-id commands the client resolves in its table, acting or not. */
-export const ELEMENT_REF_VERBS: ReadonlySet<PilotVerb> = new Set([...ELEMENT_VERBS, 'el_point']);
+export const ELEMENT_REF_VERBS: ReadonlySet<PilotVerb> = new Set([...ELEMENT_VERBS, 'el_point', 'draw']);
 
 /** Commands carrying screenshot coordinates (grid conversion, stale checks). */
 export const COORD_VERBS: ReadonlySet<PilotVerb> = new Set([...POINTER_VERBS, 'point_at', 'copy']);

@@ -164,7 +164,8 @@ export interface DesktopControlBridge {
   observe(sessionName: string, req: DesktopObserveRequest, signal?: AbortSignal): Promise<DesktopDisplayInfo[] | DesktopWindowInfo[] | DesktopCaptureResult>;
   accessibility(sessionName: string, req: DesktopAccessibilityRequest, signal?: AbortSignal): Promise<AccessibilityTreeResult | DesktopActResult>;
   act(sessionName: string, req: DesktopActRequest, signal?: AbortSignal): Promise<DesktopActResult>;
-  resolveTargetApp(req: { pid?: number; windowId?: string; appName?: string; screenshot_id?: string }): Promise<{ pid: number; appName: string; appId: string; title?: string } | null>;
+  /** `screenshot_id` is used only when it is a screenshot `sessionName` took. */
+  resolveTargetApp(req: { pid?: number; windowId?: string; appName?: string; screenshot_id?: string; sessionName?: string }): Promise<{ pid: number; appName: string; appId: string; title?: string } | null>;
   pause(sessionName: string, reason: DesktopControlState['pauseReason']): Promise<void>;
   resume(sessionName: string): Promise<void>;
   stop(sessionName: string): Promise<void>;

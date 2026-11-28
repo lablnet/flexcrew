@@ -26,7 +26,7 @@ export class DesktopAccessibilityTool extends CoreTool<typeof desktopAccessibili
     if (input.action === 'ax_action') {
       await authorizeDesktopTarget(
         bridge,
-        { pid: input.pid, windowId: input.windowId, appName: input.appName },
+        { pid: input.pid, windowId: input.windowId, appName: input.appName, sessionName },
         `Accessibility ${input.axAction ?? 'action'} on ref=${input.refId ?? 'unknown'}`
       );
     }

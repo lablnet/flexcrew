@@ -62,6 +62,7 @@ export class DesktopActTool extends CoreTool<typeof desktopActSchema> {
           windowId: input.windowId,
           appName: input.appName,
           screenshot_id: input.screenshot_id,
+          sessionName,
         },
         `${input.action}${input.key ? ` (${input.key})` : ''}${input.text ? ` (type ${input.text.length} chars)` : ''}`
       );

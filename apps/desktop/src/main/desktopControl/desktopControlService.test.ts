@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.js';
+
+/** Every native call the service made, in order; `hold` makes one method wait until released. */
+const native = vi.hoisted(() => {
+  const calls: string[] = [];
+  const holds = new Map<string, { release: () => void; promise: Promise<void> }>();
+  return {
+    calls,
+    hold(method: string) {
+      let release!: () => void;
+      const promise = new Promise<void>((resolve) => (release = resolve));
+      holds.set(method, { release, promise });
+      return () => {
+        holds.delete(method);
+        release();
+      };
+    },
+    async call(method: string): Promise<unknown> {
+      calls.push(method);
+      await holds.get(method)?.promise;
+      if (method === 'list_windows') {
+        return [{ windowId: 'w1', pid: 42, appName: 'Notes', appId: 'com.apple.Notes', title: 'Notes', isFocused: true, bounds: { x: 0, y: 0, width: 100, height: 100 } }];
+      }
+      if (method === 'capture') {
+        return { mimeType: 'image/png', dataBase64: '', imageWidth: 100, imageHeight: 100, logicalBounds: { x: 0, y: 0, width: 100, height: 100 }, scaleFactor: 1 };
+      }
+      return { ok: true };
+    },
+    reset() {
+      calls.length = 0;
+      holds.clear();
+    },
+  };
+});
+
+vi.mock('./nativeHelperClient.js', () => ({
+  NativeHelperClient: class {
+    call = native.call;
+    onTakeoverDetected() {}
+    isBinaryPresent() {
+      return true;
+    }
+    dispose() {}
+  },
+}));
+vi.mock('./desktopControlHud.js', () => ({
+  DesktopControlHud: class {
+    show() {}
+    hide() {}
+    dispose() {}
+  },
+}));
+vi.mock('./emergencyStop.js', () => ({
+  EmergencyStopController: class {
+    register() {}
+    unregister() {}
+  },
+}));
+
+const { DesktopControlService } = await import('./desktopControlService.js');
+
+const inputEvents = () => native.calls.filter((m) => m === 'mouse_action' || m === 'keyboard_action');
+
+async function look(service: InstanceType<typeof DesktopControlService>, chat: string): Promise<string> {
+  const shot = (await service.observe(chat, { action: 'capture', target: 'display' })) as DesktopCaptureResult;
+  return shot.screenshot_id;
+}
+
+describe('DesktopControlService with the device-wide lease', () => {
+  let service: InstanceType<typeof DesktopControlService>;
+  beforeEach(() => {
+    native.reset();
+    service = new DesktopControlService();
+  });
+
+  it('tells a second chat the desktop is busy and sends none of its input', async () => {
+    const shot = await look(service, 'chat-a');
+    await service.act('chat-a', { action: 'click', screenshot_id: shot, x: 10, y: 10, focusMode: 'background' });
+    expect(inputEvents()).toHaveLength(1);
+
+    await expect(service.act('chat-b', { action: 'type', text: 'hi', focusMode: 'background' })).rejects.toThrow(/in use by another chat/);
+    await expect(service.observe('chat-b', { action: 'capture', target: 'display' })).rejects.toThrow(/in use by another chat/);
+    await expect(service.accessibility('chat-b', { action: 'ax_action', refId: 'r1' })).rejects.toThrow(/in use by another chat/);
+    expect(inputEvents()).toHaveLength(1);
+
+    // At the end of chat A's turn the desktop is free again.
+    await service.stop('chat-a');
+    await service.act('chat-b', { action: 'type', text: 'hi', focusMode: 'background' });
+    expect(inputEvents()).toHaveLength(2);
+  });
+
+  it('never runs queued input after Stop', async () => {
+    const shot = await look(service, 'chat-a');
+    const releaseFirst = native.hold('mouse_action');
+    const first = service.act('chat-a', { action: 'click', screenshot_id: shot, x: 10, y: 10, focusMode: 'background' });
+    const second = service.act('chat-a', { action: 'type', text: 'queued', focusMode: 'background' });
+    await vi.waitFor(() => expect(native.calls).toContain('mouse_action'));
+
+    await service.stop('chat-a');
+    releaseFirst();
+    await expect(first).rejects.toThrow(/stopped or paused/);
+    await expect(second).rejects.toThrow(/stopped or paused/);
+    expect(native.calls).not.toContain('keyboard_action');
+  });
+
+  it('needs a fresh screenshot after a pause', async () => {
+    const before = await look(service, 'chat-a');
+    await service.act('chat-a', { action: 'click', screenshot_id: before, x: 10, y: 10, focusMode: 'background' });
+    await service.pause('chat-a', 'manual');
+    await service.resume('chat-a');
+    await expect(service.act('chat-a', { action: 'click', screenshot_id: before, x: 10, y: 10, focusMode: 'background' })).rejects.toThrow(/missing or expired/);
+    const after = await look(service, 'chat-a');
+    await service.act('chat-a', { action: 'click', screenshot_id: after, x: 10, y: 10, focusMode: 'background' });
+    expect(inputEvents()).toHaveLength(2);
+  });
+
+  it('refuses another chat’s screenshot as if it did not exist', async () => {
+    const theirs = await look(service, 'chat-b');
+    await expect(service.act('chat-a', { action: 'click', screenshot_id: theirs, x: 1, y: 1, focusMode: 'background' })).rejects.toThrow(/missing or expired/);
+    expect(await service.resolveTargetApp({ screenshot_id: theirs, sessionName: 'chat-a' })).toMatchObject({ appName: 'Notes' });
+    expect(inputEvents()).toHaveLength(0);
+  });
+
+  it('leaves the controlling chat alone when another chat stops or pauses', async () => {
+    const shot = await look(service, 'chat-a');
+    await service.act('chat-a', { action: 'click', screenshot_id: shot, x: 10, y: 10, focusMode: 'background' });
+    await service.pause('chat-b', 'interrupted');
+    await service.stop('chat-b');
+    expect(service.getState()).toMatchObject({ active: true, paused: false, sessionName: 'chat-a' });
+    expect(service.lease.snapshot()?.owner.id).toBe('chat-a');
+    await service.act('chat-a', { action: 'type', text: 'still mine', focusMode: 'background' });
+    expect(inputEvents()).toHaveLength(2);
+  });
+
+  it('lets observation of a free desktop happen without taking the lease', async () => {
+    await look(service, 'chat-b');
+    expect(service.lease.snapshot()).toBeNull();
+  });
+});

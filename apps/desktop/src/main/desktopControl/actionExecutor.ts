@@ -34,14 +34,9 @@ async function focusTargetWindowIfNeeded(
   await new Promise((r) => setTimeout(r, 180));
 }
 
-async function executePointerAction(
-  helper: NativeHelperClient,
-  captures: CaptureRegistry,
-  req: DesktopActRequest,
-  target: ResolvedTargetApp | null,
-  useBackground: boolean
-): Promise<void> {
-  const capture = await captures.getFreshCaptureOrThrow(req.screenshot_id, helper);
+async function executePointerAction(opts: ExecuteDesktopActOptions): Promise<void> {
+  const { helper, captures, req, target, useBackground } = opts;
+  const capture = await captures.getFreshCaptureOrThrow(req.screenshot_id, helper, opts.owner);
   if (req.x === undefined || req.y === undefined) {
     throw new Error('Mouse action requires x and y coordinates.');
   }
@@ -63,8 +58,10 @@ async function executePointerAction(
         )
       : start;
 
+  opts.assertRunnable();
   await focusTargetWindowIfNeeded(helper, target?.pid, req.windowId, useBackground);
-
+  // Checked again right before the OS event: Stop or pause may have come during the focus wait.
+  opts.assertRunnable();
   const mouseRes = await helper.call<{ ok: boolean; error?: string }>('mouse_action', {
     type: req.action.replace('mouse_', ''),
     x: start.x,
@@ -81,15 +78,11 @@ async function executePointerAction(
   }
 }
 
-async function executeKeyboardAction(
-  helper: NativeHelperClient,
-  req: DesktopActRequest,
-  target: ResolvedTargetApp | null,
-  useBackground: boolean,
-  onSecureFieldBlocked: () => Promise<void>
-): Promise<void> {
+async function executeKeyboardAction(opts: ExecuteDesktopActOptions): Promise<void> {
+  const { helper, req, target, useBackground } = opts;
+  opts.assertRunnable();
   await focusTargetWindowIfNeeded(helper, target?.pid, req.windowId, useBackground);
-
+  opts.assertRunnable();
   const kbRes = await helper.call<{ ok: boolean; blockedSecureField?: boolean; error?: string }>(
     'keyboard_action',
     {
@@ -102,7 +95,7 @@ async function executeKeyboardAction(
     }
   );
   if (kbRes.blockedSecureField) {
-    await onSecureFieldBlocked();
+    await opts.onSecureFieldBlocked();
     throw new Error(
       '[PAUSED] Focused input is a secure password field. Ask the user to enter credentials manually.'
     );
@@ -115,11 +108,14 @@ async function executeKeyboardAction(
 export interface ExecuteDesktopActOptions {
   helper: NativeHelperClient;
   captures: CaptureRegistry;
+  /** The chat acting; screenshots of any other chat are refused. */
+  owner: string;
   req: DesktopActRequest;
   target: ResolvedTargetApp | null;
   appLabel: string;
   useBackground: boolean;
   capturePostAction: () => Promise<DesktopCaptureResult>;
+  /** Throws when the action may no longer run (stopped, paused, lease lost); called before each OS event. */
   assertRunnable: () => void;
   onSecureFieldBlocked: () => Promise<void>;
 }
@@ -128,9 +124,10 @@ export interface ExecuteDesktopActOptions {
  * Execute a focus, pointer, or keyboard desktop action and return a post-action screenshot.
  */
 export async function executeDesktopAct(opts: ExecuteDesktopActOptions): Promise<DesktopActResult> {
-  const { helper, captures, req, target, appLabel, useBackground } = opts;
+  const { helper, req, target, appLabel, useBackground } = opts;
 
   if (req.action === 'focus_app') {
+    opts.assertRunnable();
     await helper.call('focus_app', {
       pid: target?.pid ?? req.pid,
       appName: req.appName ?? target?.appName,
@@ -148,9 +145,9 @@ export async function executeDesktopAct(opts: ExecuteDesktopActOptions): Promise
   }
 
   if (MOUSE_ACTIONS.has(req.action)) {
-    await executePointerAction(helper, captures, req, target, useBackground);
+    await executePointerAction(opts);
   } else {
-    await executeKeyboardAction(helper, req, target, useBackground, opts.onSecureFieldBlocked);
+    await executeKeyboardAction(opts);
   }
 
   await new Promise((r) => setTimeout(r, 150));

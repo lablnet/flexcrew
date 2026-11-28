@@ -121,7 +121,7 @@ export async function executeNativeComputerAction(
   if (kind !== 'wait') {
     await authorizeDesktopTarget(
       bridge,
-      { screenshot_id: lastScreenshotIdRef.current },
+      { screenshot_id: lastScreenshotIdRef.current, sessionName },
       `Native computer action: ${kind}`
     );
   }

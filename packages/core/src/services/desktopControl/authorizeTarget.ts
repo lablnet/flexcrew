@@ -5,7 +5,7 @@ import { evaluateDesktopAppAccess } from './appPolicy.js';
 
 export async function authorizeDesktopTarget(
   bridge: DesktopControlBridge,
-  targetReq: { pid?: number; windowId?: string; appName?: string; screenshot_id?: string },
+  targetReq: { pid?: number; windowId?: string; appName?: string; screenshot_id?: string; sessionName?: string },
   actionDescription: string
 ): Promise<void> {
   const parent = getParentAgentContext();

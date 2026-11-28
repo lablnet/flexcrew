@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DesktopLease, type LeaseGrant, type LeaseOwner } from '@flexcrew/core/services/desktopControl/desktopLease.js';
 import { assertPrivateCapability, privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 import type {
   AccessibilityTreeResult,
@@ -20,7 +21,18 @@ import { DesktopControlHud } from './desktopControlHud.js';
 import { EmergencyStopController } from './emergencyStop.js';
 import { NativeHelperClient } from './nativeHelperClient.js';
 
+/** The lease owner a chat's desktop tools act as. */
+function chatOwner(sessionName: string): LeaseOwner {
+  return { id: sessionName, kind: 'chat' };
+}
+
 export class DesktopControlService implements DesktopControlBridge {
+  /**
+   * The one device-wide lease on mouse and keyboard. Chats acquire it through
+   * `act`; Flex Pilot and calls use the same instance, so only one of them
+   * drives the desktop at a time.
+   */
+  readonly lease = new DesktopLease();
   private readonly helper = new NativeHelperClient();
   private readonly hud: DesktopControlHud;
   private readonly emergencyStop = new EmergencyStopController();
@@ -76,9 +88,27 @@ export class DesktopControlService implements DesktopControlBridge {
     return next;
   }
 
-  private assertRunnable(sessionName: string, signal?: AbortSignal): void {
+  /** The lease for `sessionName`, or an error naming who has the desktop. */
+  private acquireFor(sessionName: string): LeaseGrant {
+    const answer = this.lease.acquire(chatOwner(sessionName));
+    if (!answer.ok) throw new Error(answer.busy.message);
+    return answer.grant;
+  }
+
+  /** Refuse to look at the screen while another owner drives it. */
+  private assertMayObserve(sessionName: string): void {
+    const answer = this.lease.mayObserve(chatOwner(sessionName));
+    if (!answer.ok) throw new Error(answer.busy.message);
+  }
+
+  /**
+   * Throws unless work for `sessionName` may run now. With a `grant`, also
+   * when Stop, pause or takeover ended it after the work was queued.
+   */
+  private assertRunnable(sessionName: string, signal?: AbortSignal, grant?: LeaseGrant): void {
     assertPrivateCapability('Desktop computer use');
     if (signal?.aborted) throw new Error('Desktop control interrupted.');
+    if (grant) this.lease.assertCurrent(grant);
     if (this.state.paused && this.state.sessionName === sessionName) {
       throw new Error(
         `Desktop control is paused (${this.state.pauseReason ?? 'manual'}). Ask the user to resume before continuing.`
@@ -119,6 +149,7 @@ export class DesktopControlService implements DesktopControlBridge {
   ): Promise<DesktopDisplayInfo[] | DesktopWindowInfo[] | DesktopCaptureResult> {
     return this.enqueue(sessionName, async () => {
       this.assertRunnable(sessionName, signal);
+      this.assertMayObserve(sessionName);
       if (req.action === 'list_displays') {
         return this.helper.call<DesktopDisplayInfo[]>('list_displays');
       }
@@ -127,11 +158,11 @@ export class DesktopControlService implements DesktopControlBridge {
           includeMinimized: req.includeMinimized ?? false,
         });
       }
-      return this.captureInternal(req);
+      return this.captureInternal(req, sessionName);
     });
   }
 
-  private async captureInternal(req: DesktopObserveRequest): Promise<DesktopCaptureResult> {
+  private async captureInternal(req: DesktopObserveRequest, owner: string): Promise<DesktopCaptureResult> {
     let target = req.target;
     let windowId = req.windowId;
     if (!windowId && req.appName) {
@@ -179,7 +210,7 @@ export class DesktopControlService implements DesktopControlBridge {
       capturedAt: Date.now(),
     };
 
-    this.captures.record(capture);
+    this.captures.record(capture, owner);
     return capture;
   }
 
@@ -188,12 +219,15 @@ export class DesktopControlService implements DesktopControlBridge {
     req: DesktopAccessibilityRequest,
     signal?: AbortSignal
   ): Promise<AccessibilityTreeResult | DesktopActResult> {
+    // Reading the tree is observation; an accessibility action is input and needs the lease.
+    const grant = req.action === 'inspect_tree' ? undefined : this.acquireFor(sessionName);
     return this.enqueue(sessionName, async () => {
-      this.assertRunnable(sessionName, signal);
+      this.assertRunnable(sessionName, signal, grant);
       if (req.action === 'inspect_tree') {
+        this.assertMayObserve(sessionName);
         let pid = req.pid;
         if (!pid) {
-          const target = await this.resolveTargetApp({ windowId: req.windowId, appName: req.appName });
+          const target = await this.resolveTargetApp({ windowId: req.windowId, appName: req.appName, sessionName });
           pid = target?.pid;
         }
         if (!pid) {
@@ -209,6 +243,7 @@ export class DesktopControlService implements DesktopControlBridge {
       }
 
       if (!req.refId) throw new Error('ax_action requires refId from inspect_tree.');
+      if (grant) this.lease.assertCurrent(grant);
       const res = await this.helper.call<{ ok: boolean; error?: string; fallbackRecommended?: boolean }>(
         'ax_action',
         {
@@ -236,9 +271,10 @@ export class DesktopControlService implements DesktopControlBridge {
     windowId?: string;
     appName?: string;
     screenshot_id?: string;
+    sessionName?: string;
   }): Promise<ResolvedTargetApp | null> {
-    if (req.screenshot_id) {
-      const cap = this.captures.getCapture(req.screenshot_id);
+    if (req.screenshot_id && req.sessionName) {
+      const cap = this.captures.getCapture(req.screenshot_id, req.sessionName);
       if (cap?.window) {
         return {
           pid: cap.window.pid,
@@ -270,16 +306,23 @@ export class DesktopControlService implements DesktopControlBridge {
     req: DesktopActRequest,
     signal?: AbortSignal
   ): Promise<DesktopActResult> {
+    // Taken when the call arrives, so a busy desktop is reported at once and
+    // queued work carries the generation it was queued under.
+    const grant = this.acquireFor(sessionName);
     return this.enqueue(sessionName, async () => {
-      this.assertRunnable(sessionName, signal);
+      this.assertRunnable(sessionName, signal, grant);
 
       if (req.action === 'wait') {
         await new Promise((r) => setTimeout(r, Math.min(10000, req.duration_ms ?? 1000)));
-        const screenshot = await this.captureInternal({
-          action: 'capture',
-          windowId: req.windowId,
-          appName: req.appName,
-        });
+        this.assertRunnable(sessionName, signal, grant);
+        const screenshot = await this.captureInternal(
+          {
+            action: 'capture',
+            windowId: req.windowId,
+            appName: req.appName,
+          },
+          sessionName
+        );
         return {
           kind: 'desktop_action_result',
           ok: true,
@@ -294,6 +337,7 @@ export class DesktopControlService implements DesktopControlBridge {
         windowId: req.windowId,
         appName: req.appName,
         screenshot_id: req.screenshot_id,
+        sessionName,
       });
       const appLabel = target?.appName || req.appName || 'Desktop';
 
@@ -317,29 +361,41 @@ export class DesktopControlService implements DesktopControlBridge {
         return await executeDesktopAct({
           helper: this.helper,
           captures: this.captures,
+          owner: sessionName,
           req,
           target,
           appLabel,
           useBackground,
           capturePostAction: () =>
-            this.captureInternal({
-              action: 'capture',
-              windowId: req.windowId,
-              appName: target?.appName ?? req.appName,
-            }),
-          assertRunnable: () => this.assertRunnable(sessionName, signal),
+            this.captureInternal(
+              {
+                action: 'capture',
+                windowId: req.windowId,
+                appName: target?.appName ?? req.appName,
+              },
+              sessionName
+            ),
+          assertRunnable: () => this.assertRunnable(sessionName, signal, grant),
           onSecureFieldBlocked: () => this.pause(sessionName, 'secure_field'),
         });
       } finally {
         await this.helper.call('set_takeover_watch', { enabled: false }).catch(() => {});
-        if (req.action === 'mouse_down' && (signal?.aborted || this.state.paused)) {
+        if (req.action === 'mouse_down' && (signal?.aborted || this.state.paused || !this.lease.isCurrent(grant))) {
           await this.helper.call('mouse_action', { type: 'up', x: 0, y: 0 }).catch(() => {});
         }
       }
     });
   }
 
+  /**
+   * Pause `sessionName`'s desktop control: every action it queued so far is
+   * refused before its next OS event and its screenshots are forgotten, so
+   * resuming needs a fresh look. Another chat's Stop changes nothing here.
+   */
   async pause(sessionName: string, reason: DesktopControlState['pauseReason']): Promise<void> {
+    this.lease.invalidate(sessionName, 'paused');
+    this.captures.forget(sessionName);
+    if (this.state.sessionName !== sessionName) return;
     this.state = {
       ...this.state,
       active: true,
@@ -353,6 +409,7 @@ export class DesktopControlService implements DesktopControlBridge {
   }
 
   async resume(sessionName: string): Promise<void> {
+    if (this.state.sessionName !== sessionName) return;
     this.state = {
       ...this.state,
       paused: false,
@@ -365,7 +422,15 @@ export class DesktopControlService implements DesktopControlBridge {
     }
   }
 
-  async stop(_sessionName: string): Promise<void> {
+  /**
+   * End `sessionName`'s desktop control: its queued actions are refused, its
+   * screenshots forgotten and the lease freed for others. The HUD and state
+   * belong to the chat that was controlling, so another chat's stop leaves them.
+   */
+  async stop(sessionName: string): Promise<void> {
+    this.lease.release(sessionName, 'stopped');
+    this.captures.forget(sessionName);
+    if (this.state.sessionName && this.state.sessionName !== sessionName) return;
     this.state = { active: false, paused: false };
     this.publishState();
     this.hud.hide();

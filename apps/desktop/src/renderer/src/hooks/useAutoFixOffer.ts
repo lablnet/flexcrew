@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { PullRequestView } from '../../../shared/types/pullRequest.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { OFFER_CHECK_INTERVAL_MS, autoFixOffer, pullRequestChatTitle, readOfferAnswer, shouldCheckOffer, writeOfferAnswer } from '../lib/autoFixOffer.js';
-import { rememberChatPullRequest } from '../lib/chatPullRequests.js';
 import { SessionTitlesContext } from '../contexts/SessionTitlesContext.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { useAppCommands } from './useAppCommands.js';
@@ -60,7 +59,6 @@ export function useAutoFixOffer({ sessionName, enabled, processing }: AutoFixOff
     try {
       const next = await window.agentApi.pullRequestStatus(sessionName);
       if (!current()) return;
-      rememberChatPullRequest(sessionName, next);
       setResult({ sessionName, view: next });
     } catch {
       // No folder, no repository, or the host could not be reached: there is nothing to offer.
@@ -103,7 +101,6 @@ export function useAutoFixOffer({ sessionName, enabled, processing }: AutoFixOff
     try {
       const next = await window.agentApi.setPullRequestAutoFix(true, sessionName);
       if (!current()) return;
-      rememberChatPullRequest(sessionName, next);
       answer(offer.url);
       setResult({ sessionName, view: next });
       // The pull request bar, when it is on screen, shows the switch as on.

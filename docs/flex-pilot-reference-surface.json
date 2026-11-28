@@ -67,15 +67,15 @@
     "qwen"
   ],
   "mcp_tools": [
-    "freefall_act",
-    "freefall_decide",
-    "freefall_observe",
-    "freefall_point",
-    "freefall_run_task",
-    "freefall_set_mode",
-    "freefall_stop",
-    "freefall_task_status",
-    "freefall_tasks"
+    "{app}_act",
+    "{app}_decide",
+    "{app}_observe",
+    "{app}_point",
+    "{app}_run_task",
+    "{app}_set_mode",
+    "{app}_stop",
+    "{app}_task_status",
+    "{app}_tasks"
   ],
   "cli": {
     "subcommands": [
@@ -338,7 +338,7 @@
         },
         {
           "flags": [
-            "--freefall"
+            "--{app}"
           ]
         },
         {
@@ -747,7 +747,7 @@
     {
       "name": "data_dir",
       "type": "str",
-      "default": "str(Path.home() / '.freefall')"
+      "default": "str(Path.home() / '.{app}')"
     },
     {
       "name": "app_notes",

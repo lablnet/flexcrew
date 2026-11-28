@@ -1,7 +1,7 @@
 /**
  * One planner line -> a typed command, a rejection, or null (prose).
  *
- * The grammar matches the reference Freefall grammar so planners and recorded
+ * The grammar matches the reference grammar so planners and recorded
  * lines carry over unchanged:
  *
  *     move X Y            click X Y [left|right|middle] [xN]     double X Y

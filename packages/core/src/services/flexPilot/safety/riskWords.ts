@@ -88,7 +88,7 @@ export const BACKS_OUT = new RegExp(
 const MILD = wordsRegExp('save|download|install|accept|allow|share|invite|reply|forward|close|quit');
 
 const IMPERATIVE = wordsRegExp(
-  "open|search|click|go to|find|show|type|scroll|close|play|send|write|move|start|stop|can you|could you|please|help me|let'?s|flex ?pilot|freefall",
+  "open|search|click|go to|find|show|type|scroll|close|play|send|write|move|start|stop|can you|could you|please|help me|let'?s|flex ?pilot",
 );
 const IMPERATIVE_I18N = wordsRegExp(
   'abre|abrir|busca|buscar|haz clic|pulsa|escribe|muestra|cierra|encuentra|por favor|' +

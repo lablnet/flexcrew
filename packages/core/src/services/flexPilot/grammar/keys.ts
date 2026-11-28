@@ -2,7 +2,7 @@
  * Key names accepted by the Flex Pilot grammar (`press`, `hold`, `release`).
  *
  * Canonical names follow the reference grammar so lines written for a
- * Freefall-compatible planner mean the same thing here. Virtual key codes are
+ * reference-compatible planner mean the same thing here. Virtual key codes are
  * the native helper's business, not the grammar's.
  */
 

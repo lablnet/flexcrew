@@ -1,6 +1,6 @@
 /** Rank-based retrieval and latency statistics. Pure, so the benchmark scripts and tests share them. */
 
-export { percentile, summarizeLatency, type LatencySummary } from '../../../utils/latencyStats.js';
+export { percentile, summarizeLatency, type LatencySummary } from '../../../utils/stats/latency.js';
 
 /** How retrieval did over a set of queries. Ranks are 1-based; 0 means the target was not returned. */
 export interface RankStats { asked: number; top1: number; top5: number; top10: number; mrr: number }

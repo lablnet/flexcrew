@@ -19,7 +19,7 @@
  * element names. They stay in a bounded in-memory log.
  */
 
-import { summarizeLatency, type LatencySummary } from '../../../utils/latencyStats.js';
+import { summarizeLatency, type LatencySummary } from '../../../utils/stats/latency.js';
 import type { PilotVerb } from '../grammar/types.js';
 
 export const PILOT_CLOCKS = ['observation', 'transport', 'inference', 'dispatch', 'app_response', 'feedback'] as const;

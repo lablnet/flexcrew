@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Extract the external contract of a Freefall checkout into JSON.
+"""Extract the external contract of the Flex Pilot reference checkout into JSON.
 
 Reads source files with `ast` and `json` only; nothing from the checkout is
 imported or executed. The output pins the parity target used by
-docs/desktop-assist-plan.md and docs/desktop-assist-parity.md.
+docs/flex-pilot-plan.md and docs/flex-pilot-parity.md.
 
-Usage: python3 -I scripts/freefall-reference-surface.py <freefall-checkout> > docs/freefall-reference-surface.json
+The reference's own package name is read from the checkout (the one package
+under src/) and written as `{app}` in the output, so tool names read
+`{app}_act` and the data folder `.{app}`.
+
+Usage: python3 -I scripts/pilot-reference-surface.py <reference-checkout> > docs/flex-pilot-reference-surface.json
 """
 
 from __future__ import annotations
@@ -27,11 +31,22 @@ def module_dict(path: Path, name: str) -> dict[str, str]:
     raise SystemExit(f"{name} not found in {path}")
 
 
-def mcp_tools(path: Path) -> list[str]:
+PLACEHOLDER = "{app}"
+
+
+def package_name(root: Path) -> str:
+    """The reference's package: the one directory under src/ with an __init__.py."""
+    found = [d.name for d in (root / "src").iterdir() if (d / "__init__.py").is_file()]
+    if len(found) != 1:
+        raise SystemExit(f"expected one package under {root / 'src'}, found {found}")
+    return found[0]
+
+
+def mcp_tools(path: Path, package: str) -> list[str]:
     tree = ast.parse(path.read_text())
     return sorted(
         n.name for n in ast.walk(tree)
-        if isinstance(n, ast.AsyncFunctionDef | ast.FunctionDef) and n.name.startswith("freefall_")
+        if isinstance(n, ast.AsyncFunctionDef | ast.FunctionDef) and n.name.startswith(f"{package}_")
     )
 
 
@@ -86,8 +101,9 @@ def cli_declarations(*paths: Path) -> dict[str, object]:
 
 def main() -> None:
     root = Path(sys.argv[1]).resolve()
-    src = root / "src" / "freefall"
-    protocol = json.loads((root / "protocol" / "freefall-protocol.v1.json").read_text())
+    package = package_name(root)
+    src = root / "src" / package
+    protocol = json.loads((root / "protocol" / f"{package}-protocol.v1.json").read_text())
     events = protocol["$defs"]["Envelope"]["properties"]["type"]["enum"]
     commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True, check=True).stdout.strip()
@@ -100,7 +116,7 @@ def main() -> None:
         "decision_aliases": deciders,
         "decision_backends": sorted(set(deciders.values())),
         "live_backends": sorted(p.stem for p in (src / "live").glob("*.py") if p.stem in {"gemini", "openai", "qwen", "fake"}),
-        "mcp_tools": mcp_tools(src / "mcp" / "__init__.py"),
+        "mcp_tools": mcp_tools(src / "mcp" / "__init__.py", package),
         "cli": cli_declarations(src / "cli.py", src / "update.py"),
         "config_fields": config_fields(src / "config.py"),
         "protocol": {
@@ -124,8 +140,8 @@ def main() -> None:
         "config_fields": len(surface["config_fields"]),
         "cli_subcommands": len(surface["cli"]["subcommands"]),
     }
-    json.dump(surface, sys.stdout, indent=2, sort_keys=False)
-    sys.stdout.write("\n")
+    text = json.dumps(surface, indent=2, sort_keys=False)
+    sys.stdout.write(text.replace(package, PLACEHOLDER) + "\n")
 
 
 if __name__ == "__main__":

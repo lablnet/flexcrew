@@ -81,7 +81,7 @@ const NUM = /^-?\d+(?:\.\d+)?$/;
 const ELEM = /^#(\d{1,6})$/;
 const TOKEN = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,"']+/y;
 const SEP = /[\s,]*/y;
-// Text that asks the user for a credential. Freefall-compatible wording.
+// Text that asks the user for a credential, in the reference's wording.
 const ASKS_SECRET =
   /\b(?:enter|type|give|send|share|tell|provide|paste|input|write|re-?enter|confirm|submit|say|read out|what(?:'s| is))\b[^.\n]{0,30}?\b(?:password|passcode|passphrase|pin|(?:verification|security|one[- ]time|2fa|login|sms|authentication) code)s?\b/i;
 const MD_LINK = /\[([^\]\n]*)\]\(([^)\n]*)\)/g;

@@ -1,6 +1,6 @@
 # Complete Freefall parity checklist (with Skydive benchmark rows)
 
-Target: Freefall commit `4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee`, inspected locally on 17 December 2026, plus OpenAI Skydive's publicly described behavior (rows S01–S10). See the [implementation plan](flex-pilot-plan.md) and the [extracted contracts](freefall-reference-surface.json), which `scripts/freefall-reference-surface.py` generates from the pinned checkout.
+Target: Freefall commit `4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee`, inspected locally on 17 December 2026, plus OpenAI Skydive's publicly described behavior (rows S01–S10). See the [implementation plan](flex-pilot-plan.md) and the [extracted contracts](flex-pilot-reference-surface.json), which `scripts/pilot-reference-surface.py` generates from the pinned checkout.
 
 All rows are **required** and currently **planned**, with no implementation or test evidence claimed. Record state as planned, implementing, blocked or verified; verified requires linked implementation and executable evidence. Add rows when the source audit discovers additional reachable behavior. Experimental implementations are included, with their reference availability/limitations preserved. Source TODOs do not become invented capabilities.
 

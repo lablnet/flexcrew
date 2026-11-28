@@ -2,7 +2,7 @@
  * Flex Pilot execution modes.
  *
  * The four modes and their meanings are a wire contract shared with
- * Freefall-compatible clients (`x-modes` in the v1 protocol), so the names are
+ * reference-compatible clients (`x-modes` in the v1 protocol), so the names are
  * exact and must not be merged into a convenience "Act" mode:
  *
  * - `dry-run`: plan and show every action, post no OS input at all.

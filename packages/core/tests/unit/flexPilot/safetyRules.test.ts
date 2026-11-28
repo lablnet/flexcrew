@@ -7,11 +7,11 @@ import type { DesktopPlatform } from '../../../src/types/desktopControl.js';
 type Row = [DesktopPlatform, RuleCommand, string[], string[], [string, string] | null, 0 | 1, 0 | 1, string | null];
 
 const fixture = JSON.parse(
-  readFileSync(new URL('./fixtures/freefall-gate-rule-cases.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('./fixtures/pilot-gate-rule-cases.json', import.meta.url), 'utf8'),
 ) as { rows: Row[]; commit: string };
 
 /** Reasons only the typed-text rules give; those cases wait for the text rules. */
-const TEXT_RULE_REASONS = [/^dangerous shell text/, /^starts another Freefall agent/, /^types text spelled in escape codes/];
+const TEXT_RULE_REASONS = [/^dangerous shell text/, /^starts another Flex Pilot agent/, /^types text spelled in escape codes/];
 const noTextRules: TextRules = () => null;
 
 function rules(platform: DesktopPlatform, held: string[], mode: 'mutating' | 'off' = 'mutating'): KeyRules {

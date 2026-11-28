@@ -36,7 +36,8 @@ export default async function steering(t) {
     await waitFor(async () => (await state()).processing, 'The turn did not start');
     await typeAndQueue('use tabs, not spaces');
     await waitFor(async () => (await rows()).some(row => row.includes('use tabs, not spaces')), 'A message typed while the agent works must wait in the queue');
-    assert.ok(await evaluate(`!!${steerButton}`), 'A waiting text message must offer "Add to this turn" while a turn runs');
+    // The row can be drawn a render before the window has taken in that the turn runs, so wait for the button.
+    await waitFor(async () => evaluate(`!!${steerButton}`), 'A waiting text message must offer "Add to this turn" while a turn runs');
     await evaluate(`${steerButton}.click(); true`);
     await waitFor(async () => (await rows()).some(row => row.includes('Joining this turn')), 'The row must show the message is joining the turn');
     assert.equal((await state()).processing, true, 'Adding to the turn must not stop it');

@@ -7,6 +7,7 @@
  */
 
 import { isPrintable } from './text.js';
+import { TOP_LEVEL_DOMAINS } from './tlds.js';
 
 export const OPEN_SCHEME_REFUSED = 'open_scheme_refused: use an HTTP or HTTPS link or a mailto draft';
 export const OPEN_INVALID_URL = 'open_invalid_url: check the address and encode spaces as %20';
@@ -98,4 +99,31 @@ function withPort(host: string, port: string | undefined): { host: string; port?
   if (port === undefined || port === '') return { host };
   if (!/^[0-9]+$/.test(port)) return null;
   return { host, port: Number(port) };
+}
+
+const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+const LOCAL_PREFIXES = ['com.', 'org.', 'net.', 'io.'];
+const LOCAL_SUFFIXES = ['.app', '.exe', '.txt', '.md', '.pdf', '.docx', '.xlsx'];
+
+/**
+ * A spoken or typed `open` target as a link, or null when it is a plain name.
+ *
+ * A bare name becomes an https link only when it parses as a host whose
+ * top-level domain is real: "budget.csv" and "Notes" stay names for the client
+ * to resolve as an app or folder, and bundle identifiers (`com.apple.Notes`)
+ * or file names (`README.md`) are never read as hosts. A name with an explicit
+ * scheme is returned as written so `openTargetError` can judge it.
+ */
+export function instantLink(name: string): string | null {
+  const host = name.split(/[/#?]/, 1)[0];
+  const colon = host.indexOf(':');
+  const domain = colon === -1 ? host : host.slice(0, colon);
+  const port = colon === -1 ? '' : host.slice(colon + 1);
+  const lower = domain.toLowerCase();
+  const local =
+    (LOCAL_PREFIXES.some((p) => lower.startsWith(p)) && (domain.match(/\./g)?.length ?? 0) >= 2) ||
+    LOCAL_SUFFIXES.some((s) => lower.endsWith(s));
+  const tld = lower.slice(lower.lastIndexOf('.') + 1);
+  if (!local && TOP_LEVEL_DOMAINS.has(tld) && DOMAIN.test(domain) && /^[0-9]*$/.test(port)) return `https://${name}`;
+  return hasScheme(name) ? name : null;
 }

@@ -93,6 +93,14 @@ describe('pilot session', () => {
     expect(pilotTransition(base(), { type: 'target', app: '  ' }).refused).toBe('invalid');
   });
 
+  it('plans again within the same generation, never after Stop', () => {
+    const working = run(base(), ask(), { type: 'planned', generation: 1 }).state;
+    expect(run(working, { type: 'replan', generation: 1 }).state.phase).toBe('thinking');
+    expect(pilotTransition(working, { type: 'replan', generation: 0 }).refused).toBe('stale');
+    const stopped = run(working, { type: 'stop' }).state;
+    expect(pilotTransition(stopped, { type: 'replan', generation: 2 }).refused).toBe('not_running');
+  });
+
   it('marks a failed task and caps its note', () => {
     const { state } = run(base(), ask(), { type: 'finished', generation: 1, ok: false, note: `  ${'n'.repeat(500)}` });
     expect(state.phase).toBe('error');

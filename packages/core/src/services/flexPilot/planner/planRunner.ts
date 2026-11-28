@@ -71,7 +71,13 @@ export interface PlanOutcome {
   ran: number;
   /** The `done "…"` text, the refusal or the error. */
   note: string;
+  /** Canonical lines of the commands that ran, in order (for repeat detection). */
+  actions: string[];
+  /** What the planner said to the user this turn (`say` lines). */
+  said: string[];
 }
+
+type Ending = Pick<PlanOutcome, 'status' | 'note'>;
 
 export interface PlanRunnerDeps {
   planner: PlannerPort;
@@ -97,7 +103,7 @@ export class PlanRunner {
   async run(request: PlanRequest, signal: AbortSignal): Promise<PlanOutcome> {
     const { session } = this.deps;
     const generation = session.state.generation;
-    if (session.state.phase !== 'thinking') return { status: 'stopped', ran: 0, note: 'no task is being planned' };
+    if (session.state.phase !== 'thinking') return { status: 'stopped', ran: 0, note: 'no task is being planned', actions: [], said: [] };
 
     const turn = new AbortController();
     const stopTurn = () => turn.abort();
@@ -140,8 +146,9 @@ export class PlanRunner {
 /** One turn's queue: assess on arrival, finalize and run in order. */
 class TurnState {
   private chain: Promise<void> = Promise.resolve();
-  private outcome: Omit<PlanOutcome, 'ran'> | null = null;
-  private ran = 0;
+  private outcome: Ending | null = null;
+  private readonly actions: string[] = [];
+  private readonly said: string[] = [];
   private seen = 0;
   private planned = false;
 
@@ -162,14 +169,14 @@ class TurnState {
     return this.outcome !== null;
   }
 
-  end(outcome: Omit<PlanOutcome, 'ran'>): void {
+  end(outcome: Ending): void {
     if (this.outcome) return;
     this.outcome = outcome;
     this.turn.abort();
   }
 
   /** End the turn once the commands already received have been handled. */
-  endInOrder(outcome: Omit<PlanOutcome, 'ran'>): void {
+  endInOrder(outcome: Ending): void {
     this.queue(async () => this.end(outcome));
   }
 
@@ -200,7 +207,7 @@ class TurnState {
   async settle(): Promise<PlanOutcome> {
     await this.chain;
     const outcome = this.outcome ?? { status: 'ended' as const, note: '' };
-    return { ...outcome, ran: this.ran };
+    return { ...outcome, ran: this.actions.length, actions: [...this.actions], said: [...this.said] };
   }
 
   private queue(work: () => Promise<void>): void {
@@ -222,6 +229,7 @@ class TurnState {
     }
     if (MESSAGE_VERBS.has(command.verb)) {
       onEvent?.({ type: 'message', command });
+      if (command.verb === 'say') this.said.push(command.args.text);
       if (command.verb === 'done') this.end({ status: 'done', note: 'text' in command.args ? command.args.text : '' });
       return;
     }
@@ -243,7 +251,7 @@ class TurnState {
       return this.end({ status: 'denied', note: verdict.reason });
     }
     if (dryRun) {
-      this.ran++;
+      this.actions.push(command.raw);
       onEvent?.({ type: 'command', command, outcome: 'shown', verdict });
       return;
     }
@@ -261,7 +269,7 @@ class TurnState {
       onEvent?.({ type: 'command', command, outcome: 'failed', verdict, error: result.error });
       return this.end({ status: 'failed', note: result.error ?? 'the command failed' });
     }
-    this.ran++;
+    this.actions.push(command.raw);
     session.dispatch({ type: 'step', generation: this.generation });
     onEvent?.({ type: 'command', command, outcome: modePostsInput(this.mode) ? 'dispatched' : 'shown', verdict });
   }

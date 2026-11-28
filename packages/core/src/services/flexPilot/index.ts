@@ -29,4 +29,5 @@ export * from './session/pilotSession.js';
 export * from './planner/planRunner.js';
 export * from './grammar/draw.js';
 export * from './guide/drawBudget.js';
+export * from './planner/taskRunner.js';
 export * from './safety/text/index.js';

@@ -49,6 +49,8 @@ export type PilotEvent =
   | { type: 'listen' }
   | { type: 'request'; text: string; origin: TaskOrigin }
   | { type: 'planned'; generation: number }
+  /** The turn is over and the task goes on: plan again on a fresh look. */
+  | { type: 'replan'; generation: number }
   | { type: 'step'; generation: number }
   | { type: 'confirm'; generation: number }
   | { type: 'answered'; generation: number }
@@ -120,6 +122,9 @@ export function pilotTransition(state: PilotSessionState, event: PilotEvent): Pi
     case 'planned':
       if (!current) return refuse('stale');
       return state.phase === 'thinking' ? next({ phase: 'working' }) : refuse('not_running');
+    case 'replan':
+      if (!current) return refuse('stale');
+      return state.phase === 'working' || state.phase === 'thinking' ? next({ phase: 'thinking' }) : refuse('not_running');
     case 'step':
       if (!current) return refuse('stale');
       return state.phase === 'working' ? next({ steps: state.steps + 1 }) : refuse('not_running');

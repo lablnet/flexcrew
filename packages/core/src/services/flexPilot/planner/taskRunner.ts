@@ -1,0 +1,184 @@
+/**
+ * A whole task: planner turns on fresh looks at the screen until the task is
+ * done, needs the user, is stuck, or runs out of turns or time.
+ *
+ * Each turn is one `PlanRunner.run`; between turns the runner looks at the
+ * screen again (`ObservationPort`) and tells the planner what happened. A
+ * claimed `done` after an action is checked by a step-done decider when one
+ * is given: below the threshold the task goes on, or ends unverified.
+ *
+ * Stricter than a retry loop on purpose:
+ * - any denial (a rule, or the user declining) ends the task: the planner
+ *   does not get another turn to reach the same effect another way;
+ * - the same actions on an unchanged screen twice in a row end it as stuck;
+ * - Stop, pause or a new request ends it at once (generation check).
+ */
+
+import { modePostsInput, type PilotMode } from '../modes.js';
+import type { PilotSessionMachine, TaskOrigin } from '../session/pilotSession.js';
+import type { PlanOutcome, PlanRunner } from './planRunner.js';
+
+/** One look at the screen. `changes` counts screen changes since the session started. */
+export interface Observation {
+  frame: unknown;
+  changes: number;
+}
+
+export interface ObservationPort {
+  /** A frame newer than the last action, or null when the screen is not available. */
+  observe(signal: AbortSignal): Promise<Observation | null>;
+}
+
+/** Scores 0..1 whether the latest screen shows the task done; null when it cannot tell. */
+export interface StepDonePort {
+  stepDone(task: string, summary: string, frame: unknown, signal: AbortSignal): Promise<number | null>;
+}
+
+export type TaskStatus = 'done' | 'asked' | 'unverified' | 'denied' | 'stuck' | 'max_turns' | 'timeout' | 'stopped' | 'error' | 'refused';
+
+export interface TaskResult {
+  status: TaskStatus;
+  /** What was done, asked or went wrong, for the user. */
+  summary: string;
+  turns: number;
+  commands: number;
+}
+
+export interface TaskLimits {
+  maxTurns: number;
+  maxMs: number;
+  doneThreshold: number;
+}
+
+export const DEFAULT_TASK_LIMITS: TaskLimits = { maxTurns: 6, maxMs: 120_000, doneThreshold: 0.5 };
+
+export interface TaskRunnerDeps {
+  session: PilotSessionMachine;
+  planner: PlanRunner;
+  observer: ObservationPort;
+  verifier?: StepDonePort;
+  now?: () => number;
+  limits?: Partial<TaskLimits>;
+}
+
+export class TaskRunner {
+  private readonly limits: TaskLimits;
+  private readonly now: () => number;
+
+  constructor(private readonly deps: TaskRunnerDeps) {
+    this.limits = { ...DEFAULT_TASK_LIMITS, ...deps.limits };
+    this.now = deps.now ?? (() => performance.now());
+    if (!(this.limits.maxTurns >= 1)) throw new Error('maxTurns must be at least 1');
+  }
+
+  /** Start and run a task. The session must be free; its outcome is also recorded on the session. */
+  async run(text: string, origin: TaskOrigin, signal: AbortSignal): Promise<TaskResult> {
+    const { session } = this.deps;
+    const refused = session.dispatch({ type: 'request', text, origin });
+    if (refused) return { status: 'refused', summary: refused, turns: 0, commands: 0 };
+    const generation = session.state.generation;
+    const task = session.state.task?.text ?? text;
+    const mode = session.state.mode;
+    const live = () => !signal.aborted && session.state.generation === generation;
+
+    const result = await this.loop(task, mode, generation, live, signal);
+    if (live() && result.status !== 'stopped') {
+      const ok = result.status === 'done' || result.status === 'asked';
+      session.dispatch({ type: 'finished', generation, ok, note: result.summary });
+    }
+    return live() ? result : { ...result, status: 'stopped' };
+  }
+
+  private async loop(task: string, mode: PilotMode, generation: number, live: () => boolean, signal: AbortSignal): Promise<TaskResult> {
+    const { session, planner, observer } = this.deps;
+    const started = this.now();
+    const feedback: string[] = [];
+    let commands = 0;
+    /** The turn before, and the one before that, for repeat detection. */
+    let last: { actions: string[]; changes: number } | null = null;
+    let before: string[] | null = null;
+    let repeats = 0;
+    const end = (status: TaskStatus, summary: string, turns: number): TaskResult => ({ status, summary, turns, commands });
+
+    for (let turn = 1; turn <= this.limits.maxTurns; turn++) {
+      if (!live()) return end('stopped', 'stopped', turn - 1);
+      if (this.now() - started > this.limits.maxMs) return end('timeout', 'the task took too long', turn - 1);
+      const look = await observer.observe(signal).catch(() => null);
+      if (!live()) return end('stopped', 'stopped', turn - 1);
+      if (!look) return end('error', 'the screen is not available', turn - 1);
+
+      // The last turn repeated the one before it on a screen that did not change.
+      if (last && last.actions.length > 0) {
+        const repeated = before !== null && same(before, last.actions) && look.changes === last.changes;
+        repeats = repeated ? repeats + 1 : 0;
+        if (repeats >= 2) return end('stuck', `the same actions did not change the screen: ${last.actions.join('; ').slice(0, 200)}`, turn - 1);
+        if (repeats === 1) {
+          feedback.push(`You wrote exactly the same actions as last turn and the screen did not change: ${last.actions.join('; ')}. Do something different, or say what is blocking you.`);
+        }
+      }
+      if (turn > 1 && session.dispatch({ type: 'replan', generation })) return end('stopped', 'stopped', turn - 1);
+
+      const outcome = await planner.run({ task, mode, frame: look.frame, feedback: feedback.join('\n') || undefined }, signal);
+      commands += outcome.ran;
+      feedback.length = 0;
+      if (outcome.actions.length > 0) {
+        before = last?.actions ?? null;
+        last = { actions: outcome.actions, changes: look.changes };
+      }
+      switch (outcome.status) {
+        case 'stopped':
+          return end('stopped', 'stopped', turn);
+        case 'denied':
+          return end('denied', outcome.note, turn);
+        case 'planner_failed':
+          return end('error', `the planner failed: ${outcome.note}`, turn);
+        case 'done': {
+          const checked = await this.verify(task, outcome, mode, signal);
+          if (!live()) return end('stopped', 'stopped', turn);
+          if (checked === 'ok') return end('done', outcome.note || 'done', turn);
+          if (checked === 'unknown') return end('unverified', outcome.note || 'done', turn);
+          if (turn === this.limits.maxTurns) return end('unverified', outcome.note || 'done', turn);
+          feedback.push(checked);
+          break;
+        }
+        case 'rejected':
+        case 'failed':
+        case 'diverged':
+          feedback.push(`Your last turn stopped: ${outcome.note}. Look at the screen again and continue.`);
+          break;
+        case 'ended':
+          if (mode === 'guide') return end('done', outcome.said.at(-1) ?? 'shown', turn);
+          if (outcome.actions.length === 0 && outcome.said.length > 0) return end('asked', outcome.said.at(-1) as string, turn);
+          if (outcome.note) feedback.push(outcome.note);
+          break;
+      }
+    }
+    return end('max_turns', `stopped after ${this.limits.maxTurns} turns without finishing`, this.limits.maxTurns);
+  }
+
+  /**
+   * 'ok' when the screen shows the task done (or nothing acted, so there is
+   * nothing to check), 'unknown' when the checker gave no verdict (the action
+   * may have worked: no reason to repeat it, but no claim either), otherwise
+   * feedback for the planner.
+   */
+  private async verify(task: string, outcome: PlanOutcome, mode: PilotMode, signal: AbortSignal): Promise<'ok' | 'unknown' | string> {
+    const { verifier, observer } = this.deps;
+    if (!verifier || outcome.actions.length === 0 || !modePostsInput(mode)) return 'ok';
+    const look = await observer.observe(signal).catch(() => null);
+    if (!look) return 'unknown';
+    let p: number | null = null;
+    try {
+      p = await verifier.stepDone(task, outcome.note, look.frame, signal);
+    } catch {
+      p = null;
+    }
+    if (p === null || !Number.isFinite(p) || p < 0 || p > 1) return 'unknown';
+    if (p >= this.limits.doneThreshold) return 'ok';
+    return `The checker thinks the task is not done yet (p=${p.toFixed(2)}). Check the screen and continue.`;
+  }
+}
+
+function same(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}

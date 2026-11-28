@@ -12,3 +12,4 @@ export * from './grammar/text.js';
 export * from './grammar/elements.js';
 export * from './grammar/parseLine.js';
 export * from './grammar/lineParser.js';
+export * from './planner/streamGuard.js';

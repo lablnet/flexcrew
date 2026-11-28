@@ -102,3 +102,21 @@ export function startsUpperCase(word: string): boolean {
 export function charCount(text: string): number {
   return Array.from(text).length;
 }
+
+/**
+ * Full case folding, close to Python's `str.casefold`: Paßwort -> passwort,
+ * final ς -> σ. Each code point is folded alone, so no context rule applies.
+ * Dotless ı stays itself, as in Unicode case folding.
+ */
+export function caseFold(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    if (ch === 'ı') {
+      out += ch;
+      continue;
+    }
+    const upper = ch.toUpperCase();
+    out += upper === ch ? ch.toLowerCase() : upper.toLowerCase();
+  }
+  return out;
+}

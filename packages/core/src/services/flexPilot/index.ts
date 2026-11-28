@@ -19,3 +19,8 @@ export * from './timing/actionClocks.js';
 export * from './safety/verdict.js';
 export * from './safety/typedText.js';
 export * from './safety/keyRules.js';
+export * from './safety/riskWords.js';
+export * from './safety/returnTargets.js';
+export * from './safety/fastPath.js';
+export * from './safety/riskScorer.js';
+export * from './safety/safetyGate.js';

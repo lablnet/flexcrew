@@ -38,6 +38,12 @@ export interface PilotElement {
   id?: string;
   ancestor?: string;
   dialog?: string;
+  /** Platform subrole, e.g. `AXSecureTextField` for a password field. */
+  subrole?: string;
+  /** The layer (sheet, popover) the element sits in. */
+  layer?: string;
+  /** What the client reports around the focused element. */
+  context?: string;
   enabled?: boolean;
 }
 

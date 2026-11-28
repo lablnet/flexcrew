@@ -24,6 +24,7 @@ import type { DesktopPlatform } from '../../../types/desktopControl.js';
 import { parseCombo } from '../grammar/keys.js';
 import { instantLink, openTargetError } from '../grammar/links.js';
 import { charCount, isPrintable, quote } from '../grammar/text.js';
+import { wordsPattern as word } from '../grammar/words.js';
 import { GRAMMAR_LIMITS } from '../grammar/verbs.js';
 
 export const INSTANT_LIMITS = {
@@ -69,9 +70,6 @@ export interface InstantContext {
   now?: number;
 }
 
-// Unicode-aware word boundaries (JavaScript's \b is ASCII only).
-const W = '[\\p{L}\\p{N}_]';
-const word = (alternatives: string) => `(?<!${W})(?:${alternatives})(?!${W})`;
 
 /** Words that make a phrase a task for the model rather than an instant command. */
 const TASKY = new RegExp(

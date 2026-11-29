@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
+import { isPilotOwnerId, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
+import { PilotController, requestProblem, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
+
+function capture(n: number): DesktopCaptureResult {
+  return {
+    kind: 'desktop_screenshot',
+    screenshot_id: `shot-${n}`,
+    mimeType: 'image/png',
+    dataUrl: `data:image/png;base64,AAA${n}`,
+    imageWidth: 800,
+    imageHeight: 600,
+    logicalBounds: { x: 0, y: 0, width: 800, height: 600 },
+    scaleFactor: 1,
+    targetType: 'display',
+    capturedAt: 0,
+  };
+}
+
+function setup(replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>), opts: { vision?: boolean; confirmTyped?: boolean } = {}) {
+  const acts: { owner: string; req: DesktopActRequest }[] = [];
+  const stopped: string[] = [];
+  const events: PilotHostEvent[] = [];
+  let shot = 0;
+  const bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop'> = {
+    async act(owner, req) {
+      acts.push({ owner, req });
+      return { kind: 'desktop_action_result', ok: true, appliedMode: 'background', message: 'ok' };
+    },
+    async accessibility() {
+      return { kind: 'desktop_action_result', ok: true, appliedMode: 'ax', message: 'ok' };
+    },
+    async observe() {
+      return capture(++shot);
+    },
+    async stop(owner) {
+      stopped.push(owner);
+    },
+  };
+  let turn = 0;
+  const planner: PlannerModel = {
+    name: 'openai:gpt-5',
+    vision: opts.vision ?? true,
+    stream: (_request, signal) =>
+      typeof replies === 'function'
+        ? replies(signal)
+        : (async function* () {
+            yield replies[turn++] ?? 'say "nothing left"\n';
+          })(),
+  };
+  let ids = 0;
+  const controller = new PilotController({
+    bridge,
+    platform: 'darwin',
+    planner,
+    textRules: opts.confirmTyped ? (text) => (text.includes('rm') ? verdict('confirm', 'risky text') : null) : () => null,
+    emit: (event) => events.push(event),
+    newId: () => `id-${++ids}`,
+  });
+  const finished = () =>
+    new Promise<TaskResult>((resolve) => {
+      const check = () => {
+        const done = events.find((e): e is Extract<PilotHostEvent, { type: 'finished' }> => e.type === 'finished');
+        if (done) resolve(done.result);
+        else setTimeout(check, 1);
+      };
+      check();
+    });
+  const confirmation = () =>
+    new Promise<Extract<PilotHostEvent, { type: 'confirm' }>>((resolve) => {
+      const check = () => {
+        const asked = events.find((e): e is Extract<PilotHostEvent, { type: 'confirm' }> => e.type === 'confirm');
+        if (asked) resolve(asked);
+        else setTimeout(check, 1);
+      };
+      check();
+    });
+  return { controller, acts, stopped, events, finished, confirmation };
+}
+
+describe('the Flex Pilot controller', () => {
+  it('runs a task to the end as a pilot, then releases the desktop', async () => {
+    const t = setup(['click 400 300\n', 'done "clicked it"\n']);
+    expect(t.controller.start({ task: 'click the button', mode: 'background', app: 'Mail' })).toEqual({ started: true, id: 'id-1' });
+    expect(t.controller.view()).toMatchObject({ id: 'id-1', mode: 'background', app: 'Mail' });
+    const result = await t.finished();
+    expect(result).toMatchObject({ status: 'done', summary: 'clicked it', commands: 1 });
+    expect(t.acts).toHaveLength(1);
+    expect(isPilotOwnerId(t.acts[0].owner)).toBe(true);
+    expect(t.acts[0].req).toMatchObject({ action: 'click', x: 400, y: 300, focusMode: 'background', appName: 'Mail', screenshot_id: 'shot-1' });
+    expect(t.events).toContainEqual({ type: 'line', line: 'click 400 300', outcome: 'dispatched', reason: undefined });
+    expect(t.events.some((e) => e.type === 'state' && e.view.phase === 'thinking')).toBe(true);
+    expect(t.stopped).toEqual([t.acts[0].owner]);
+    expect(t.controller.view()).toBeNull();
+  });
+
+  it('runs one task at a time', async () => {
+    const t = setup(['done "ok"\n']);
+    t.controller.start({ task: 'one', mode: 'background' });
+    expect(t.controller.start({ task: 'two', mode: 'background' })).toEqual({ started: false, reason: 'Flex Pilot is already working; stop it first' });
+    await t.finished();
+    expect(t.controller.start({ task: 'three', mode: 'background' })).toMatchObject({ started: true });
+  });
+
+  it('checks every part of a start request from a window', () => {
+    expect(requestProblem({ task: '  ', mode: 'background' })).toBe('say what Flex Pilot should do');
+    expect(requestProblem({ task: 'x'.repeat(4001), mode: 'background' })).toContain('longer than 4000');
+    expect(requestProblem({ task: 'x', mode: 'act' as never })).toBe('unknown mode');
+    expect(requestProblem({ task: 'x', mode: 'background', app: 7 as never })).toBe('invalid app');
+    expect(requestProblem({ task: 'x', mode: 'background', driveConsent: 'yes' as never })).toBe('invalid consent');
+    expect(requestProblem({ task: 'x', mode: 'drive' })).toContain('allow it first');
+    expect(requestProblem(null as never)).toBe('invalid request');
+    expect(requestProblem({ task: 'x', mode: 'drive', driveConsent: true })).toBeNull();
+    const t = setup([]);
+    expect(t.controller.start({ task: '', mode: 'background' })).toMatchObject({ started: false });
+    expect(t.controller.view()).toBeNull();
+  });
+
+  it('drives the real pointer only with consent', async () => {
+    const t = setup(['click 1 1\n', 'done "ok"\n']);
+    t.controller.start({ task: 'x', mode: 'drive', app: 'Notes', driveConsent: true });
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.acts[0].req.focusMode).toBe('foreground');
+  });
+
+  it('stops at once: nothing more is posted and the desktop is released', async () => {
+    const t = setup((signal) =>
+      (async function* () {
+        yield 'click 1 1\n';
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        yield 'click 2 2\n';
+      })(),
+    );
+    t.controller.start({ task: 'x', mode: 'background' });
+    while (t.acts.length === 0) await new Promise((r) => setTimeout(r, 1));
+    await t.controller.stop();
+    expect((await t.finished()).status).toBe('stopped');
+    expect(t.acts).toHaveLength(1);
+    expect(t.stopped.length).toBeGreaterThanOrEqual(1);
+    expect(t.controller.view()).toBeNull();
+  });
+
+  it('asks before a risky line and posts it only on a yes', async () => {
+    const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true });
+    t.controller.start({ task: 'type it', mode: 'background' });
+    const asked = await t.confirmation();
+    expect(asked).toMatchObject({ summary: expect.stringContaining('rm -x'), reason: 'risky text' });
+    expect(t.acts).toHaveLength(0);
+    expect(t.controller.answer('not-an-id', true)).toBe('unknown');
+    expect(t.controller.answer(asked.id, true)).toBe('accepted');
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.acts.map((a) => a.req.action)).toEqual(['type_text']);
+  });
+
+  it('ends the task on a no, posting nothing', async () => {
+    const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true });
+    t.controller.start({ task: 'type it', mode: 'background' });
+    const asked = await t.confirmation();
+    expect(t.controller.answer(asked.id, false)).toBe('accepted');
+    expect(await t.finished()).toMatchObject({ status: 'denied' });
+    expect(t.acts).toHaveLength(0);
+    expect(t.events).toContainEqual({ type: 'confirm-ended', id: asked.id, how: 'declined' });
+  });
+
+  it('ends a question as a no when the run stops', async () => {
+    const t = setup(['type "rm -x"\n'], { confirmTyped: true });
+    t.controller.start({ task: 'type it', mode: 'background' });
+    const asked = await t.confirmation();
+    await t.controller.stop();
+    expect(t.events).toContainEqual({ type: 'confirm-ended', id: asked.id, how: 'cancelled' });
+    expect(t.controller.answer(asked.id, true)).toBe('unknown');
+    expect(t.acts).toHaveLength(0);
+  });
+
+  it('reports a planner that cannot see as an error, not a hang', async () => {
+    const t = setup(['click 1 1\n'], { vision: false });
+    t.controller.start({ task: 'x', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'error' });
+    expect(t.acts).toHaveLength(0);
+  });
+
+  it('passes on what the planner says', async () => {
+    const t = setup(['say "Looking for it"\ndone "ok"\n']);
+    t.controller.start({ task: 'x', mode: 'guide' });
+    await t.finished();
+    expect(t.events).toContainEqual({ type: 'said', text: 'Looking for it' });
+  });
+});

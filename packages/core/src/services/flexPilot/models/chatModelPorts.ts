@@ -1,0 +1,65 @@
+/**
+ * Flex Pilot's model ports (`PlannerModel`, `DecisionModel`) on a LangChain
+ * chat model, so any provider FlexCrew supports can plan and decide. Only the
+ * message shape lives here; prompts and parsing stay with the planner and
+ * the deciders.
+ */
+
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { extractTextContent } from '../../../utils/messageContent.js';
+import type { DecisionModel } from '../decide/structuredDecider.js';
+import type { PlannerImage, PlannerModel } from '../planner/modelPlanner.js';
+
+type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
+/** Only data URLs of images go to a model: never a link it would fetch. */
+const IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+/** The user message: the text, then each picture after its label. */
+export function messageParts(text: string, images: readonly PlannerImage[]): Part[] {
+  const parts: Part[] = [{ type: 'text', text }];
+  for (const image of images) {
+    if (!IMAGE_DATA_URL.test(image.dataUrl)) throw new Error('only image data URLs can be sent to the model');
+    parts.push({ type: 'text', text: image.label }, { type: 'image_url', image_url: { url: image.dataUrl } });
+  }
+  return parts;
+}
+
+function messages(system: string, text: string, images: readonly PlannerImage[]) {
+  return [new SystemMessage(system), new HumanMessage({ content: messageParts(text, images) })];
+}
+
+/** A planner model streaming from `chat`. */
+export function chatPlannerModel(chat: BaseChatModel, name: string, vision: boolean): PlannerModel {
+  return {
+    name,
+    vision,
+    async *stream(request, signal) {
+      const stream = await chat.stream(messages(request.system, request.text, request.images), { signal });
+      for await (const chunk of stream) {
+        const text = extractTextContent(chunk.content);
+        if (text) yield text;
+      }
+    },
+  };
+}
+
+/** A decision model answering from `chat`. Images arrive as frames; `imageOf` turns one into a picture. */
+export function chatDecisionModel(
+  chat: BaseChatModel,
+  name: string,
+  vision: boolean,
+  imageOf: (frame: unknown) => PlannerImage | null,
+): DecisionModel {
+  return {
+    name,
+    vision,
+    // request.maxTokens is not passed on: how a limit is set differs by provider, and the model's own limit applies.
+    async ask(request, signal) {
+      const images = request.images.map(imageOf).filter((i): i is PlannerImage => i !== null);
+      const reply = await chat.invoke(messages(request.system, request.user, images), { signal });
+      return extractTextContent(reply.content);
+    },
+  };
+}

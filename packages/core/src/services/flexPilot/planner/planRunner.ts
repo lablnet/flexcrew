@@ -95,10 +95,10 @@ export interface PlanRunnerDeps {
   session: PilotSessionMachine;
   /** Asks the user; bound to the pilot and generation by the host (ConfirmationBroker.portFor). */
   confirm?: ConfirmPort;
-  /** Where the line parser resolves elements and coordinates. */
-  parser?: LineParserOptions;
+  /** Where the line parser resolves elements and coordinates; per turn, since each look has its own size. */
+  parser?: LineParserOptions | ((request: PlanRequest) => LineParserOptions);
   /** Context for each risk assessment (frame, targets, task text). */
-  assessContext?: (command: PilotCommand) => AssessContext;
+  assessContext?: (command: PilotCommand, request: PlanRequest) => AssessContext;
   onEvent?: (event: PlanEvent) => void;
 }
 
@@ -121,11 +121,11 @@ export class PlanRunner {
       if (s.generation !== generation) stopTurn();
     });
     const current = () => !turn.signal.aborted && session.state.generation === generation;
-    const state = new TurnState(this.deps, request.mode, generation, current, turn);
+    const state = new TurnState(this.deps, request, generation, current, turn);
 
     try {
       const guard = new StreamGuard();
-      const parser = new LineParser(this.deps.parser);
+      const parser = new LineParser(typeof this.deps.parser === 'function' ? this.deps.parser(request) : this.deps.parser);
       try {
         for await (const chunk of this.deps.planner.plan(request, turn.signal)) {
           if (!current() || state.finished) break;
@@ -164,7 +164,7 @@ class TurnState {
 
   constructor(
     private readonly deps: PlanRunnerDeps,
-    private readonly mode: PilotMode,
+    private readonly request: PlanRequest,
     private readonly generation: number,
     private readonly current: () => boolean,
     private readonly turn: AbortController,
@@ -172,7 +172,7 @@ class TurnState {
 
   /** Dry-run posts nothing and asks nothing. */
   private get dryRun(): boolean {
-    return this.mode === 'dry-run';
+    return this.request.mode === 'dry-run';
   }
 
   get finished(): boolean {
@@ -203,12 +203,12 @@ class TurnState {
         return;
       }
       const command = line;
-      const refusal = modeRefusal(this.mode, command.verb);
+      const refusal = modeRefusal(this.request.mode, command.verb);
       // Start the risk check now; it overlaps the planner and earlier commands.
       const assessed =
         refusal || MESSAGE_VERBS.has(command.verb)
           ? null
-          : this.deps.gate.assess(command, { ...this.deps.assessContext?.(command), signal: this.turn.signal });
+          : this.deps.gate.assess(command, { ...this.deps.assessContext?.(command, this.request), signal: this.turn.signal });
       assessed?.catch(() => undefined); // awaited in order below; avoid an unhandled rejection meanwhile
       this.queue(() => this.handle(command, refusal, assessed));
     }
@@ -282,7 +282,7 @@ class TurnState {
     }
     this.actions.push(command.raw);
     session.dispatch({ type: 'step', generation: this.generation });
-    onEvent?.({ type: 'command', command, outcome: modePostsInput(this.mode) ? 'dispatched' : 'shown', verdict });
+    onEvent?.({ type: 'command', command, outcome: modePostsInput(this.request.mode) ? 'dispatched' : 'shown', verdict });
   }
 
   /** The host's confirm port, with the session showing that it waits for the user. */

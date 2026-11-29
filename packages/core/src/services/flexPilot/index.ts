@@ -1,8 +1,9 @@
 /**
  * Flex Pilot: voice and screen desktop assistance (core rules only).
  * Hosts import from here; nothing in this folder touches the OS. The
- * adapters onto the desktop-control bridge use Node and are imported from
- * `./desktop/index.js` directly, so this barrel stays loadable anywhere.
+ * adapters onto the desktop-control bridge (`./desktop/index.js`, Node) and onto
+ * LangChain chat models (`./models/chatModelPorts.js`) are imported directly,
+ * so this barrel stays loadable anywhere.
  */
 
 export * from './modes.js';
@@ -36,3 +37,4 @@ export * from './safety/text/index.js';
 export * from './product.js';
 export * from './planner/turnContext.js';
 export * from './decide/index.js';
+export * from './planner/modelPlanner.js';

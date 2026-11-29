@@ -7,12 +7,32 @@
 
 import type { DesktopCaptureResult } from '../../../types/desktopControl.js';
 import type { Rect } from '../grammar/types.js';
+import type { FrameView, PlannerImage } from '../planner/modelPlanner.js';
 import type { StepContext } from './desktopSteps.js';
 
 /** A look at the screen as the planner gets it: the screenshot and, after `inspect`, a zoom of part of it. */
 export interface PilotFrame {
   capture: DesktopCaptureResult;
   zoom?: DesktopCaptureResult;
+}
+
+function isPilotFrame(frame: unknown): frame is PilotFrame {
+  const capture = (frame as { capture?: { kind?: unknown } } | null)?.capture;
+  return typeof frame === 'object' && frame !== null && capture?.kind === 'desktop_screenshot';
+}
+
+/** The screenshot of a frame as a picture for a model, or null. */
+export function pilotFrameImage(frame: unknown): PlannerImage | null {
+  return isPilotFrame(frame) ? { dataUrl: frame.capture.dataUrl, label: 'Screenshot:' } : null;
+}
+
+/** A frame as the planner reads it: the screenshot's size, the screenshot, and the zoom if there is one. */
+export function pilotFrameView(frame: unknown): FrameView | null {
+  if (!isPilotFrame(frame)) return null;
+  const { capture, zoom } = frame;
+  const images: PlannerImage[] = [{ dataUrl: capture.dataUrl, label: 'Screenshot:' }];
+  if (zoom) images.push({ dataUrl: zoom.dataUrl, label: 'Zoom of the region you inspected (its coordinates are not screenshot coordinates):' });
+  return { width: capture.imageWidth, height: capture.imageHeight, images };
 }
 
 export class PilotScreen {

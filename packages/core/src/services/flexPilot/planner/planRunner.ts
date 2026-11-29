@@ -54,6 +54,8 @@ export interface PlannerPort {
 export interface ExecuteResult {
   ok: boolean;
   error?: string;
+  /** A policy or the user refused it: the task ends, as for a denied command. */
+  denied?: boolean;
 }
 
 /** Posts one command to the OS (or draws it, in Guide). Must check the lease itself. */
@@ -275,6 +277,10 @@ class TurnState {
     if (!this.current()) {
       onEvent?.({ type: 'command', command, outcome: 'stopped', verdict });
       return;
+    }
+    if (!result.ok && result.denied) {
+      onEvent?.({ type: 'command', command, outcome: 'refused', verdict, error: result.error });
+      return this.end({ status: 'denied', note: result.error ?? 'refused' });
     }
     if (!result.ok) {
       onEvent?.({ type: 'command', command, outcome: 'failed', verdict, error: result.error });

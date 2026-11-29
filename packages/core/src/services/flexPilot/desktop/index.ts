@@ -5,4 +5,5 @@ export * from './desktopSteps.js';
 export * from './pilotScreen.js';
 export * from './desktopExecutor.js';
 export * from './desktopObserver.js';
+export * from './appAccess.js';
 export * from './pilotController.js';

@@ -10,6 +10,7 @@ import type { DesktopControlBridge, DesktopFocusMode } from '../../../types/desk
 import type { PilotCommand } from '../grammar/types.js';
 import type { ExecuteResult, ExecutorPort } from '../planner/planRunner.js';
 import { desktopStepFor, type ActStep } from './desktopSteps.js';
+import type { PilotAppAccess } from './appAccess.js';
 import type { PilotScreen } from './pilotScreen.js';
 
 /** Shows a drawing, a point or an answer on the overlay. */
@@ -26,6 +27,8 @@ export interface DesktopExecutorDeps {
   focusMode: Exclude<DesktopFocusMode, 'auto'>;
   /** The app the session works in, when it has one. */
   target?: { appName?: string; pid?: number; windowId?: string };
+  /** The app policy, checked before every input; without it nothing is checked (tests only). */
+  access?: PilotAppAccess;
   overlay?: OverlayPort;
   open?: OpenPort;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -33,6 +36,8 @@ export interface DesktopExecutorDeps {
 
 const ok: ExecuteResult = { ok: true };
 const fail = (error: string): ExecuteResult => ({ ok: false, error });
+/** Refused by the app policy or the user: the task ends rather than trying another way. */
+const deny = (error: string): ExecuteResult => ({ ok: false, error, denied: true });
 
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -104,6 +109,8 @@ export class DesktopExecutor implements ExecutorPort {
     const capture = screen.latest;
     const pointer = request.x !== undefined && request.y !== undefined;
     if (pointer && !capture) return fail('no screenshot to aim at yet');
+    const refused = await this.deps.access?.refusal({ screenshotId: capture?.screenshot_id, target }, signal);
+    if (refused) return deny(refused);
     const result = await bridge.act(
       owner,
       { ...request, screenshot_id: capture?.screenshot_id, focusMode, pid: target?.pid, windowId: target?.windowId, appName: target?.appName },
@@ -116,7 +123,9 @@ export class DesktopExecutor implements ExecutorPort {
   }
 
   private async accessibility(refId: string, action: 'press' | 'focus', typeAfter: string | undefined, signal: AbortSignal): Promise<ExecuteResult> {
-    const { bridge, owner, target } = this.deps;
+    const { bridge, owner, target, screen } = this.deps;
+    const refused = await this.deps.access?.refusal({ screenshotId: screen.latest?.screenshot_id, target }, signal);
+    if (refused) return deny(refused);
     const result = await bridge.accessibility(owner, { action: 'ax_action', refId, axAction: action, pid: target?.pid, windowId: target?.windowId }, signal);
     if ('ok' in result && !result.ok) return fail(result.message);
     if (typeAfter === undefined) return ok;

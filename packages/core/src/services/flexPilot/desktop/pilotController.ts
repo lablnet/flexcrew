@@ -9,7 +9,9 @@
  * pilot would only be refused by it later.
  */
 
+import { evaluateDesktopAppAccess, type AppAccessDecision, type AppTargetDescriptor } from '../../desktopControl/appPolicy.js';
 import type { DesktopControlBridge, DesktopPlatform } from '../../../types/desktopControl.js';
+import { plainLine } from '../../../utils/text/plainLine.js';
 import type { Decider } from '../decide/decider.js';
 import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
 import { localDecider } from '../decide/localDecider.js';
@@ -24,6 +26,7 @@ import type { TextRules } from '../safety/keyRules.js';
 import { SafetyGate } from '../safety/safetyGate.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
 import { MAX_REQUEST_CHARS, PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
+import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor, type OpenPort, type OverlayPort } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
 import { PilotScreen, pilotFrameView } from './pilotScreen.js';
@@ -59,12 +62,16 @@ export interface PilotStartRequest {
 export type PilotStartResult = { started: true; id: string } | { started: false; reason: string };
 
 export interface PilotControllerDeps {
-  bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop'>;
+  bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'>;
   platform: DesktopPlatform;
   planner: PlannerModel;
   /** Risk and done checks; the offline word check when absent. */
   decider?: Decider;
   textRules?: TextRules;
+  /** The user's "allow any app" Desktop Control setting. */
+  allowAnyApp?: boolean;
+  /** The app policy; the desktop tools' own one when absent. */
+  evaluateApp?: (target: AppTargetDescriptor) => AppAccessDecision;
   overlay?: OverlayPort;
   open?: OpenPort;
   emit(event: PilotHostEvent): void;
@@ -115,6 +122,10 @@ export class PilotController {
     const problem = requestProblem(request);
     if (problem) return { started: false, reason: problem };
     const app = request.app?.trim() || null;
+    if (app) {
+      const decision = this.evaluateApp({ appName: app });
+      if (decision.status === 'blocked') return { started: false, reason: decision.reason };
+    }
     const id = this.deps.newId();
     const owner = pilotOwnerId(id);
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
@@ -149,6 +160,21 @@ export class PilotController {
   async dispose(): Promise<void> {
     await this.stop();
     this.broker.cancelAll();
+  }
+
+  private evaluateApp(target: AppTargetDescriptor): AppAccessDecision {
+    return this.deps.evaluateApp ? this.deps.evaluateApp(target) : evaluateDesktopAppAccess(target, { allowAnyApp: this.deps.allowAnyApp === true });
+  }
+
+  /** Ask the user to let this run control `app`: a question of its own, never a confirmation of an action. */
+  private approveApp(run: Run, app: AppTargetDescriptor, reason: string): Promise<boolean> {
+    const current = this.current(run);
+    const name = plainLine(app.appName, 80) || 'this app';
+    return this.broker.ask(
+      { pilotId: run.owner, generation: current.generation, commandIndex: -1, line: `control ${name}`, app: current.app },
+      `Let ${PILOT_NAME} control ${name}`,
+      reason,
+    );
   }
 
   private current(run: Run): CurrentState {
@@ -192,6 +218,12 @@ export class PilotController {
         screen,
         focusMode: mode === 'drive' ? 'foreground' : 'background',
         target,
+        access: new PilotAppAccess({
+          bridge: deps.bridge,
+          owner: run.owner,
+          evaluate: (t) => this.evaluateApp(t),
+          approve: (app, reason) => this.approveApp(run, app, reason),
+        }),
         overlay: deps.overlay,
         open: deps.open,
       }),

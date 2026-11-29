@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
 import { isPilotOwnerId, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
+import type { AppAccessDecision } from '../../../src/services/desktopControl/appPolicy.js';
 import { PilotController, requestProblem, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
 
 function capture(n: number): DesktopCaptureResult {
@@ -18,12 +19,18 @@ function capture(n: number): DesktopCaptureResult {
   };
 }
 
-function setup(replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>), opts: { vision?: boolean; confirmTyped?: boolean } = {}) {
+function setup(
+  replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>),
+  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status'] } = {},
+) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
   const events: PilotHostEvent[] = [];
   let shot = 0;
-  const bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop'> = {
+  const bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'> = {
+    async resolveTargetApp(req) {
+      return { pid: 7, appName: req.appName ?? 'Notes', appId: `app.${(req.appName ?? 'Notes').toLowerCase()}` };
+    },
     async act(owner, req) {
       acts.push({ owner, req });
       return { kind: 'desktop_action_result', ok: true, appliedMode: 'background', message: 'ok' };
@@ -54,6 +61,7 @@ function setup(replies: string[] | ((signal: AbortSignal) => AsyncIterable<strin
     bridge,
     platform: 'darwin',
     planner,
+    evaluateApp: (target) => ({ status: opts.app?.(target.appName) ?? 'allowed', reason: `policy says ${opts.app?.(target.appName) ?? 'allowed'}` }) as AppAccessDecision,
     textRules: opts.confirmTyped ? (text) => (text.includes('rm') ? verdict('confirm', 'risky text') : null) : () => null,
     emit: (event) => events.push(event),
     newId: () => `id-${++ids}`,
@@ -185,5 +193,41 @@ describe('the Flex Pilot controller', () => {
     t.controller.start({ task: 'x', mode: 'guide' });
     await t.finished();
     expect(t.events).toContainEqual({ type: 'said', text: 'Looking for it' });
+  });
+
+  it('refuses a run aimed at a protected app before it starts', () => {
+    const t = setup([], { app: (name) => (name === '1Password' ? 'blocked' : 'allowed') });
+    expect(t.controller.start({ task: 'x', mode: 'background', app: '1Password' })).toEqual({ started: false, reason: 'policy says blocked' });
+    expect(t.controller.view()).toBeNull();
+  });
+
+  it('ends the task when an action lands in a blocked app, posting nothing', async () => {
+    // A whole-screen run: the click resolves to the app under it, here Notes, which is blocked.
+    const t = setup(['click 1 1\n', 'done "ok"\n'], { app: (name) => (name === 'Notes' ? 'blocked' : 'allowed') });
+    t.controller.start({ task: 'x', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'denied', summary: 'policy says blocked' });
+    expect(t.acts).toHaveLength(0);
+  });
+
+  it('asks once to control an app that is not yet allowed, as its own question', async () => {
+    const t = setup(['click 1 1\nclick 2 2\n', 'done "ok"\n'], { app: () => 'ask' });
+    t.controller.start({ task: 'x', mode: 'background', app: 'Notes' });
+    const asked = await t.confirmation();
+    expect(asked).toMatchObject({ summary: 'Let Flex Pilot control Notes', reason: 'policy says ask' });
+    expect(t.acts).toHaveLength(0);
+    t.controller.answer(asked.id, true);
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.acts).toHaveLength(2);
+    expect(t.events.filter((e) => e.type === 'confirm')).toHaveLength(1);
+  });
+
+  it('ends the task when the user does not allow the app', async () => {
+    const t = setup(['click 1 1\n', 'click 1 1\n', 'done "ok"\n'], { app: () => 'ask' });
+    t.controller.start({ task: 'x', mode: 'background', app: 'Notes' });
+    const asked = await t.confirmation();
+    t.controller.answer(asked.id, false);
+    expect(await t.finished()).toMatchObject({ status: 'denied', summary: 'you did not allow control of Notes' });
+    expect(t.acts).toHaveLength(0);
+    expect(t.events).toContainEqual({ type: 'line', line: 'click 1 1', outcome: 'refused', reason: 'you did not allow control of Notes' });
   });
 });

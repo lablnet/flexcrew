@@ -151,7 +151,7 @@ describe('the Flex Pilot controller', () => {
 
   it('asks before a risky line and posts it only on a yes', async () => {
     const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true });
-    t.controller.start({ task: 'type it', mode: 'background' });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
     const asked = await t.confirmation();
     expect(asked).toMatchObject({ summary: expect.stringContaining('rm -x'), reason: 'risky text' });
     expect(t.acts).toHaveLength(0);
@@ -163,7 +163,7 @@ describe('the Flex Pilot controller', () => {
 
   it('ends the task on a no, posting nothing', async () => {
     const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true });
-    t.controller.start({ task: 'type it', mode: 'background' });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
     const asked = await t.confirmation();
     expect(t.controller.answer(asked.id, false)).toBe('accepted');
     expect(await t.finished()).toMatchObject({ status: 'denied' });
@@ -173,7 +173,7 @@ describe('the Flex Pilot controller', () => {
 
   it('ends a question as a no when the run stops', async () => {
     const t = setup(['type "rm -x"\n'], { confirmTyped: true });
-    t.controller.start({ task: 'type it', mode: 'background' });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
     const asked = await t.confirmation();
     await t.controller.stop();
     expect(t.events).toContainEqual({ type: 'confirm-ended', id: asked.id, how: 'cancelled' });
@@ -239,5 +239,17 @@ describe('the Flex Pilot controller', () => {
     expect(await t.finished()).toMatchObject({ status: 'denied', summary: 'you did not allow control of Notes' });
     expect(t.acts).toHaveLength(0);
     expect(t.events).toContainEqual({ type: 'line', line: 'click 1 1', outcome: 'refused', reason: 'you did not allow control of Notes' });
+  });
+
+  it('runs an exact phrase without asking the model, through the same gate', async () => {
+    let asked = 0;
+    const t = setup(() => {
+      asked++;
+      return (async function* () { yield 'say "model"\n'; })();
+    });
+    t.controller.start({ task: 'scroll down', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'done', summary: 'scroll down', commands: 1 });
+    expect(asked).toBe(0);
+    expect(t.acts.map((a) => a.req.action)).toEqual(['scroll']);
   });
 });

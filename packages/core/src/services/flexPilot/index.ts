@@ -39,3 +39,4 @@ export * from './product.js';
 export * from './planner/turnContext.js';
 export * from './decide/index.js';
 export * from './planner/modelPlanner.js';
+export * from './planner/instantPlanner.js';

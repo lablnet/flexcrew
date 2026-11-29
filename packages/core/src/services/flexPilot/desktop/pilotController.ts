@@ -17,6 +17,7 @@ import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
 import { localDecider } from '../decide/localDecider.js';
 import type { PilotCommand } from '../grammar/types.js';
 import type { PilotMode } from '../modes.js';
+import { InstantPlanner } from '../planner/instantPlanner.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
@@ -207,7 +208,8 @@ export class PilotController {
     const screen = new PilotScreen();
     const target = app ? { appName: app } : undefined;
     const mode = run.session.state.mode;
-    const planner = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
+    const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
+    const planner = new InstantPlanner({ fallback: model, platform: deps.platform, app, size: pilotFrameView });
     const runner = new PlanRunner({
       planner,
       executor: new DesktopExecutor({

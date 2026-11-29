@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
-import { isPilotOwnerId, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
+import { isPilotOwnerId, startRequestProblem, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
 import type { AppAccessDecision } from '../../../src/services/desktopControl/appPolicy.js';
-import { PilotController, requestProblem, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
+import { PilotController, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
 
 function capture(n: number): DesktopCaptureResult {
   return {
@@ -112,14 +112,14 @@ describe('the Flex Pilot controller', () => {
   });
 
   it('checks every part of a start request from a window', () => {
-    expect(requestProblem({ task: '  ', mode: 'background' })).toBe('say what Flex Pilot should do');
-    expect(requestProblem({ task: 'x'.repeat(4001), mode: 'background' })).toContain('longer than 4000');
-    expect(requestProblem({ task: 'x', mode: 'act' as never })).toBe('unknown mode');
-    expect(requestProblem({ task: 'x', mode: 'background', app: 7 as never })).toBe('invalid app');
-    expect(requestProblem({ task: 'x', mode: 'background', driveConsent: 'yes' as never })).toBe('invalid consent');
-    expect(requestProblem({ task: 'x', mode: 'drive' })).toContain('allow it first');
-    expect(requestProblem(null as never)).toBe('invalid request');
-    expect(requestProblem({ task: 'x', mode: 'drive', driveConsent: true })).toBeNull();
+    expect(startRequestProblem({ task: '  ', mode: 'background' })).toBe('say what Flex Pilot should do');
+    expect(startRequestProblem({ task: 'x'.repeat(4001), mode: 'background' })).toContain('longer than 4000');
+    expect(startRequestProblem({ task: 'x', mode: 'act' as never })).toBe('unknown mode');
+    expect(startRequestProblem({ task: 'x', mode: 'background', app: 7 as never })).toBe('invalid app');
+    expect(startRequestProblem({ task: 'x', mode: 'background', driveConsent: 'yes' as never })).toBe('invalid consent');
+    expect(startRequestProblem({ task: 'x', mode: 'drive' })).toContain('allow it first');
+    expect(startRequestProblem(null as never)).toBe('invalid request');
+    expect(startRequestProblem({ task: 'x', mode: 'drive', driveConsent: true })).toBeNull();
     const t = setup([]);
     expect(t.controller.start({ task: '', mode: 'background' })).toMatchObject({ started: false });
     expect(t.controller.view()).toBeNull();

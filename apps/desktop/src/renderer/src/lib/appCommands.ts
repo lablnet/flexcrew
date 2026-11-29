@@ -29,6 +29,8 @@ export type AppCommand =
   | { type: 'toggle-panel' }
   /** Record a skill by doing a task while narrating it. */
   | { type: 'open-skill-recorder' }
+  /** Open Flex Pilot: it does a task on this computer while you watch. */
+  | { type: 'open-flex-pilot' }
   /** Open the saved approval rules and the specialist branches of this chat's project. */
   | { type: 'open-housekeeping' }
   /** The open chat's pull request was created or its Auto-fix switch changed: views of it read it again. */

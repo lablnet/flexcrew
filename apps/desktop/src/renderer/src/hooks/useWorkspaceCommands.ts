@@ -26,7 +26,7 @@ export interface WorkspaceCommandContext {
   /** Open a chat by name; the shell ignores names that belong to no saved chat. */
   openChat(chat: string): void;
   startTask(command: Extract<AppCommand, { type: 'start-task' }>): void;
-  open: { changes(): void; timeline(): void; skillRecorder(): void; remote(): void; race(): void; issues(): void; memory(): void; housekeeping(): void; logWatches(): void };
+  open: { changes(): void; timeline(): void; skillRecorder(): void; flexPilot(): void; remote(): void; race(): void; issues(): void; memory(): void; housekeeping(): void; logWatches(): void };
 }
 
 /** Routes cross-component app commands (`lib/appCommands.ts`) to the shell's actions. */
@@ -64,6 +64,7 @@ export function useWorkspaceCommands(context: WorkspaceCommandContext): void {
         return;
       case 'reset-layout': context.resetLayout(); return;
       case 'open-skill-recorder': context.open.skillRecorder(); return;
+      case 'open-flex-pilot': context.open.flexPilot(); return;
       case 'open-remote': context.open.remote(); return;
       case 'open-log-watches': context.open.logWatches(); return;
       case 'open-memory': context.open.memory(); return;

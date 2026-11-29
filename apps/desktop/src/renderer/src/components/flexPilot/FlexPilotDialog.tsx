@@ -1,0 +1,87 @@
+import { Play, Square } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
+import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
+import { isRunning, MODE_CHOICES, outcomeLabel, phaseLabel, resultLine } from '../../lib/flexPilot.js';
+
+const button = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
+const primary = `${button} !border-brand/40 !bg-brand/20`;
+const field = 'w-full min-w-0 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50 disabled:opacity-60';
+
+/** Flex Pilot: say a task, choose how it may act, watch it work and answer its questions. Markup only. */
+export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot: FlexPilotController; onClose: () => void }) {
+  if (!open) return null;
+  const { panel, form, change, problem, error } = pilot;
+  const running = isRunning(panel);
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent aria-label="Flex Pilot" className="!max-w-[min(94vw,640px)] w-[94vw] !p-0 overflow-hidden flex max-h-[86vh] flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
+        <div className="shrink-0 border-b border-white/[0.08] px-4 py-3">
+          <DialogTitle className="m-0 text-sm font-semibold text-white">Flex Pilot</DialogTitle>
+          <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">
+            Tell Flex Pilot what to do on your computer. It looks at the screen with the open chat's model, asks before anything risky, never controls password managers or settings, and stops at once when you press Stop.
+          </DialogDescription>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+          {error && <p role="alert" className="m-0 text-xs text-amber-300">{error}</p>}
+
+          {panel.questions.map((q) => (
+            <div key={q.id} role="alertdialog" aria-label="Flex Pilot asks" className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-3">
+              <p className="m-0 break-words text-xs font-medium text-white">{q.summary}</p>
+              <p className="m-0 break-words text-[11px] text-subtle">{q.reason}</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={() => void pilot.answer(q.id, false)} className={button}>No</button>
+                <button type="button" onClick={() => void pilot.answer(q.id, true)} className={primary}>Yes, go ahead</button>
+              </div>
+            </div>
+          ))}
+
+          <textarea aria-label="What should Flex Pilot do?" placeholder="What should Flex Pilot do?" value={form.task} rows={3} disabled={running}
+            onChange={(event) => change({ task: event.target.value })} className={`${field} resize-none`} />
+          <div className="flex flex-wrap gap-2">
+            <input aria-label="App to work in" placeholder="App to work in (empty: the whole screen)" value={form.app} disabled={running}
+              onChange={(event) => change({ app: event.target.value })} className={`${field} flex-1 basis-56`} />
+            <select aria-label="How Flex Pilot may act" value={form.mode} disabled={running}
+              onChange={(event) => change({ mode: event.target.value as typeof form.mode })} className={`${field} w-auto flex-none`}>
+              {MODE_CHOICES.map((choice) => <option key={choice.mode} value={choice.mode}>{choice.label}</option>)}
+            </select>
+          </div>
+          <p className="m-0 text-[11px] text-subtle">{MODE_CHOICES.find((choice) => choice.mode === form.mode)?.description}</p>
+          {form.mode === 'drive' && (
+            <label className="flex items-start gap-2 text-xs text-white">
+              <input type="checkbox" checked={form.driveConsent} disabled={running} onChange={(event) => change({ driveConsent: event.target.checked })} className="mt-0.5" />
+              <span className="min-w-0 break-words">Let Flex Pilot move my pointer and type in {form.app.trim() || 'any app on the screen'} for this task.</span>
+            </label>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="m-0 min-w-0 truncate text-xs text-subtle" title={panel.view?.note || undefined}>
+              {panel.result ? resultLine(panel.result) : panel.view ? `${phaseLabel(panel.view.phase)} · ${panel.view.steps} steps` : problem ?? 'Ready'}
+            </p>
+            {running ? (
+              <button type="button" onClick={() => void pilot.stop()} className={button}><Square size={12} />Stop</button>
+            ) : (
+              <button type="button" onClick={() => void pilot.start()} disabled={!!problem} className={primary}><Play size={12} />Start</button>
+            )}
+          </div>
+
+          {panel.log.length > 0 && (
+            <ol aria-label="What Flex Pilot did" className="m-0 flex list-none flex-col gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-2">
+              {panel.log.map((entry) => (
+                <li key={entry.id} className="flex min-w-0 items-baseline gap-2 text-[11px]">
+                  {entry.kind === 'said' ? (
+                    <span className="min-w-0 break-words text-white">{entry.text}</span>
+                  ) : (
+                    <>
+                      <code className="min-w-0 flex-1 truncate text-subtle" title={entry.text}>{entry.text}</code>
+                      <span className="shrink-0 text-subtle" title={entry.reason}>{outcomeLabel(entry.outcome)}</span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

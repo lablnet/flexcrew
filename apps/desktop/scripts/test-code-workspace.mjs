@@ -48,6 +48,7 @@ import remoteGroup from './code-workspace/remote.mjs';
 import remoteChatGroup from './code-workspace/remote-chat.mjs';
 import serverGroup from './code-workspace/server.mjs';
 import skillRecorderGroup from './code-workspace/skill-recorder.mjs';
+import flexPilotGroup from './code-workspace/flex-pilot.mjs';
 import voiceTasksGroup from './code-workspace/voice-tasks.mjs';
 import nestedSessionGroup from './code-workspace/nested-session.mjs';
 import sideChatGroup from './code-workspace/side-chat.mjs';
@@ -78,7 +79,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'marketing-captures'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'flex-pilot', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'marketing-captures'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -482,6 +483,7 @@ try {
   group('server', ['deep-links'], () => serverGroup(t));
 
   group('skill-recorder', ['deep-links'], () => skillRecorderGroup(t));
+  group('flex-pilot', ['deep-links'], () => flexPilotGroup(t));
 
   group('voice-tasks', ['parallel'], () => voiceTasksGroup(t));
 

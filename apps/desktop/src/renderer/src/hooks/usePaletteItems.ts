@@ -50,6 +50,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
         d.sessionNotesBlocked ? 'Allow messages from other chats in this chat' : 'Stop other chats leaving messages in this chat',
         () => void window.agentApi.setSessionNotesBlocked(!d.sessionNotesBlocked), { keywords: ['notes', 'messages', 'cross', 'chats', 'code', 'cowork'] })]),
       ...(d.folderToReveal ? [item('Actions', 'reveal-folder', 'Show the chat\'s folder in the file manager', () => dispatchAppCommand({ type: 'reveal-folder' }), { keywords: ['finder', 'explorer', 'worktree', 'open', 'directory', 'code'] })] : []),
+      item('Actions', 'flex-pilot', 'Flex Pilot: do a task on this computer…', () => dispatchAppCommand({ type: 'open-flex-pilot' }), { keywords: ['pilot', 'computer use', 'desktop', 'control', 'automate', 'click', 'screen', 'drive', 'guide'] }),
       item('Actions', 'record-skill', 'Record a skill…', () => dispatchAppCommand({ type: 'open-skill-recorder' }), { keywords: ['skill', 'record', 'teach', 'narrate', 'screen', 'workflow'] }),
       item('Actions', 'housekeeping', 'Approval rules and specialist branches…', () => dispatchAppCommand({ type: 'open-housekeeping' }), { keywords: ['always allow', 'permissions', 'rules', 'approval', 'worktree', 'branch', 'specialist', 'clean up'] }),
       item('Actions', 'memory', 'Agent memory: what it remembers about this project…', () => dispatchAppCommand({ type: 'open-memory' }), { keywords: ['memory', 'remember', 'notes', 'forget', 'preferences', 'learned'] }),

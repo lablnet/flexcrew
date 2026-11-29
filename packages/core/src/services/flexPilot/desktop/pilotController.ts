@@ -16,7 +16,7 @@ import type { Decider } from '../decide/decider.js';
 import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
 import { localDecider } from '../decide/localDecider.js';
 import type { PilotCommand } from '../grammar/types.js';
-import { isPilotMode, type PilotMode } from '../modes.js';
+import type { PilotMode } from '../modes.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
@@ -25,7 +25,8 @@ import { ConfirmationBroker, type ConfirmationEnd, type CurrentState } from '../
 import type { TextRules } from '../safety/keyRules.js';
 import { SafetyGate } from '../safety/safetyGate.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
-import { MAX_REQUEST_CHARS, PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
+import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
+import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
 import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor, type OpenPort, type OverlayPort } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
@@ -50,14 +51,7 @@ export type PilotHostEvent =
   | { type: 'confirm-ended'; id: string; how: ConfirmationEnd }
   | { type: 'finished'; id: string; result: TaskResult };
 
-export interface PilotStartRequest {
-  task: string;
-  mode: PilotMode;
-  /** The app to work in; the whole screen when absent. */
-  app?: string | null;
-  /** The user's consent to drive the real pointer in `app` (Drive mode only). */
-  driveConsent?: boolean;
-}
+export type { PilotStartRequest };
 
 export type PilotStartResult = { started: true; id: string } | { started: false; reason: string };
 
@@ -95,8 +89,6 @@ interface Run {
   done?: Promise<TaskResult>;
 }
 
-const MAX_APP_CHARS = 200;
-
 export class PilotController {
   private run: Run | null = null;
   private readonly broker: ConfirmationBroker;
@@ -122,7 +114,7 @@ export class PilotController {
   /** Start a run. Refused while one runs, for a bad request, or (in Drive) without consent. */
   start(request: PilotStartRequest): PilotStartResult {
     if (this.run) return { started: false, reason: `${PILOT_NAME} is already working; stop it first` };
-    const problem = requestProblem(request);
+    const problem = startRequestProblem(request);
     if (problem) return { started: false, reason: problem };
     const app = request.app?.trim() || null;
     if (app) {
@@ -267,16 +259,4 @@ export class PilotController {
 function viewOf(run: Run): PilotView {
   const s = run.session.state;
   return { id: run.id, phase: s.phase, mode: s.mode, app: s.targetApp, task: s.task?.text ?? '', steps: s.steps, note: s.note };
-}
-
-/** Why a start request cannot run, or null. Everything in it comes from a window: check it all. */
-export function requestProblem(request: PilotStartRequest): string | null {
-  if (typeof request !== 'object' || request === null) return 'invalid request';
-  if (typeof request.task !== 'string' || !request.task.trim()) return `say what ${PILOT_NAME} should do`;
-  if (request.task.length > MAX_REQUEST_CHARS) return `the task is longer than ${MAX_REQUEST_CHARS} characters`;
-  if (!isPilotMode(request.mode)) return 'unknown mode';
-  if (request.app !== undefined && request.app !== null && (typeof request.app !== 'string' || request.app.length > MAX_APP_CHARS)) return 'invalid app';
-  if (request.driveConsent !== undefined && typeof request.driveConsent !== 'boolean') return 'invalid consent';
-  if (request.mode === 'drive' && request.driveConsent !== true) return 'Drive mode moves your pointer: allow it first';
-  return null;
 }

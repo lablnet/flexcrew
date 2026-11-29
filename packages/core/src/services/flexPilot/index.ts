@@ -29,6 +29,7 @@ export * from './safety/riskScorer.js';
 export * from './safety/safetyGate.js';
 export * from './safety/confirmations.js';
 export * from './session/pilotSession.js';
+export * from './session/startRequest.js';
 export * from './planner/planRunner.js';
 export * from './grammar/draw.js';
 export * from './guide/drawBudget.js';

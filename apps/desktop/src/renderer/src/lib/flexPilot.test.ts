@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMPTY_FORM,
+  EMPTY_PANEL,
+  FLEX_PILOT_LOG_LIMIT,
+  formProblem,
+  isRunning,
+  outcomeLabel,
+  phaseLabel,
+  reduceFlexPilot,
+  requestFromForm,
+  resultLine,
+  updateForm,
+} from './flexPilot.js';
+
+const view = (id: string, phase: 'thinking' | 'working' = 'thinking') => ({ id, phase, mode: 'background' as const, app: null, task: 'x', steps: 0, note: '' });
+
+describe('the Flex Pilot panel', () => {
+  it('follows a run from its first state to its end', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    expect(isRunning(panel)).toBe(true);
+    panel = reduceFlexPilot(panel, { type: 'line', line: 'click 1 1', outcome: 'dispatched' });
+    panel = reduceFlexPilot(panel, { type: 'said', text: 'Found it' });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'clicked', turns: 1, commands: 1 } });
+    expect(panel.log.map((e) => [e.kind, e.text])).toEqual([['line', 'click 1 1'], ['said', 'Found it']]);
+    expect(isRunning(panel)).toBe(false);
+    expect(resultLine(panel.result!)).toBe('Done: clicked');
+  });
+
+  it('starts a new run with an empty log', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    panel = reduceFlexPilot(panel, { type: 'line', line: 'click 1 1', outcome: 'dispatched' });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: '', turns: 1, commands: 1 } });
+    panel = reduceFlexPilot(panel, { type: 'state', view: view('r2') });
+    expect(panel.log).toEqual([]);
+    expect(panel.result).toBeNull();
+    panel = reduceFlexPilot(panel, { type: 'state', view: view('r2', 'working') });
+    expect(panel.view?.phase).toBe('working');
+  });
+
+  it('keeps a bounded log with unique ids', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    for (let i = 0; i < FLEX_PILOT_LOG_LIMIT + 5; i++) panel = reduceFlexPilot(panel, { type: 'said', text: `s${i}` });
+    expect(panel.log).toHaveLength(FLEX_PILOT_LOG_LIMIT);
+    expect(panel.log.at(-1)?.text).toBe(`s${FLEX_PILOT_LOG_LIMIT + 4}`);
+    expect(new Set(panel.log.map((e) => e.id)).size).toBe(FLEX_PILOT_LOG_LIMIT);
+  });
+
+  it('shows a question until it is answered or the run ends', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    const ask = { type: 'confirm' as const, id: 'q1', summary: 'Type "rm"', reason: 'risky', expiresAt: 9 };
+    panel = reduceFlexPilot(panel, ask);
+    panel = reduceFlexPilot(panel, ask);
+    expect(panel.questions).toHaveLength(1);
+    panel = reduceFlexPilot(panel, { type: 'confirm-ended', id: 'q1', how: 'approved' });
+    expect(panel.questions).toEqual([]);
+    panel = reduceFlexPilot(panel, ask);
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'stopped', summary: '', turns: 0, commands: 0 } });
+    expect(panel.questions).toEqual([]);
+    expect(resultLine(panel.result!)).toBe('Stopped');
+  });
+
+  it('words phases and outcomes for people', () => {
+    expect(phaseLabel('confirming')).toBe('Waiting for you');
+    expect(outcomeLabel('rejected')).toBe('not understood');
+    expect(outcomeLabel(undefined)).toBe('');
+    expect(outcomeLabel('something-new')).toBe('something-new');
+  });
+});
+
+describe('the Flex Pilot form', () => {
+  it('asks for a task, and for consent before Drive', () => {
+    expect(formProblem(EMPTY_FORM)).toBe('say what Flex Pilot should do');
+    const drive = updateForm(EMPTY_FORM, { task: 'reply to Ana', mode: 'drive', app: 'Mail' });
+    expect(formProblem(drive)).toContain('allow it first');
+    expect(formProblem(updateForm(drive, { driveConsent: true }))).toBeNull();
+    expect(formProblem(updateForm(EMPTY_FORM, { task: 'reply' }))).toBeNull();
+  });
+
+  it('takes consent back when the app changes or Drive is left', () => {
+    const given = updateForm(EMPTY_FORM, { task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
+    expect(updateForm(given, { app: 'Notes' }).driveConsent).toBe(false);
+    expect(updateForm(given, { mode: 'background' }).driveConsent).toBe(false);
+    expect(updateForm(given, { task: 'other' }).driveConsent).toBe(true);
+  });
+
+  it('sends consent only for Drive and the whole screen for an empty app', () => {
+    expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true })).toEqual({ task: 't', mode: 'background', app: null });
+    expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
+  });
+});

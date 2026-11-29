@@ -1,0 +1,163 @@
+/**
+ * What the Flex Pilot panel shows, built from the host's events. Pure: the
+ * hook feeds events in, the dialog draws the result. Text from the run (the
+ * planner's lines and what it says) is shown as plain text, never markup.
+ */
+
+import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
+import type { PilotPhase } from '@flexcrew/core/services/flexPilot/session/pilotSession.js';
+import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
+import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
+import type { PilotHostEvent, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+
+/** How many lines of the run the panel keeps. */
+export const FLEX_PILOT_LOG_LIMIT = 200;
+
+export interface FlexPilotLogEntry {
+  id: number;
+  kind: 'line' | 'said';
+  text: string;
+  outcome?: string;
+  reason?: string;
+}
+
+export interface FlexPilotQuestion {
+  id: string;
+  summary: string;
+  reason: string;
+  expiresAt: number;
+}
+
+export interface FlexPilotPanel {
+  view: PilotView | null;
+  log: readonly FlexPilotLogEntry[];
+  questions: readonly FlexPilotQuestion[];
+  result: TaskResult | null;
+  nextId: number;
+}
+
+export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, nextId: 1 };
+
+function withEntry(panel: FlexPilotPanel, entry: Omit<FlexPilotLogEntry, 'id'>): FlexPilotPanel {
+  const log = [...panel.log, { ...entry, id: panel.nextId }].slice(-FLEX_PILOT_LOG_LIMIT);
+  return { ...panel, log, nextId: panel.nextId + 1 };
+}
+
+/** The panel after one host event. A new run (a new id) starts from an empty log. */
+export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): FlexPilotPanel {
+  switch (event.type) {
+    case 'state':
+      if (panel.view?.id !== event.view.id) return { ...EMPTY_PANEL, nextId: panel.nextId, view: event.view };
+      return { ...panel, view: event.view };
+    case 'line':
+      return withEntry(panel, { kind: 'line', text: event.line, outcome: event.outcome, reason: event.reason });
+    case 'said':
+      return withEntry(panel, { kind: 'said', text: event.text });
+    case 'confirm':
+      if (panel.questions.some((q) => q.id === event.id)) return panel;
+      return { ...panel, questions: [...panel.questions, { id: event.id, summary: event.summary, reason: event.reason, expiresAt: event.expiresAt }] };
+    case 'confirm-ended':
+      return { ...panel, questions: panel.questions.filter((q) => q.id !== event.id) };
+    case 'finished':
+      return { ...panel, result: event.result, questions: [] };
+    default:
+      return panel;
+  }
+}
+
+/** Whether a run is going on (the form is locked and Stop is offered). */
+export function isRunning(panel: FlexPilotPanel): boolean {
+  return panel.view !== null && panel.result === null;
+}
+
+export interface ModeChoice {
+  mode: PilotMode;
+  label: string;
+  description: string;
+}
+
+/** The four modes, worded for people who do not know the protocol. */
+export const MODE_CHOICES: readonly ModeChoice[] = [
+  { mode: 'background', label: 'In the background', description: 'Works in the app without taking over your mouse and keyboard.' },
+  { mode: 'drive', label: 'Take over', description: 'Moves your pointer and types for you. You allow it for one app.' },
+  { mode: 'guide', label: 'Show me', description: 'Points at what to do on screen; you click yourself.' },
+  { mode: 'dry-run', label: 'Plan only', description: 'Writes the steps it would take and does nothing.' },
+];
+
+const PHASE_LABELS: Readonly<Record<PilotPhase, string>> = {
+  idle: 'Ready',
+  listening: 'Listening',
+  thinking: 'Looking at the screen',
+  working: 'Working',
+  confirming: 'Waiting for you',
+  paused: 'Paused',
+  done: 'Finished',
+  error: 'Stopped by a problem',
+};
+
+export function phaseLabel(phase: PilotPhase): string {
+  return PHASE_LABELS[phase] ?? phase;
+}
+
+const OUTCOME_LABELS: Readonly<Record<string, string>> = {
+  dispatched: 'done',
+  shown: 'shown',
+  refused: 'refused',
+  denied: 'not allowed',
+  failed: 'failed',
+  rejected: 'not understood',
+  stopped: 'stopped',
+  uncertain: 'not sure it worked',
+};
+
+export function outcomeLabel(outcome: string | undefined): string {
+  return outcome ? OUTCOME_LABELS[outcome] ?? outcome : '';
+}
+
+const RESULT_LABELS: Readonly<Record<TaskResult['status'], string>> = {
+  done: 'Done',
+  asked: 'Flex Pilot has a question',
+  unverified: 'Finished, but it could not check the result',
+  denied: 'Ended: not allowed',
+  stuck: 'Ended: it got stuck',
+  max_turns: 'Ended: it took too many steps',
+  timeout: 'Ended: it took too long',
+  stopped: 'Stopped',
+  error: 'Ended by a problem',
+  refused: 'Refused',
+};
+
+/** One line for how a run ended. */
+export function resultLine(result: TaskResult): string {
+  const label = RESULT_LABELS[result.status] ?? result.status;
+  return result.summary ? `${label}: ${result.summary}` : label;
+}
+
+export interface FlexPilotForm {
+  task: string;
+  mode: PilotMode;
+  app: string;
+  driveConsent: boolean;
+}
+
+export const EMPTY_FORM: FlexPilotForm = { task: '', mode: 'background', app: '', driveConsent: false };
+
+/** The request the form describes. An empty app means the whole screen; consent travels only for Drive. */
+export function requestFromForm(form: FlexPilotForm): { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean } {
+  const app = form.app.trim() || null;
+  return { task: form.task.trim(), mode: form.mode, app, ...(form.mode === 'drive' ? { driveConsent: form.driveConsent } : {}) };
+}
+
+/** Why the form cannot start yet, or null. The host checks again; this only guides the user. */
+export function formProblem(form: FlexPilotForm): string | null {
+  return startRequestProblem(requestFromForm(form));
+}
+
+/** The form after a change. Changing the app or leaving Drive takes consent back: it is given for one app. */
+export function updateForm(form: FlexPilotForm, change: Partial<FlexPilotForm>): FlexPilotForm {
+  const next = { ...form, ...change };
+  if ((change.app !== undefined && change.app !== form.app) || (change.mode !== undefined && change.mode !== 'drive')) {
+    if (change.driveConsent === undefined) next.driveConsent = false;
+  }
+  return next;
+}

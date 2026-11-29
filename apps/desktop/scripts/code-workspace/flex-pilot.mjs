@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+
+/**
+ * The `flex-pilot` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
+ * The fixture's model cannot read images, so no run starts here: this checks the host's
+ * refusals and argument checks over real IPC, and the dialog from the command palette.
+ * Whole runs are covered by the core tests with a fake desktop bridge.
+ */
+export default async function flexPilot(t) {
+  const { api, clickButton, evaluate, shot, sleep, step, waitFor } = t;
+  assert.equal(await api('flexPilotState'), null, 'No run before one is started');
+
+  // The host checks everything the window sends.
+  assert.deepEqual(await api('flexPilotStart', null), { started: false, reason: 'invalid request' });
+  assert.deepEqual(await api('flexPilotStart', { task: '', mode: 'background' }), { started: false, reason: 'say what Flex Pilot should do' });
+  assert.deepEqual(await api('flexPilotStart', { task: 'x', mode: 'act' }), { started: false, reason: 'unknown mode' });
+  assert.match((await api('flexPilotStart', { task: 'x', mode: 'drive', app: 'Notes' })).reason, /allow it first/);
+  assert.deepEqual(await api('flexPilotStart', { task: 'x', mode: 'background', app: '1Password' }), {
+    started: false,
+    reason: 'Control of protected security/settings app "1Password" is blocked for safety.',
+  });
+  // A model that cannot see is refused before anything touches the screen.
+  assert.match((await api('flexPilotStart', { task: 'open the menu', mode: 'background' })).reason, /cannot see the screen/);
+  assert.equal(await api('flexPilotState'), null);
+  assert.equal(await api('flexPilotAnswer', 'q-1', 'yes'), 'invalid', 'Only a real boolean answers');
+  assert.equal(await api('flexPilotAnswer', 'q-1', true), 'unknown', 'No question is open');
+  await api('flexPilotStop');
+
+  // The dialog opens from the command palette and guides the form.
+  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
+  await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
+  await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'Flex Pilot'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(300);
+  assert.ok(await clickButton('Flex Pilot: do a task on this computer…') || await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"]')].find(e => e.textContent.includes('Flex Pilot')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
+  await waitFor(async () => evaluate(`!!document.querySelector('[aria-label="Flex Pilot"]')`), 'The Flex Pilot dialog did not open');
+  const startDisabled = () => evaluate(`[...document.querySelectorAll('[aria-label="Flex Pilot"] button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
+  assert.equal(await startDisabled(), true, 'Start waits for a task');
+  const setField = (label, value, tag = 'HTMLTextAreaElement') => evaluate(`(() => { const el = document.querySelector('[aria-label=${JSON.stringify(label)}]'); const set = Object.getOwnPropertyDescriptor(window.${tag}.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event(${JSON.stringify(tag === 'HTMLSelectElement' ? 'change' : 'input')}, { bubbles: true })); return true; })()`);
+  await setField('What should Flex Pilot do?', 'Open the File menu');
+  await waitFor(async () => (await startDisabled()) === false, 'Start is offered once there is a task');
+  await setField('How Flex Pilot may act', 'drive', 'HTMLSelectElement');
+  await waitFor(async () => evaluate(`document.body.innerText.includes('Let Flex Pilot move my pointer')`), 'Drive asks for consent');
+  assert.equal(await startDisabled(), true, 'Drive waits for consent');
+  await setField('How Flex Pilot may act', 'background', 'HTMLSelectElement');
+  await waitFor(async () => (await startDisabled()) === false, 'Leaving Drive offers Start again');
+  assert.ok(await clickButton('Start'), 'Start can be pressed');
+  await waitFor(async () => evaluate(`document.querySelector('[aria-label="Flex Pilot"] [role="alert"]')?.textContent.includes('cannot see the screen') ?? false`), 'The refusal is shown in the dialog');
+  await shot('flex-pilot-dialog');
+  await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
+  step('flex-pilot: the host refuses bad requests, protected apps and a model that cannot see; the dialog opens from the palette, asks consent before Drive and shows refusals');
+}

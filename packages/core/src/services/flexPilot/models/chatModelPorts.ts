@@ -8,8 +8,15 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { extractTextContent } from '../../../utils/messageContent.js';
+import { parseVoiceModelId, supportsVisionModel } from '../../voice/voiceModels.js';
 import type { DecisionModel } from '../decide/structuredDecider.js';
 import type { PlannerImage, PlannerModel } from '../planner/modelPlanner.js';
+
+/** Whether a `provider:model` id names a model that reads images; an unknown provider is assumed not to. */
+export function modelCanSee(modelId: string): boolean {
+  const { provider, name } = parseVoiceModelId(modelId);
+  return provider !== null && supportsVisionModel(provider, name);
+}
 
 type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 

@@ -564,6 +564,17 @@ const agentApi = {
     ipcRenderer.on('skill-recorder:result', sub);
     return () => ipcRenderer.removeListener('skill-recorder:result', sub);
   },
+  // Flex Pilot.
+  flexPilotState: () => ipcRenderer.invoke('flex-pilot:state'),
+  flexPilotStart: (request: { task: string; mode: string; app?: string | null; driveConsent?: boolean }) =>
+    ipcRenderer.invoke('flex-pilot:start', request),
+  flexPilotStop: () => ipcRenderer.invoke('flex-pilot:stop'),
+  flexPilotAnswer: (id: string, approved: boolean) => ipcRenderer.invoke('flex-pilot:answer', id, approved),
+  onFlexPilotEvent: (cb: (event: unknown) => void) => {
+    const sub = (_: unknown, event: unknown) => cb(event);
+    ipcRenderer.on('flex-pilot:event', sub);
+    return () => ipcRenderer.removeListener('flex-pilot:event', sub);
+  },
   // Chats working in the background.
   getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
   stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),

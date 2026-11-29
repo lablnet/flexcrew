@@ -90,6 +90,18 @@ describe('DesktopControlService with the device-wide lease', () => {
     expect(inputEvents()).toHaveLength(2);
   });
 
+  it('names a Flex Pilot run, not a chat, when the pilot holds the desktop', async () => {
+    const pilot = 'flex-pilot:3f9c';
+    const shot = await look(service, pilot);
+    await service.act(pilot, { action: 'click', screenshot_id: shot, x: 10, y: 10, focusMode: 'background' });
+    await expect(service.act('chat-b', { action: 'type', text: 'hi', focusMode: 'background' })).rejects.toThrow(/in use by Flex Pilot/);
+    // A chat named like the prefix alone is still a chat.
+    await service.stop(pilot);
+    const chatShot = await look(service, 'flex-pilot:');
+    await service.act('flex-pilot:', { action: 'click', screenshot_id: chatShot, x: 1, y: 1, focusMode: 'background' });
+    await expect(service.act('chat-b', { action: 'type', text: 'hi', focusMode: 'background' })).rejects.toThrow(/in use by another chat/);
+  });
+
   it('never runs queued input after Stop', async () => {
     const shot = await look(service, 'chat-a');
     const releaseFirst = native.hold('mouse_action');

@@ -15,15 +15,19 @@ import type {
   DesktopPermissionStatus,
   DesktopWindowInfo,
 } from '@flexcrew/core/types/desktopControl.js';
+import { isPilotOwnerId } from '@flexcrew/core/services/flexPilot/product.js';
 import { executeDesktopAct, type ResolvedTargetApp } from './actionExecutor.js';
 import { CaptureRegistry } from './captureRegistry.js';
 import { DesktopControlHud } from './desktopControlHud.js';
 import { EmergencyStopController } from './emergencyStop.js';
 import { NativeHelperClient } from './nativeHelperClient.js';
 
-/** The lease owner a chat's desktop tools act as. */
+/**
+ * The lease owner a caller acts as: a Flex Pilot run (its host-made
+ * `flex-pilot:` id), otherwise a chat's desktop tools.
+ */
 function chatOwner(sessionName: string): LeaseOwner {
-  return { id: sessionName, kind: 'chat' };
+  return { id: sessionName, kind: isPilotOwnerId(sessionName) ? 'pilot' : 'chat' };
 }
 
 export class DesktopControlService implements DesktopControlBridge {

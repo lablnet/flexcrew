@@ -13,6 +13,11 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
 
+type FlexPilotView = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotView;
+type FlexPilotStartResult = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotStartResult;
+type FlexPilotEvent = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotHostEvent;
+type PilotMode = import('@flexcrew/core/services/flexPilot/modes.js').PilotMode;
+
 /** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
 /**
  * Result of `agent:send-message`, resolved when the turn has finished. `started` is false only
@@ -526,6 +531,12 @@ export interface AgentApi {
   skillRecorderSave: (name: string, content: string) => Promise<import('./skillRecorder.js').SkillRecorderSave>;
   onSkillRecorderState: (cb: (view: import('./skillRecorder.js').SkillRecorderView) => void) => () => void;
   onSkillRecorderResult: (cb: (result: import('./skillRecorder.js').SkillRecorderResult) => void) => () => void;
+  /** Flex Pilot: one run at a time on this computer; every argument is re-checked by the host. */
+  flexPilotState: () => Promise<FlexPilotView | null>;
+  flexPilotStart: (request: { task: string; mode: PilotMode; app?: string | null; driveConsent?: boolean }) => Promise<FlexPilotStartResult>;
+  flexPilotStop: () => Promise<void>;
+  flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
+  onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
   /** Which chats are working, finished in the background, or waiting for the user. */
   getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
   /** Stop a chat's task by name (the open chat or one working in the background). */

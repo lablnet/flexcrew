@@ -60,7 +60,7 @@ function setup(
   const controller = new PilotController({
     bridge,
     platform: 'darwin',
-    planner,
+    planner: () => planner,
     evaluateApp: (target) => ({ status: opts.app?.(target.appName) ?? 'allowed', reason: `policy says ${opts.app?.(target.appName) ?? 'allowed'}` }) as AppAccessDecision,
     textRules: opts.confirmTyped ? (text) => (text.includes('rm') ? verdict('confirm', 'risky text') : null) : () => null,
     emit: (event) => events.push(event),
@@ -181,11 +181,21 @@ describe('the Flex Pilot controller', () => {
     expect(t.acts).toHaveLength(0);
   });
 
-  it('reports a planner that cannot see as an error, not a hang', async () => {
+  it('does not start without a planner model', () => {
+    const controller = new PilotController({
+      bridge: {} as never,
+      platform: 'darwin',
+      planner: () => null,
+      emit: () => undefined,
+      newId: () => 'x',
+    });
+    expect(controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'Flex Pilot needs a chat model; open a chat first' });
+  });
+
+  it('does not start with a planner that cannot see', () => {
     const t = setup(['click 1 1\n'], { vision: false });
-    t.controller.start({ task: 'x', mode: 'background' });
-    expect(await t.finished()).toMatchObject({ status: 'error' });
-    expect(t.acts).toHaveLength(0);
+    expect(t.controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'openai:gpt-5 cannot see the screen; choose a model that can' });
+    expect(t.controller.view()).toBeNull();
   });
 
   it('passes on what the planner says', async () => {

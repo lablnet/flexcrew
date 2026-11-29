@@ -64,12 +64,13 @@ export type PilotStartResult = { started: true; id: string } | { started: false;
 export interface PilotControllerDeps {
   bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'>;
   platform: DesktopPlatform;
-  planner: PlannerModel;
+  /** The planner model for a new run, resolved when it starts; null when none is set up. */
+  planner: () => PlannerModel | null;
   /** Risk and done checks; the offline word check when absent. */
   decider?: Decider;
   textRules?: TextRules;
-  /** The user's "allow any app" Desktop Control setting. */
-  allowAnyApp?: boolean;
+  /** The user's "allow any app" Desktop Control setting, read at every check so a change applies at once. */
+  allowAnyApp?: () => boolean;
   /** The app policy; the desktop tools' own one when absent. */
   evaluateApp?: (target: AppTargetDescriptor) => AppAccessDecision;
   overlay?: OverlayPort;
@@ -88,6 +89,8 @@ interface Run {
   owner: string;
   session: PilotSessionMachine;
   abort: AbortController;
+  /** The planner model chosen when the run started. */
+  model: PlannerModel;
   /** Settles when the run has ended and released the desktop. */
   done?: Promise<TaskResult>;
 }
@@ -126,12 +129,15 @@ export class PilotController {
       const decision = this.evaluateApp({ appName: app });
       if (decision.status === 'blocked') return { started: false, reason: decision.reason };
     }
+    const model = this.deps.planner();
+    if (!model) return { started: false, reason: `${PILOT_NAME} needs a chat model; open a chat first` };
+    if (!model.vision) return { started: false, reason: `${model.name} cannot see the screen; choose a model that can` };
     const id = this.deps.newId();
     const owner = pilotOwnerId(id);
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
     if (request.mode === 'drive' && request.driveConsent === true) session.dispatch({ type: 'consent', app, given: true });
     const abort = new AbortController();
-    const run: Run = { id, owner, session, abort };
+    const run: Run = { id, owner, session, abort, model };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -163,7 +169,7 @@ export class PilotController {
   }
 
   private evaluateApp(target: AppTargetDescriptor): AppAccessDecision {
-    return this.deps.evaluateApp ? this.deps.evaluateApp(target) : evaluateDesktopAppAccess(target, { allowAnyApp: this.deps.allowAnyApp === true });
+    return this.deps.evaluateApp ? this.deps.evaluateApp(target) : evaluateDesktopAppAccess(target, { allowAnyApp: this.deps.allowAnyApp?.() === true });
   }
 
   /** Ask the user to let this run control `app`: a question of its own, never a confirmation of an action. */
@@ -209,7 +215,7 @@ export class PilotController {
     const screen = new PilotScreen();
     const target = app ? { appName: app } : undefined;
     const mode = run.session.state.mode;
-    const planner = new ModelPlanner({ model: deps.planner, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
+    const planner = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
     const runner = new PlanRunner({
       planner,
       executor: new DesktopExecutor({

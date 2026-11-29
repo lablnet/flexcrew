@@ -1,4 +1,6 @@
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
+import type { PlannerModel } from '@flexcrew/core/services/flexPilot/planner/modelPlanner.js';
+import { chatPlannerModel, modelCanSee } from '@flexcrew/core/services/flexPilot/models/chatModelPorts.js';
 import { createDesktopWorkspaces } from './agentHost/workspaces.js';
 import { createDesktopSession } from './agentHost/session.js';
 import { createDesktopTurns } from './agentHost/turns.js';
@@ -1367,6 +1369,17 @@ export async function askOpenChatModel(content: Array<{ type: 'text'; text: stri
   if (!config) throw new Error('Open a chat first: the draft is written by its model.');
   const model = createChatModel({ ...config, stream: false });
   return extractTextContent((await model.invoke([{ role: 'user', content }])).content);
+}
+
+/**
+ * The open chat's model as Flex Pilot's planner, or null without an open
+ * chat. A model that cannot see is returned too: the controller refuses it
+ * with a reason the user can act on.
+ */
+export function openChatPilotModel(): PlannerModel | null {
+  const config = agentSession.config;
+  if (!config?.model) return null;
+  return chatPlannerModel(createChatModel({ ...config, stream: true }), config.model, modelCanSee(config.model));
 }
 
 /** The saved machine the open chat works on, or null for a chat on this computer. */

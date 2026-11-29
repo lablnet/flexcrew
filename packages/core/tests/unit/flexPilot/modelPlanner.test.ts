@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { DesktopCaptureResult } from '../../../src/types/desktopControl.js';
 import { ModelPlanner, PlannerCannotSee, type PlannerModel, type PlannerModelRequest, type PlanRequest } from '../../../src/services/flexPilot/index.js';
 import { pilotFrameImage, pilotFrameView, type PilotFrame } from '../../../src/services/flexPilot/desktop/index.js';
-import { chatDecisionModel, chatPlannerModel, messageParts } from '../../../src/services/flexPilot/models/chatModelPorts.js';
+import { chatDecisionModel, chatPlannerModel, messageParts, modelCanSee } from '../../../src/services/flexPilot/models/chatModelPorts.js';
 
 const signal = new AbortController().signal;
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -101,6 +101,15 @@ describe('the model planner', () => {
 });
 
 describe('Flex Pilot model ports on a chat model', () => {
+  it('knows which models can see the screen', () => {
+    expect(modelCanSee('openai:gpt-5')).toBe(true);
+    expect(modelCanSee('anthropic:claude-opus-5-5')).toBe(true);
+    expect(modelCanSee('google:gemini-3-flash')).toBe(true);
+    expect(modelCanSee('ollama:llama3')).toBe(false);
+    expect(modelCanSee('gpt-5')).toBe(false);
+    expect(modelCanSee('madeup:vision-model')).toBe(false);
+  });
+
   it('builds the user message as text, then each labelled picture', () => {
     expect(messageParts('hi', [{ dataUrl: PNG, label: 'Screenshot:' }])).toEqual([
       { type: 'text', text: 'hi' },

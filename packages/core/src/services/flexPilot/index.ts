@@ -1,6 +1,8 @@
 /**
  * Flex Pilot: voice and screen desktop assistance (core rules only).
- * Hosts import from here; nothing in this folder touches the OS.
+ * Hosts import from here; nothing in this folder touches the OS. The
+ * adapters onto the desktop-control bridge use Node and are imported from
+ * `./desktop/index.js` directly, so this barrel stays loadable anywhere.
  */
 
 export * from './modes.js';

@@ -2,9 +2,30 @@
 
 Target: Freefall commit `4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee`, inspected locally on 17 December 2026, plus OpenAI Skydive's publicly described behavior (rows S01–S10). See the [implementation plan](flex-pilot-plan.md) and the [extracted contracts](flex-pilot-reference-surface.json), which `scripts/pilot-reference-surface.py` generates from the pinned checkout.
 
-All rows are **required** and currently **planned**, with no implementation or test evidence claimed. Record state as planned, implementing, blocked or verified; verified requires linked implementation and executable evidence. Add rows when the source audit discovers additional reachable behavior. Experimental implementations are included, with their reference availability/limitations preserved. Source TODOs do not become invented capabilities.
+All rows are **required**. Rows listed under [Progress](#progress) have work started on branch `feat/flex-pilot`; every other row is **planned**, with no implementation or test evidence claimed. No row is verified yet. Record state as planned, implementing, blocked or verified; verified requires linked implementation and executable evidence. Add rows when the source audit discovers additional reachable behavior. Experimental implementations are included, with their reference availability/limitations preserved. Source TODOs do not become invented capabilities.
 
 Reference paths below are relative to the Freefall checkout. Test descriptions are requirements for FlexCrew, not statements that tests have already run.
+
+## Progress
+
+State as of 17 December 2026. Core paths are under `packages/core/src/services/flexPilot/`, tests under `packages/core/tests/unit/flexPilot/`. "Implementing" means code and unit tests exist; nothing here has been checked against the reference on a real desktop, so no row is verified.
+
+| ID | State | Implementation | Evidence | Still missing |
+|---|---|---|---|---|
+| P06 | implementing | `grammar/` (line grammar, keys, limits, 0–1000 grid), `desktop/desktopSteps.ts`, `desktop/desktopExecutor.ts` | `grammar.test.ts` (vectors ported from the reference), `desktopExecutor.test.ts` | Clicking while a key is held is refused rather than performed; a held-mouse freehand path is posted as drag segments; element actions need an accessibility ref in the element table, which nothing builds from `inspect` yet |
+| P07 | implementing | `grammar/links.ts` (`open` link and TLD rules) | link vectors in `grammar.test.ts` | `open` and `copy` need host ports the desktop host does not supply yet, so they fail with a reason |
+| P08 | implementing | `modes.ts`, `session/pilotSession.ts`, `session/startRequest.ts`, `desktop/pilotController.ts` | `pilotSession`, `pilotController` tests; real-app group `flex-pilot` | Background pointer invariance not checked on a real desktop |
+| P10 | implementing | Stop in `PilotController` (abort, questions end as no, lease released); desktop lease generations | `pilotController.test.ts`, `desktopLease.test.ts` | Double Esc, single Esc and takeover are not wired to Flex Pilot |
+| P11 | implementing | `planner/planRunner.ts`, `planner/taskRunner.ts` (feedback, replan, notes, limits, done check through the decider) | `planRunner`, `taskRunner` tests | Delayed-change waiting is bounded by turn limits only |
+| P12 | implementing | `planner/streamGuard.ts`; the plan runner runs each line as it streams | `streamGuard`, `planRunner` tests | — |
+| P13 | implementing | `instant/instantCommands.ts` | `instant.test.ts` (reference vectors) | Not used by desktop runs yet |
+| P14 | implementing | `safety/` (key rules, risk words, fast path, risk scorer, gate, typed-text rules in `safety/text/`, confirmation broker with expiry); `desktop/appAccess.ts` applies the desktop app policy to every action | gate fixtures from `scripts/pilot-gate-fixture.py`; `safetyRules`, `riskWords`, `textRules`, `safetyGate`, `confirmations`, `pilotController` tests | Owner-controlled safety settings and the countdown UI |
+| P22 | implementing | `planner/modelPlanner.ts` on any configured chat model that can see (`models/chatModelPorts.ts`) | `modelPlanner.test.ts` | The reference's per-provider backends and aliases are not ported; Flex Pilot uses the open chat's model |
+| P24 | implementing | `decide/` (typed questions, local and structured deciders, registry) | `decide.test.ts` | OpenAI Decisions, TypeSafe/Jev and Nemotron are refused as unavailable; the answer token limit is not applied |
+| P27 | implementing | Desktop dialog from the command palette (`FlexPilotDialog`, `useFlexPilot`, `lib/flexPilot.ts`) | `lib/flexPilot.test.ts`; real-app group `flex-pilot` | Tray/menu-bar popover |
+| P29 | implementing | `grammar/draw.ts`, `guide/drawBudget.ts`; prompt sections in `prompts/flexPilot/plannerPrompt.ts` | `draw.test.ts`, `plannerPrompt.test.ts` | The desktop host supplies no drawing overlay, so drawing is not offered to the model there |
+| P45 | implementing | `timing/actionClocks.ts`, `utils/stats/latency.ts` | `actionClocks` tests | Desktop runs do not record clocks yet |
+| S06 | implementing | The gate: deterministic denial is final, the model risk check can only add a question, a malformed answer asks | `safetyGate`, `decide` tests | — |
 
 ## Runtime, observation and execution
 

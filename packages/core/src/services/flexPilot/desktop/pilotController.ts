@@ -245,7 +245,6 @@ export class PilotController {
     const clock = createSessionClock(deps.monotonicMs);
     // When each frame was seen, so the observation clock can count from it.
     const seenAt = new WeakMap<object, number>();
-    const observer = new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target });
     // One app policy per run: what it allowed is remembered for the run, for every kind of action.
     const access = new PilotAppAccess({
       bridge: deps.bridge,
@@ -253,6 +252,7 @@ export class PilotController {
       evaluate: (t) => this.evaluateApp(t),
       approve: (app, reason) => this.approveApp(run, app, reason),
     });
+    const observer = new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target, access });
     const runner = new PlanRunner({
       planner,
       clock,

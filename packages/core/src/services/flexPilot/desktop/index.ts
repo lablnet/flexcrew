@@ -7,3 +7,5 @@ export * from './desktopExecutor.js';
 export * from './desktopObserver.js';
 export * from './appAccess.js';
 export * from './pilotController.js';
+export * from './elementTable.js';
+export * from './openTargets.js';

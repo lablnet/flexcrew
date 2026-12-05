@@ -30,6 +30,11 @@ export function gridToPixel(value: number, size: number): number {
   return Math.max(0, Math.min(size - 1, Math.trunc((v / GRID) * size)));
 }
 
+/** Screenshot pixels -> the 0-1000 grid, for telling a grid model where something is. */
+export function pixelToGrid(value: number, size: number): number {
+  return Math.round((value * GRID) / Math.max(1, size));
+}
+
 /** A width or height on the grid -> pixels, at least 1. */
 export function gridLengthToPixels(value: number, size: number): number {
   return Math.max(1, Math.round((Math.max(0, Math.min(GRID, value)) / GRID) * size));

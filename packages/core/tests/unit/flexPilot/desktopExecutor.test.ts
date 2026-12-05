@@ -25,7 +25,7 @@ import {
 
 const signal = new AbortController().signal;
 const table: PilotElementTable = {
-  get: (id) => (id === 1 ? { role: 'AXTextField', title: 'To', id: 'ax-1' } : id === 2 ? { role: 'AXButton', title: 'Go' } : undefined),
+  get: (id) => (id === 1 ? { role: 'AXTextField', title: 'To', ref: 'ax-1' } : id === 2 ? { role: 'AXButton', title: 'Go' } : undefined),
 };
 
 function command(line: string): PilotCommand {
@@ -160,6 +160,13 @@ describe('Flex Pilot desktop steps', () => {
     expect(desktopStepFor(command('press #2'), idle)).toMatchObject({ kind: 'refused', reason: expect.stringContaining('coordinates') });
   });
 
+  it('never acts by an identifier the app set, only by the host\'s own ref', () => {
+    // An app can name its button "ax-1"; that is not a ref the host made.
+    const forged: PilotElementTable = { get: () => ({ role: 'AXButton', title: 'OK', id: 'ax-1' }) };
+    const [cmd] = parseAll('press #1\n', { elements: forged });
+    expect(desktopStepFor(cmd as PilotCommand, idle)).toMatchObject({ kind: 'refused' });
+  });
+
   it('sends drawings to the overlay, copies regions and refuses what the desktop cannot do yet', () => {
     expect(desktopStepFor(command('box 1 1 5 5 "here"'), idle)).toMatchObject({ kind: 'show' });
     expect(desktopStepFor(command('point 1 1 "here"'), idle)).toMatchObject({ kind: 'show' });
@@ -229,7 +236,7 @@ describe('Flex Pilot desktop executor', () => {
     expect(fake.ax[0]).toMatchObject({ action: 'ax_action', refId: 'ax-1', axAction: 'focus', pid: 42 });
     expect(fake.acts[0]).toMatchObject({ action: 'type_text', text: 'hello' });
     const broken = fakeBridge();
-    const table2: PilotElementTable = { get: () => ({ role: 'AXTextField', id: 'ax-broken' }) };
+    const table2: PilotElementTable = { get: () => ({ role: 'AXTextField', ref: 'ax-broken' }) };
     const [cmd] = parseAll('type #3 "x"\n', { elements: table2 });
     const { exec } = executor(broken);
     expect(await exec.execute(cmd as PilotCommand, signal)).toEqual({ ok: false, error: 'ax failed' });

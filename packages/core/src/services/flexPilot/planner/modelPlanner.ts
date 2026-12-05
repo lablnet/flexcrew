@@ -12,6 +12,7 @@ import { coordinateSpaceForModel, type CoordinateSpace, type LineParserOptions }
 import type { PlannerPort, PlanRequest } from './planRunner.js';
 import type { StreamChunk } from './streamGuard.js';
 import { buildTurnContext } from './turnContext.js';
+import { elementLines, type PilotElements } from '../desktop/elementTable.js';
 
 /** One picture for the model, with what it shows. */
 export interface PlannerImage {
@@ -38,6 +39,8 @@ export interface FrameView {
   width: number;
   height: number;
   images: readonly PlannerImage[];
+  /** The numbered controls on this screenshot, when the host read them. */
+  elements?: PilotElements;
 }
 
 export interface ModelPlannerDeps {
@@ -71,7 +74,7 @@ export class ModelPlanner implements PlannerPort {
   /** Line parser options for a turn: the frame's size, this model's space, the platform. */
   parserOptions(request: PlanRequest): LineParserOptions {
     const view = this.deps.view(request.frame);
-    return { width: view?.width, height: view?.height, space: view ? this.space : 'pixels', platform: this.deps.platform };
+    return { width: view?.width, height: view?.height, space: view ? this.space : 'pixels', platform: this.deps.platform, elements: view?.elements };
   }
 
   async *plan(request: PlanRequest, signal: AbortSignal): AsyncIterable<StreamChunk> {
@@ -92,6 +95,7 @@ export class ModelPlanner implements PlannerPort {
       confirmed: request.confirmed,
       feedback: request.feedback,
       notes: request.notes,
+      elements: view.elements ? { lines: elementLines(view.elements, view, grid), truncated: view.elements.truncated } : undefined,
     });
     yield* model.stream({ system, text, images: view.images }, signal);
   }

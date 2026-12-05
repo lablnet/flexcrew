@@ -22,7 +22,7 @@ export type ActStep = Omit<DesktopActRequest, 'screenshot_id' | 'focusMode' | 'p
 export type DesktopStep =
   | { kind: 'act'; request: ActStep }
   /** An accessibility action on an element; `typeAfter` types into it once focused. */
-  | { kind: 'ax'; refId: string; action: 'press' | 'focus'; typeAfter?: string }
+  | { kind: 'ax'; refId: string; action: 'press' | 'focus'; typeAfter?: string; table?: string }
   | { kind: 'sleep'; ms: number }
   | { kind: 'inspect'; region: Rect }
   | { kind: 'hold_key'; key: string }
@@ -123,11 +123,12 @@ export function desktopStepFor(command: PilotCommand, ctx: StepContext): Desktop
     case 'el_press':
     case 'el_focus':
     case 'el_type': {
-      const ref = command.args.element.id;
+      const ref = command.args.element.ref;
       if (!ref) return refused('that element cannot be reached directly; use its coordinates');
+      const table = command.args.table !== undefined ? { table: command.args.table } : {};
       // Typing goes in as keystrokes, as `type` does: setting the value would replace what is there.
-      if (command.verb === 'el_type') return { kind: 'ax', refId: ref, action: 'focus', typeAfter: command.args.text };
-      return { kind: 'ax', refId: ref, action: command.verb === 'el_press' ? 'press' : 'focus' };
+      if (command.verb === 'el_type') return { kind: 'ax', refId: ref, action: 'focus', typeAfter: command.args.text, ...table };
+      return { kind: 'ax', refId: ref, action: command.verb === 'el_press' ? 'press' : 'focus', ...table };
     }
     case 'draw':
     case 'point_at':

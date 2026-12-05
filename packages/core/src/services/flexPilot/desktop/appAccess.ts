@@ -34,24 +34,37 @@ export class PilotAppAccess {
 
   /** Null when an action on this screenshot or target may go ahead, otherwise why not. */
   async refusal(where: { screenshotId?: string; target?: PilotTarget }, signal: AbortSignal): Promise<string | null> {
-    const { bridge, owner } = this.deps;
-    const resolved = await bridge.resolveTargetApp({
-      screenshot_id: where.screenshotId,
-      sessionName: owner,
-      appName: where.target?.appName,
-      pid: where.target?.pid,
-      windowId: where.target?.windowId,
-    });
-    const appName = resolved?.appName || where.target?.appName || 'Desktop';
-    const app = { appName, appId: resolved?.appId || appName };
+    const app = await this.resolve(where);
     const decision = this.evaluate(app);
     if (decision.status === 'blocked') return decision.reason;
     if (decision.status === 'allowed') return null;
     const key = app.appId.toLowerCase();
     if (this.approved.has(key)) return null;
-    if (!this.deps.approve) return `${appName} is not allowed for desktop control yet; allow it in Settings first`;
-    if (!(await this.deps.approve(app, decision.reason, signal))) return `you did not allow control of ${appName}`;
+    if (!this.deps.approve) return `${app.appName} is not allowed for desktop control yet; allow it in Settings first`;
+    if (!(await this.deps.approve(app, decision.reason, signal))) return `you did not allow control of ${app.appName}`;
     this.approved.add(key);
     return null;
+  }
+
+  /**
+   * Whether the run may already act in this app, without asking: allowed by the policy or approved
+   * earlier in this run. Used to decide whether to read the app's controls before any action.
+   */
+  async permits(where: { screenshotId?: string; target?: PilotTarget }): Promise<boolean> {
+    const app = await this.resolve(where);
+    const decision = this.evaluate(app);
+    return decision.status === 'allowed' || (decision.status !== 'blocked' && this.approved.has(app.appId.toLowerCase()));
+  }
+
+  private async resolve(where: { screenshotId?: string; target?: PilotTarget }): Promise<{ appName: string; appId: string }> {
+    const resolved = await this.deps.bridge.resolveTargetApp({
+      screenshot_id: where.screenshotId,
+      sessionName: this.deps.owner,
+      appName: where.target?.appName,
+      pid: where.target?.pid,
+      windowId: where.target?.windowId,
+    });
+    const appName = resolved?.appName || where.target?.appName || 'Desktop';
+    return { appName, appId: resolved?.appId || appName };
   }
 }

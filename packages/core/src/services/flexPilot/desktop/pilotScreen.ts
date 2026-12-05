@@ -9,11 +9,14 @@ import type { DesktopCaptureResult } from '../../../types/desktopControl.js';
 import type { Rect } from '../grammar/types.js';
 import type { FrameView, PlannerImage } from '../planner/modelPlanner.js';
 import type { StepContext } from './desktopSteps.js';
+import type { PilotElements } from './elementTable.js';
 
 /** A look at the screen as the planner gets it: the screenshot and, after `inspect`, a zoom of part of it. */
 export interface PilotFrame {
   capture: DesktopCaptureResult;
   zoom?: DesktopCaptureResult;
+  /** The run's app's numbered controls on this screenshot, when they could be read. */
+  elements?: PilotElements;
 }
 
 function isPilotFrame(frame: unknown): frame is PilotFrame {
@@ -32,7 +35,7 @@ export function pilotFrameView(frame: unknown): FrameView | null {
   const { capture, zoom } = frame;
   const images: PlannerImage[] = [{ dataUrl: capture.dataUrl, label: 'Screenshot:' }];
   if (zoom) images.push({ dataUrl: zoom.dataUrl, label: 'Zoom of the region you inspected (its coordinates are not screenshot coordinates):' });
-  return { width: capture.imageWidth, height: capture.imageHeight, images };
+  return { width: capture.imageWidth, height: capture.imageHeight, images, ...(frame.elements ? { elements: frame.elements } : {}) };
 }
 
 export class PilotScreen {

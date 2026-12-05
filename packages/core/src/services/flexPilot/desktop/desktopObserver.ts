@@ -11,13 +11,20 @@ import type { DesktopBounds, DesktopCaptureResult, DesktopControlBridge } from '
 import type { Rect } from '../grammar/types.js';
 import type { Observation, ObservationPort } from '../planner/taskRunner.js';
 import type { PilotFrame, PilotScreen } from './pilotScreen.js';
+import type { PilotAppAccess } from './appAccess.js';
+import { elementsFromTree, type PilotElements } from './elementTable.js';
+
+/** Most tree nodes read per look; the table keeps the actionable ones. */
+const TREE_NODES = 600;
 
 export interface DesktopObserverDeps {
-  bridge: Pick<DesktopControlBridge, 'observe'>;
+  bridge: Pick<DesktopControlBridge, 'observe'> & Partial<Pick<DesktopControlBridge, 'accessibility'>>;
   owner: string;
   screen: PilotScreen;
   /** The app window to look at; the whole display when absent. */
-  target?: { appName?: string; windowId?: string };
+  target?: { appName?: string; windowId?: string; pid?: number };
+  /** Reads the app's controls only where the run may already act; without it none are read. */
+  access?: Pick<PilotAppAccess, 'permits'>;
   displayId?: string;
 }
 
@@ -48,7 +55,28 @@ export class DesktopObserver implements ObservationPort {
     if (this.lastImage !== null && digest !== this.lastImage) this.changes++;
     this.lastImage = digest;
     screen.observed(capture);
-    return { frame: { capture, zoom: await this.zoom(capture, signal) }, changes: this.changes };
+    const elements = await this.elements(capture, signal);
+    return { frame: { capture, zoom: await this.zoom(capture, signal), ...(elements ? { elements } : {}) }, changes: this.changes };
+  }
+
+  /**
+   * The numbered controls of the run's app, for `press #N`. Only for a run aimed at an app the
+   * run may already act in (never asking here); a tree that cannot be read is left out.
+   */
+  private async elements(capture: DesktopCaptureResult, signal: AbortSignal): Promise<PilotElements | undefined> {
+    const { bridge, owner, target, access } = this.deps;
+    if (!bridge.accessibility || !access || !(target?.appName || target?.pid)) return undefined;
+    try {
+      if (!(await access.permits({ screenshotId: capture.screenshot_id, target }))) return undefined;
+      const tree = await bridge.accessibility(
+        owner,
+        { action: 'inspect_tree', pid: target.pid, windowId: target.windowId ?? capture.window?.windowId, appName: target.appName, maxNodes: TREE_NODES },
+        signal,
+      );
+      return 'nodes' in tree ? elementsFromTree(tree, capture) : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** The zoom an `inspect` asked for; a zoom that cannot be taken is left out, not an error. */

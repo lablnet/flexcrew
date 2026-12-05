@@ -43,6 +43,9 @@ describe('Flex Pilot turn context', () => {
     expect(close - open).toBe(3);
     expect(lines.filter((l) => l === PAGE_CONTENT_CLOSE)).toHaveLength(1);
     expect(lines.some((l) => l.startsWith('Mode: drive'))).toBe(false);
+    // The number stays, so the planner can write press #1.
+    expect(lines).toContain('#1 AXButton "Send" @ 10 20');
+    expect(lines.filter((l) => l.startsWith('#2 '))).toHaveLength(1);
   });
 
   it('says when the element table is cut, and cuts it itself', () => {

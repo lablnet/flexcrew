@@ -45,6 +45,11 @@ export interface PilotElement {
   /** What the client reports around the focused element. */
   context?: string;
   enabled?: boolean;
+  /**
+   * The host's own reference for acting on the element (an accessibility ref it made). Never
+   * taken from the app: `id` is the app's identifier, which an app can set to anything.
+   */
+  ref?: string;
 }
 
 /** The element table the model was shown this turn. */

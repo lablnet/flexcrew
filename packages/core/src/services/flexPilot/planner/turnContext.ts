@@ -14,7 +14,7 @@
 import { untrustedPageContent } from '../../agent/untrustedContent.js';
 import { plainLine } from '../../../utils/text/plainLine.js';
 import { PILOT_NAME } from '../product.js';
-import { GRID } from '../grammar/lineParser.js';
+import { pixelToGrid } from '../grammar/lineParser.js';
 import type { PilotMode } from '../modes.js';
 
 /** How many of each list the model sees: the latest ones. */
@@ -75,8 +75,16 @@ function latest(values: readonly string[] | undefined, count: number): string[] 
     .filter(Boolean);
 }
 
-function toGrid(value: number, size: number): number {
-  return Math.round((value * GRID) / Math.max(1, size));
+/**
+ * One element line, made one plain line. The `#N` the host put in front is kept (plainLine would
+ * drop a leading "#" as a heading marker, and the planner needs it to write `press #N`); only the
+ * app text after it is cleaned.
+ */
+function elementLine(line: string): string {
+  const m = /^#(\d{1,4}) ([\s\S]*)$/.exec(line);
+  if (!m) return plainLine(line, CONTEXT_LIMITS.lineChars);
+  const head = `#${m[1]} `;
+  return head + plainLine(m[2], CONTEXT_LIMITS.lineChars - head.length);
 }
 
 /** The turn's user message. */
@@ -107,10 +115,10 @@ export function buildTurnContext(input: TurnContextInput): string {
   lines.push(`Screenshot: ${width}x${height} px${display}${grid ? '; write every X Y on the 0-1000 grid' : ''}`);
   if (input.cursor && Number.isFinite(input.cursor.x) && Number.isFinite(input.cursor.y)) {
     const { x, y } = input.cursor;
-    lines.push(`Cursor at: ${grid ? `${toGrid(x, width)} ${toGrid(y, height)}` : `${Math.round(x)} ${Math.round(y)}`}`);
+    lines.push(`Cursor at: ${grid ? `${pixelToGrid(x, width)} ${pixelToGrid(y, height)}` : `${Math.round(x)} ${Math.round(y)}`}`);
   }
 
-  const elements = (input.elements?.lines ?? []).slice(0, CONTEXT_LIMITS.elements).map((l) => plainLine(l, CONTEXT_LIMITS.lineChars));
+  const elements = (input.elements?.lines ?? []).slice(0, CONTEXT_LIMITS.elements).map(elementLine);
   if (elements.length) {
     const more = input.elements?.truncated || (input.elements?.lines.length ?? 0) > elements.length ? ', more not listed' : '';
     lines.push(untrustedPageContent(`Elements (accessibility; @ = centre in ${grid ? '0-1000 grid' : 'px'}${more}):`, elements.join('\n')));

@@ -79,6 +79,8 @@ export class DesktopExecutor implements ExecutorPort {
         case 'act':
           return await this.act(step.request, signal);
         case 'ax':
+          // A line written for an earlier look names an element that may have moved or gone.
+          if (step.table !== undefined && step.table !== screen.latest?.screenshot_id) return fail('that element table is out of date; look again');
           return await this.accessibility(step.refId, step.action, step.typeAfter, signal);
         case 'sleep':
           await this.sleep(step.ms, signal);

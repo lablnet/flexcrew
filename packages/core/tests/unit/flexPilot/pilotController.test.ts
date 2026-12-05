@@ -281,4 +281,24 @@ describe('the Flex Pilot controller', () => {
     expect(await t.finished()).toMatchObject({ status: 'denied', summary: 'policy says blocked' });
     expect(t.opened).toEqual([]);
   });
+
+  it('repeats the last scroll for "again" in the next task, without asking the model', async () => {
+    let asked = 0;
+    const replies = ['scroll 10 10 0 300\n', 'done "ok"\n'];
+    const t = setup((_signal) => (async function* () {
+      yield replies[asked++] ?? 'say "nothing left"\n';
+    })());
+    t.controller.start({ task: 'look further down the page', mode: 'background' });
+    await t.finished();
+    const first = t.acts.filter((a) => a.req.action === 'scroll');
+    expect(first).toHaveLength(1);
+    t.events.length = 0;
+    const before = asked;
+    t.controller.start({ task: 'again', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    const scrolls = t.acts.filter((a) => a.req.action === 'scroll');
+    expect(scrolls).toHaveLength(2);
+    expect(scrolls[1]!.req).toMatchObject({ delta_x: first[0]!.req.delta_x, delta_y: first[0]!.req.delta_y });
+    expect(asked).toBe(before);
+  });
 });

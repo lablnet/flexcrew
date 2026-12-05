@@ -30,6 +30,7 @@ import { SafetyGate } from '../safety/safetyGate.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
 import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
+import type { LastScroll } from '../instant/instantCommands.js';
 import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor, type OverlayPort } from './desktopExecutor.js';
@@ -108,10 +109,14 @@ interface Run {
 export class PilotController {
   private run: Run | null = null;
   private readonly broker: ConfirmationBroker;
+  private readonly now: () => number;
+  /** The last scroll that ran, in any task; "again" in the next one repeats it. */
+  private lastScroll: LastScroll | null = null;
 
   constructor(private readonly deps: PilotControllerDeps) {
+    this.now = deps.now ?? Date.now;
     this.broker = new ConfirmationBroker({
-      now: deps.now ?? Date.now,
+      now: this.now,
       newId: deps.newId,
       setTimer: deps.setTimer ?? ((run, ms) => setTimeout(run, ms)),
       clearTimer: deps.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>)),
@@ -229,7 +234,14 @@ export class PilotController {
     const target = app ? { appName: app } : undefined;
     const mode = run.session.state.mode;
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
-    const planner = new InstantPlanner({ fallback: model, platform: deps.platform, app, size: pilotFrameView });
+    const planner = new InstantPlanner({
+      fallback: model,
+      platform: deps.platform,
+      app,
+      size: pilotFrameView,
+      lastScroll: () => this.lastScroll,
+      now: this.now,
+    });
     const clock = createSessionClock(deps.monotonicMs);
     // When each frame was seen, so the observation clock can count from it.
     const seenAt = new WeakMap<object, number>();
@@ -289,6 +301,10 @@ export class PilotController {
     if (event.type === 'message') {
       if (event.command.verb === 'say') this.deps.emit({ type: 'said', text: event.command.args.text });
       return;
+    }
+    // A scroll that ran is what "again" repeats in the next task.
+    if (event.outcome === 'dispatched' && event.command.verb === 'scroll') {
+      this.lastScroll = { at: this.now(), dx: event.command.args.dx, dy: event.command.args.dy };
     }
     this.deps.emit({ type: 'line', line: event.command.raw, outcome: event.outcome, reason: event.error || event.verdict?.reason || undefined });
   }

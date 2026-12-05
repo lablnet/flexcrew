@@ -10,7 +10,7 @@
 import type { DesktopPlatform } from '../../../types/desktopControl.js';
 import type { LineParserOptions } from '../grammar/lineParser.js';
 import { quote } from '../grammar/text.js';
-import { matchInstant, planInstant } from '../instant/instantCommands.js';
+import { matchInstant, planInstant, type LastScroll } from '../instant/instantCommands.js';
 import type { PlannerPort, PlanRequest } from './planRunner.js';
 import type { StreamChunk } from './streamGuard.js';
 
@@ -26,6 +26,9 @@ export interface InstantPlannerDeps {
   app: string | null;
   /** The frame's size in the pixels instant lines are written in; null without a frame. */
   size(frame: unknown): { width: number; height: number } | null;
+  /** The last scroll on this computer and the time now, so "again" repeats it. */
+  lastScroll?: () => LastScroll | null;
+  now?: () => number;
 }
 
 export class InstantPlanner implements ParsingPlanner {
@@ -57,7 +60,12 @@ export class InstantPlanner implements ParsingPlanner {
   private decide(request: PlanRequest): readonly string[] | null {
     // Only the user's first words: later turns follow feedback the phrase cannot answer.
     if ((request.turn ?? 1) !== 1) return null;
-    const intent = matchInstant(request.task, { platform: this.deps.platform, app: this.deps.app });
+    const intent = matchInstant(request.task, {
+      platform: this.deps.platform,
+      app: this.deps.app,
+      lastScroll: this.deps.lastScroll?.() ?? null,
+      now: this.deps.now?.(),
+    });
     if (!intent) return null;
     const size = this.deps.size(request.frame);
     if (!size) return null;

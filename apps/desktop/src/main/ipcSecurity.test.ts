@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted } = await import('./ipcSecurity.js');
+const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, isSenderPageTrusted } = await import('./ipcSecurity.js');
+const { REGION_OVERLAY_URL } = await import('./capture/regionOverlayPage.js');
 
 /** Channels a preload file invokes, read from its source. */
 function invokedChannels(file: string): string[] {
@@ -53,5 +54,31 @@ describe('isFrameUrlTrusted', () => {
     expect(isFrameUrlTrusted('file:///app/out/renderer/index.html')).toBe(true);
     expect(isFrameUrlTrusted('http://localhost:5173/', 'http://localhost:5173')).toBe(true);
     for (const url of [undefined, '', 'https://evil.example/', 'about:blank', 'http://localhost:5173/']) expect(isFrameUrlTrusted(url)).toBe(false);
+  });
+});
+
+describe('isSenderPageTrusted', () => {
+  const dev = 'http://localhost:5173';
+
+  it('trusts the screenshot overlay only on its own fixed page', () => {
+    expect(isSenderPageTrusted('capture', REGION_OVERLAY_URL)).toBe(true);
+    expect(isSenderPageTrusted('capture', REGION_OVERLAY_URL, dev)).toBe(true);
+    const otherData = `data:text/html;charset=utf-8,${encodeURIComponent('<script>window.captureOverlay.done({x:0,y:0,width:9,height:9})</script>')}`;
+    for (const url of [undefined, '', otherData, `${REGION_OVERLAY_URL}x`, REGION_OVERLAY_URL.slice(0, -1), 'about:blank', 'file:///app/out/renderer/index.html', `${dev}/`, 'https://evil.example/']) {
+      expect(isSenderPageTrusted('capture', url, dev)).toBe(false);
+    }
+  });
+
+  it('never trusts a data: page in any other scope, not even the overlay page', () => {
+    for (const scope of ['application', 'crew', 'chat-window'] as const) {
+      expect(isSenderPageTrusted(scope, REGION_OVERLAY_URL, dev)).toBe(false);
+      expect(isSenderPageTrusted(scope, 'data:text/html,hi', dev)).toBe(false);
+      expect(isSenderPageTrusted(scope, 'file:///app/out/renderer/index.html')).toBe(true);
+      expect(isSenderPageTrusted(scope, `${dev}/crew.html`, dev)).toBe(true);
+    }
+  });
+
+  it('an unknown sender is trusted on no page', () => {
+    for (const url of [REGION_OVERLAY_URL, 'file:///app/out/renderer/index.html']) expect(isSenderPageTrusted(null, url)).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ function capture(n: number): DesktopCaptureResult {
 
 function setup(
   replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>),
-  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status'] } = {},
+  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
@@ -57,7 +57,15 @@ function setup(
           })(),
   };
   let ids = 0;
+  const opened: unknown[][] = [];
   const controller = new PilotController({
+    opener: opts.opener
+      ? {
+          openLink: async (url) => void opened.push(['link', url]),
+          openFolder: async (folder) => void opened.push(['folder', folder]),
+          openApp: async (name, options) => void opened.push(['app', name, options]),
+        }
+      : undefined,
     bridge,
     platform: 'darwin',
     planner: () => planner,
@@ -84,7 +92,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation };
+  return { controller, acts, stopped, events, finished, confirmation, opened };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -254,5 +262,23 @@ describe('the Flex Pilot controller', () => {
     expect(await t.finished()).toMatchObject({ status: 'done', summary: 'scroll down', commands: 1 });
     expect(asked).toBe(0);
     expect(t.acts.map((a) => a.req.action)).toEqual(['scroll']);
+  });
+
+  it('opens an app through the app policy, keeping the user\'s app in front in the background', async () => {
+    const t = setup(['open "Notes"\nopen "Downloads"\n', 'done "ok"\n'], { opener: true });
+    t.controller.start({ task: 'show me my notes and downloads', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.opened).toEqual([['app', 'Notes', { background: true }], ['folder', 'downloads']]);
+    const drive = setup(['open "Notes"\n', 'done "ok"\n'], { opener: true });
+    drive.controller.start({ task: 'show me my notes', mode: 'drive', app: 'Notes', driveConsent: true });
+    await drive.finished();
+    expect(drive.opened).toEqual([['app', 'Notes', { background: false }]]);
+  });
+
+  it('never opens a protected app, and ends the task', async () => {
+    const t = setup(['open "1Password"\n', 'done "ok"\n'], { opener: true, app: (name) => (name === '1Password' ? 'blocked' : 'allowed') });
+    t.controller.start({ task: 'x', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'denied', summary: 'policy says blocked' });
+    expect(t.opened).toEqual([]);
   });
 });

@@ -30,6 +30,7 @@ export type DesktopStep =
   | { kind: 'hold_mouse' }
   | { kind: 'release_mouse' }
   | { kind: 'open'; target: string }
+  | { kind: 'copy'; region: Rect }
   | { kind: 'show'; command: PilotCommand }
   | { kind: 'refused'; reason: string };
 
@@ -133,7 +134,7 @@ export function desktopStepFor(command: PilotCommand, ctx: StepContext): Desktop
     case 'el_point':
       return { kind: 'show', command };
     case 'copy':
-      return refused('copying part of the screen is not available yet');
+      return { kind: 'copy', region: command.args };
     case 'point':
       return refused('the pointer lane is not available in this session');
     default:

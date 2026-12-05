@@ -1,12 +1,15 @@
 /** The real Flex Pilot host: the desktop-control service, the open chat's model, the app window. */
 
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { app, clipboard, nativeImage, shell } from 'electron';
 import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { openChatPilotModel } from '../agentHost.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { sendToPrimaryWindow } from '../windowRegistry.js';
 import { createFlexPilotHost } from './flexPilotHost.js';
+import { createPilotClipboard, createPilotOpener, type PilotOsDeps } from './pilotOsHost.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
 import {
   EMPTY_PILOT_PRESENCE,
@@ -19,6 +22,27 @@ export const FLEX_PILOT_EVENT_CHANNEL = 'flex-pilot:event';
 function platform(): 'darwin' | 'win32' | 'linux' {
   return process.platform === 'win32' ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin';
 }
+
+/** Electron and Node behind `open` and `copy`. */
+const osDeps: PilotOsDeps = {
+  platform: process.platform,
+  openExternal: (url) => shell.openExternal(url),
+  openPath: (path) => shell.openPath(path),
+  folderPath: (folder) => app.getPath(folder),
+  // No shell, a fixed program, a bare environment (never the app's own) and a time limit.
+  run: (file, args) =>
+    new Promise((resolve, reject) => {
+      execFile(file, [...args], { env: { PATH: '/usr/bin:/bin' }, timeout: 15_000 }, (error, _stdout, stderr) => {
+        if (error) reject(new Error(stderr.toString().trim() || error.message));
+        else resolve();
+      });
+    }),
+  writeImage: (dataUrl, region) => {
+    const picture = nativeImage.createFromDataURL(dataUrl);
+    if (picture.isEmpty()) throw new Error('the screenshot could not be read');
+    clipboard.writeImage(picture.crop({ x: region.x, y: region.y, width: region.w, height: region.h }));
+  },
+};
 
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
@@ -36,5 +60,7 @@ export const flexPilot = createFlexPilotHost(
       voicePresenceBus.setFlexPilot(pilotPresence(presence));
     },
     newId: randomUUID,
+    opener: createPilotOpener(osDeps),
+    clipboard: createPilotClipboard(osDeps),
   }),
 );

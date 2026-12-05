@@ -6,8 +6,8 @@
  * all apply unchanged. Nothing here talks to the OS directly.
  */
 
-import type { DesktopControlBridge, DesktopFocusMode } from '../../../types/desktopControl.js';
-import type { PilotCommand } from '../grammar/types.js';
+import type { DesktopCaptureResult, DesktopControlBridge, DesktopFocusMode } from '../../../types/desktopControl.js';
+import type { PilotCommand, Rect } from '../grammar/types.js';
 import type { ExecuteResult, ExecutorPort } from '../planner/planRunner.js';
 import { desktopStepFor, type ActStep } from './desktopSteps.js';
 import type { PilotAppAccess } from './appAccess.js';
@@ -17,6 +17,9 @@ import type { PilotScreen } from './pilotScreen.js';
 export type OverlayPort = (command: PilotCommand, signal: AbortSignal) => Promise<ExecuteResult>;
 /** Opens an app, folder or link the grammar already checked. */
 export type OpenPort = (target: string, signal: AbortSignal) => Promise<ExecuteResult>;
+
+/** Puts a part of the latest screenshot on the clipboard as a picture. */
+export type CopyPort = (capture: DesktopCaptureResult, region: Rect, signal: AbortSignal) => Promise<ExecuteResult>;
 
 export interface DesktopExecutorDeps {
   bridge: Pick<DesktopControlBridge, 'act' | 'accessibility'>;
@@ -31,6 +34,7 @@ export interface DesktopExecutorDeps {
   access?: PilotAppAccess;
   overlay?: OverlayPort;
   open?: OpenPort;
+  copy?: CopyPort;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
@@ -96,6 +100,15 @@ export class DesktopExecutor implements ExecutorPort {
           return ok;
         case 'open':
           return this.deps.open ? await this.deps.open(step.target, signal) : fail('opening apps and links is not available here');
+        case 'copy': {
+          const capture = screen.latest;
+          if (!capture) return fail('no screenshot to copy from yet');
+          if (!this.deps.copy) return fail('copying part of the screen is not available here');
+          // The picture is of the app the run works in, so the app policy applies as for any action.
+          const refused = await this.deps.access?.refusal({ screenshotId: capture.screenshot_id, target: this.deps.target }, signal);
+          if (refused) return deny(refused);
+          return await this.deps.copy(capture, step.region, signal);
+        }
         case 'show':
           return this.deps.overlay ? await this.deps.overlay(step.command, signal) : fail('this session cannot draw on the screen');
       }

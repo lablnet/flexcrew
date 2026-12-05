@@ -30,8 +30,9 @@ import { SafetyGate } from '../safety/safetyGate.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
 import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
+import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
-import { DesktopExecutor, type OpenPort, type OverlayPort } from './desktopExecutor.js';
+import { DesktopExecutor, type OverlayPort } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
 import { PilotScreen, pilotFrameView } from './pilotScreen.js';
 
@@ -77,7 +78,9 @@ export interface PilotControllerDeps {
   /** The app policy; the desktop tools' own one when absent. */
   evaluateApp?: (target: AppTargetDescriptor) => AppAccessDecision;
   overlay?: OverlayPort;
-  open?: OpenPort;
+  /** The OS calls behind `open` and `copy`; without them those lines fail with a reason. */
+  opener?: OpenHost;
+  clipboard?: ClipboardHost;
   emit(event: PilotHostEvent): void;
   newId(): string;
   limits?: Partial<TaskLimits>;
@@ -231,6 +234,13 @@ export class PilotController {
     // When each frame was seen, so the observation clock can count from it.
     const seenAt = new WeakMap<object, number>();
     const observer = new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target });
+    // One app policy per run: what it allowed is remembered for the run, for every kind of action.
+    const access = new PilotAppAccess({
+      bridge: deps.bridge,
+      owner: run.owner,
+      evaluate: (t) => this.evaluateApp(t),
+      approve: (app, reason) => this.approveApp(run, app, reason),
+    });
     const runner = new PlanRunner({
       planner,
       clock,
@@ -242,14 +252,10 @@ export class PilotController {
         screen,
         focusMode: mode === 'drive' ? 'foreground' : 'background',
         target,
-        access: new PilotAppAccess({
-          bridge: deps.bridge,
-          owner: run.owner,
-          evaluate: (t) => this.evaluateApp(t),
-          approve: (app, reason) => this.approveApp(run, app, reason),
-        }),
+        access,
         overlay: deps.overlay,
-        open: deps.open,
+        open: deps.opener ? (raw, signal) => openTarget(deps.opener!, raw, { access, background: mode !== 'drive' }, signal) : undefined,
+        copy: deps.clipboard ? (capture, region, signal) => copyCapture(deps.clipboard!, capture, region, signal) : undefined,
       }),
       gate: new SafetyGate({
         platform: deps.platform,

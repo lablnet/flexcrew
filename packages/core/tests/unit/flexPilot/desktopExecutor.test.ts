@@ -160,10 +160,10 @@ describe('Flex Pilot desktop steps', () => {
     expect(desktopStepFor(command('press #2'), idle)).toMatchObject({ kind: 'refused', reason: expect.stringContaining('coordinates') });
   });
 
-  it('sends drawings to the overlay and refuses what the desktop cannot do yet', () => {
+  it('sends drawings to the overlay, copies regions and refuses what the desktop cannot do yet', () => {
     expect(desktopStepFor(command('box 1 1 5 5 "here"'), idle)).toMatchObject({ kind: 'show' });
     expect(desktopStepFor(command('point 1 1 "here"'), idle)).toMatchObject({ kind: 'show' });
-    expect(desktopStepFor(command('copy 1 1 50 50'), idle)).toMatchObject({ kind: 'refused' });
+    expect(desktopStepFor(command('copy 1 1 50 50'), idle)).toMatchObject({ kind: 'copy', region: { w: 50, h: 50 } });
     expect(desktopStepFor(command('point "the blue button"'), idle)).toMatchObject({ kind: 'refused' });
     expect(desktopStepFor(command('open "Safari"'), idle)).toEqual({ kind: 'open', target: 'Safari' });
     expect(desktopStepFor(command('wait 250'), idle)).toEqual({ kind: 'sleep', ms: 250 });
@@ -255,6 +255,19 @@ describe('Flex Pilot desktop executor', () => {
     const bare = executor(fakeBridge());
     expect(await bare.run('box 1 1 5 5')).toEqual({ ok: false, error: 'this session cannot draw on the screen' });
     expect(await bare.run('open "Safari"')).toEqual({ ok: false, error: 'opening apps and links is not available here' });
+  });
+
+  it('copies a region of the latest screenshot, after the app policy, only through what it was given', async () => {
+    const copied: unknown[] = [];
+    const { run } = executor(fakeBridge(), { copy: async (shot, region) => (copied.push([shot.screenshot_id, region]), { ok: true }) });
+    expect(await run('copy 10 10 100 50')).toEqual({ ok: true });
+    expect(copied).toEqual([['shot-0', { x: 10, y: 10, w: 100, h: 50 }]]);
+    const refused = executor(fakeBridge(), {
+      copy: async () => ({ ok: true }),
+      access: { refusal: async () => 'Keychain Access is protected' } as never,
+    });
+    expect(await refused.run('copy 10 10 100 50')).toEqual({ ok: false, error: 'Keychain Access is protected', denied: true });
+    expect(await executor(fakeBridge()).run('copy 10 10 100 50')).toEqual({ ok: false, error: 'copying part of the screen is not available here' });
   });
 
   it('stops a wait when the turn is stopped', async () => {

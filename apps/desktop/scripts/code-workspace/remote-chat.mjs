@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function remoteChat(t) {
-  const { S, activity, api, endpoint, evaluate, gitRun, openChat, refused, setLimits, step, toolResults, waitFor } = t;
+  const { S, activity, api, endpoint, evaluate, gitRun, openChat, openInPanel, refused, setLimits, step, toolResults, waitFor } = t;
   // ---- A Code chat whose folder is on another machine. A fake `ssh` (first on PATH) runs the remote
   // command with a local shell, so the real argument lists, quoting and spawning are exercised. -------
   const shimDir = mkdtempSync(join(tmpdir(), 'fake-ssh-'));
@@ -53,7 +53,13 @@ export default async function remoteChat(t) {
     assert.ok(told.includes(remoteFolder) && told.includes('Tier: ssh'), 'run_shell ran on the machine, in its folder');
     assert.ok(told.includes('hello.txt:1: hello from the other machine'), 'text_search searched the remote folder');
     assert.ok(/hello\.txt \| file \| \d+ bytes/.test(told), 'file_info reads the remote file');
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Remote machine"]')?.textContent`), 'Fake box', 'The chat header names the machine');
+    // The header of a Code chat holds only its title, VM status and context ring; the machine is named in the Files pane.
+    assert.equal(await evaluate(`!!document.querySelector('[aria-label="Remote machine"]')`), false, 'The chat header does not repeat the machine');
+    await openInPanel('Files');
+    await waitFor(() => evaluate(`document.querySelector('#pane-explorer [aria-label="Remote machine"]')?.textContent === 'Fake box'`), 'The Files pane does not name the machine');
+    // Close the panel again (what is open in it is kept for this chat only), so the chats after this one start without it.
+    assert.ok(await evaluate(`(() => { const b = document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close side panel"]'); if (!b) return false; b.click(); return true; })()`), 'The open panel has a Close side panel button');
+    await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Open side panel"]')`), 'The side panel did not close');
     // The chat keeps working there after another chat was opened in between.
     await openChat(S.codeChat);
     assert.equal((await evaluate('window.agentApi.getState()')).remote, undefined, 'A local chat is not remote');

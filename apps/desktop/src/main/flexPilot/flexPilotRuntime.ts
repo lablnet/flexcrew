@@ -47,20 +47,24 @@ const osDeps: PilotOsDeps = {
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
 
-export const flexPilot = createFlexPilotHost(
-  new PilotController({
-    bridge: desktopControlService,
-    platform: platform(),
-    planner: openChatPilotModel,
-    // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
-    allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
-    emit: (event) => {
-      sendToPrimaryWindow(FLEX_PILOT_EVENT_CHANNEL, event);
-      presence = reducePilotPresence(presence, event);
-      voicePresenceBus.setFlexPilot(pilotPresence(presence));
-    },
-    newId: randomUUID,
-    opener: createPilotOpener(osDeps),
-    clipboard: createPilotClipboard(osDeps),
-  }),
-);
+const controller = new PilotController({
+  bridge: desktopControlService,
+  platform: platform(),
+  planner: openChatPilotModel,
+  // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
+  allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
+  emit: (event) => {
+    sendToPrimaryWindow(FLEX_PILOT_EVENT_CHANNEL, event);
+    presence = reducePilotPresence(presence, event);
+    voicePresenceBus.setFlexPilot(pilotPresence(presence));
+  },
+  newId: randomUUID,
+  opener: createPilotOpener(osDeps),
+  clipboard: createPilotClipboard(osDeps),
+});
+
+// The emergency shortcut, taking over the mouse or keyboard, or a password field pauses the
+// desktop service's control; for a Flex Pilot run that ends the run, so it never takes it back.
+desktopControlService.subscribe((state) => void controller.desktopStateChanged(state));
+
+export const flexPilot = createFlexPilotHost(controller);

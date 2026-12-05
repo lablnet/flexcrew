@@ -9,3 +9,4 @@ export * from './appAccess.js';
 export * from './pilotController.js';
 export * from './elementTable.js';
 export * from './openTargets.js';
+export * from './desktopInterrupts.js';

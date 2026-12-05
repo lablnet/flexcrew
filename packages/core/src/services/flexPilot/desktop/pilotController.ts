@@ -10,7 +10,7 @@
  */
 
 import { evaluateDesktopAppAccess, type AppAccessDecision, type AppTargetDescriptor } from '../../desktopControl/appPolicy.js';
-import type { DesktopControlBridge, DesktopPlatform } from '../../../types/desktopControl.js';
+import type { DesktopControlBridge, DesktopControlState, DesktopPlatform } from '../../../types/desktopControl.js';
 import { plainLine } from '../../../utils/text/plainLine.js';
 import type { Decider } from '../decide/decider.js';
 import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
@@ -31,6 +31,7 @@ import { textRules as defaultTextRules } from '../safety/text/textRules.js';
 import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
 import type { LastScroll } from '../instant/instantCommands.js';
+import { pilotInterruptReason } from './desktopInterrupts.js';
 import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor, type OverlayPort } from './desktopExecutor.js';
@@ -104,6 +105,8 @@ interface Run {
   timings: TimingLog;
   /** Settles when the run has ended and released the desktop. */
   done?: Promise<TaskResult>;
+  /** Why it was stopped, when something other than the user's Stop ended it. */
+  stopReason?: string;
 }
 
 export class PilotController {
@@ -162,10 +165,14 @@ export class PilotController {
     return this.run?.id === id ? this.run.done ?? null : null;
   }
 
-  /** Stop the run: nothing more is posted, open questions end as no, the desktop is released. */
-  async stop(): Promise<void> {
+  /**
+   * Stop the run: nothing more is posted, open questions end as no, the desktop is released.
+   * `reason` becomes the run's summary when given.
+   */
+  async stop(reason?: string): Promise<void> {
     const run = this.run;
     if (!run) return;
+    if (reason && !run.stopReason) run.stopReason = reason;
     run.abort.abort(new Error('stopped'));
     run.session.dispatch({ type: 'stop' });
     this.broker.cancel(run.owner);
@@ -178,6 +185,13 @@ export class PilotController {
     const run = this.run;
     if (!run) return 'unknown';
     return this.broker.answer(id, approved === true, this.current(run));
+  }
+
+  /** The desktop service's state changed: a pause of this run's control ends the run. */
+  async desktopStateChanged(state: Pick<DesktopControlState, 'paused' | 'pauseReason' | 'sessionName'>): Promise<void> {
+    const run = this.run;
+    const reason = run ? pilotInterruptReason(state, run.owner) : null;
+    if (reason) await this.stop(reason);
   }
 
   /** Quit: stop the run and end every question. */
@@ -222,6 +236,7 @@ export class PilotController {
       await this.deps.bridge.stop(run.owner).catch(() => undefined);
       if (this.run === run) this.run = null;
     }
+    if (run.stopReason && result.status === 'stopped') result = { ...result, summary: run.stopReason };
     this.deps.emit({ type: 'finished', id: run.id, result, timing: run.timings.summary() });
     return result;
   }

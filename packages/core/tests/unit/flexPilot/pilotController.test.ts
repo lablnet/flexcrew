@@ -301,4 +301,25 @@ describe('the Flex Pilot controller', () => {
     expect(scrolls[1]!.req).toMatchObject({ delta_x: first[0]!.req.delta_x, delta_y: first[0]!.req.delta_y });
     expect(asked).toBe(before);
   });
+
+  it('ends the run when the desktop service pauses its control, saying why, and ignores other pauses', async () => {
+    const t = setup((signal) =>
+      (async function* () {
+        yield 'click 1 1\n';
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        yield 'click 2 2\n';
+      })(),
+    );
+    t.controller.start({ task: 'x', mode: 'background' });
+    while (t.acts.length === 0) await new Promise((r) => setTimeout(r, 1));
+    const owner = t.acts[0]!.owner;
+    // Another chat's pause, or this run's control going on, changes nothing.
+    await t.controller.desktopStateChanged({ paused: true, pauseReason: 'manual', sessionName: 'some-chat' });
+    await t.controller.desktopStateChanged({ paused: false, sessionName: owner });
+    expect(t.controller.view()).not.toBeNull();
+    await t.controller.desktopStateChanged({ paused: true, pauseReason: 'emergency_stop', sessionName: owner });
+    expect(await t.finished()).toMatchObject({ status: 'stopped', summary: 'Flex Pilot stopped with the emergency stop shortcut' });
+    expect(t.acts).toHaveLength(1);
+    expect(t.stopped).toContain(owner);
+  });
 });

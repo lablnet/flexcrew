@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { CrewActionType } from '../../../shared/types/voice.js';
 
-export type CrewActionHandlers = Record<CrewActionType, () => void>;
+/** Actions the host relays to this window; stopping Flex Pilot is handled by the host itself. */
+export type RelayedCrewAction = Exclude<CrewActionType, 'stop-flex-pilot'>;
+
+export type CrewActionHandlers = Record<RelayedCrewAction, () => void>;
 
 /**
  * Route quick actions clicked in the floating Desktop Crew window to the call controller.
@@ -13,6 +16,6 @@ export function useCrewActionBridge(handlers: CrewActionHandlers): void {
 
   useEffect(() => {
     if (!window.agentApi?.onCrewAction) return;
-    return window.agentApi.onCrewAction(({ action }) => latest.current[action]?.());
+    return window.agentApi.onCrewAction(({ action }) => (latest.current as Partial<Record<CrewActionType, () => void>>)[action]?.());
   }, []);
 }

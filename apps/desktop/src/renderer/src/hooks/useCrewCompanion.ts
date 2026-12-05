@@ -21,6 +21,7 @@ const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
   pendingApproval: null,
   moreApprovals: 0,
   chats: { running: 0, waiting: 0, finished: 0 },
+  flexPilot: null,
   crewVisible: true,
   updatedAt: Date.now(),
 };
@@ -209,5 +210,6 @@ export function useCrewCompanion() {
     toggleScreen: () => void window.crewApi?.triggerAction('toggle-screen'),
     endCall: () => void window.crewApi?.triggerAction('end-call'),
     openSettings: () => void window.crewApi?.triggerAction('open-settings'),
+    stopFlexPilot: () => void window.crewApi?.triggerAction('stop-flex-pilot'),
   };
 }

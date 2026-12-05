@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
  * Whole runs are covered by the core tests with a fake desktop bridge.
  */
 export default async function flexPilot(t) {
-  const { api, clickButton, evaluate, shot, sleep, step, waitFor } = t;
+  const { S, api, clickButton, evaluate, ipcMain, shot, sleep, step, waitFor } = t;
   assert.equal(await api('flexPilotState'), null, 'No run before one is started');
 
   // The host checks everything the window sends.
@@ -33,6 +33,13 @@ export default async function flexPilot(t) {
   await api('flexPilotCallEnded');
   assert.equal(await api('flexPilotState'), null);
 
+  // The Crew's Stop goes through the Crew's own route and is handled by the host; with no run the
+  // presence shows none.
+  const crewAction = ipcMain._invokeHandlers?.get('crew:trigger-action');
+  assert.ok(crewAction, 'crew:trigger-action is registered');
+  assert.equal(await crewAction({ sender: S.win.webContents, senderFrame: S.win.webContents.mainFrame }, 'stop-flex-pilot'), true);
+  assert.equal((await evaluate('window.agentApi.getVoicePresence()')).flexPilot, null);
+
   // The dialog opens from the command palette and guides the form.
   await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
   await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
@@ -56,5 +63,5 @@ export default async function flexPilot(t) {
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals');
+  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals; the Crew can stop it');
 }

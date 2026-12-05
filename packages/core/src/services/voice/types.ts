@@ -148,6 +148,8 @@ export interface VoicePresenceSnapshot {
   moreApprovals: number;
   /** Working / waiting / finished chats. */
   chats: PresenceChatCounts;
+  /** The Flex Pilot run going on now: its status line and whether it waits for the user in the app. */
+  flexPilot: { status: string; waiting: boolean } | null;
   /** A short, temporary notice ("Fix login finished"), shown for a few seconds; absent when none. */
   notice?: string;
   lastReplyPreview?: string;

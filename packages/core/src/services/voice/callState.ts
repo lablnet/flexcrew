@@ -164,13 +164,16 @@ export interface PresenceMoodInput {
   activeToolLabel: string | null;
   recentCompletion: boolean;
   hasError: boolean;
+  /** Flex Pilot is working on the screen / waits for the user in the app. */
+  pilotWorking?: boolean;
+  pilotWaiting?: boolean;
 }
 
 /**
  * Derive the unified visual mood shared between the main Call Orb and the floating Desktop Crew.
  */
 export function derivePresenceMood(input: PresenceMoodInput): PresenceMood {
-  if (input.hasPendingApproval || input.callPhase === 'awaiting_approval') {
+  if (input.hasPendingApproval || input.pilotWaiting || input.callPhase === 'awaiting_approval') {
     return 'awaiting_approval';
   }
   if (input.callPhase === 'error' || input.hasError) {
@@ -183,6 +186,7 @@ export function derivePresenceMood(input: PresenceMoodInput): PresenceMood {
     return 'listening';
   }
   if (input.dictating) return 'listening';
+  if (input.pilotWorking) return 'tool_running';
   if (input.agentProcessing) {
     return input.activeToolLabel ? 'tool_running' : 'thinking';
   }

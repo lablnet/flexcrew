@@ -5,7 +5,7 @@
  */
 
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
-import type { PilotPhase } from '@flexcrew/core/services/flexPilot/session/pilotSession.js';
+import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
 import type { PilotHostEvent, PilotView, RunTiming } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
@@ -86,20 +86,8 @@ export const MODE_CHOICES: readonly ModeChoice[] = [
   { mode: 'dry-run', label: 'Plan only', description: 'Writes the steps it would take and does nothing.' },
 ];
 
-const PHASE_LABELS: Readonly<Record<PilotPhase, string>> = {
-  idle: 'Ready',
-  listening: 'Listening',
-  thinking: 'Looking at the screen',
-  working: 'Working',
-  confirming: 'Waiting for you',
-  paused: 'Paused',
-  done: 'Finished',
-  error: 'Stopped by a problem',
-};
-
-export function phaseLabel(phase: PilotPhase): string {
-  return PHASE_LABELS[phase] ?? phase;
-}
+/** A run's phase in plain words (shared with the Crew). */
+export const phaseLabel = pilotPhaseLabel;
 
 const OUTCOME_LABELS: Readonly<Record<string, string>> = {
   dispatched: 'done',

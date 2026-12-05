@@ -41,7 +41,7 @@ export type {
   VoiceTtsBackend,
 };
 
-export type CrewActionType = 'start-call' | 'toggle-mute' | 'toggle-screen' | 'end-call' | 'open-settings';
+export type CrewActionType = 'start-call' | 'toggle-mute' | 'toggle-screen' | 'end-call' | 'open-settings' | 'stop-flex-pilot';
 
 export interface VoicePresencePatch {
   callActive?: boolean;

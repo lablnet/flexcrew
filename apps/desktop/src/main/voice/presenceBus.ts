@@ -1,3 +1,4 @@
+import type { PilotPresence } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 import type { WebContents } from 'electron';
 import { crewCharacterForMode, pickShownApproval, type CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import {
@@ -103,6 +104,15 @@ class VoicePresenceBus {
   private avatarRevision = 0;
   private readonly sentAvatarRevision = new Map<number, number>();
   private targets: PresenceTargetProvider = () => [];
+  /** The Flex Pilot run going on now (host-owned, from the controller's events). */
+  private flexPilot: PilotPresence | null = null;
+
+  /** Host-owned: what the Crew shows of the Flex Pilot run. */
+  setFlexPilot(presence: PilotPresence | null): void {
+    if (this.flexPilot?.status === presence?.status && this.flexPilot?.waiting === presence?.waiting) return;
+    this.flexPilot = presence;
+    this.broadcast();
+  }
 
   /** Inject the renderers that should receive presence updates. */
   setTargetProvider(provider: PresenceTargetProvider): void {
@@ -240,14 +250,21 @@ class VoicePresenceBus {
       activeToolLabel: this.state.activeToolLabel,
       recentCompletion: this.state.recentCompletion,
       hasError: this.state.hasError,
+      pilotWorking: !!this.flexPilot,
+      pilotWaiting: !!this.flexPilot?.waiting,
     });
 
+    // A Flex Pilot question is answered in the app, so it outranks a call's own status.
     const statusText = pendingApproval
       ? 'Needs your approval'
+      : this.flexPilot?.waiting
+        ? this.flexPilot.status
       : this.state.callActive
         ? this.state.callStatusText
         : this.state.dictating
           ? 'Listening…'
+          : this.flexPilot
+            ? this.flexPilot.status
           : this.state.activeToolLabel
             ? this.state.activeToolLabel
             : this.state.agentProcessing
@@ -274,6 +291,7 @@ class VoicePresenceBus {
       pendingApproval,
       moreApprovals: this.moreApprovals(),
       chats,
+      flexPilot: this.flexPilot,
       notice: this.notice,
       lastReplyPreview: this.state.lastReplyPreview,
       crewVisible: this.state.crewVisible,

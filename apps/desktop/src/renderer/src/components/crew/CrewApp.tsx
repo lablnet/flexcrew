@@ -16,6 +16,7 @@ import { crewChatSummary } from '@flexcrew/core/services/crew/index.js';
 import { useCrewCompanion } from '../../hooks/useCrewCompanion.js';
 import { CrewApprovalBubble } from './CrewApprovalBubble.js';
 import { CrewCharacter } from './CrewCharacter.js';
+import { CrewPilotBubble } from './CrewPilotBubble.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 
 /**
@@ -39,6 +40,8 @@ export function CrewApp() {
       {/* Approval / reply compact floating bubble */}
       {crew.approval.approval ? (
         <CrewApprovalBubble approval={crew.approval} more={presence.moreApprovals} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} />
+      ) : presence.flexPilot ? (
+        <CrewPilotBubble pilot={presence.flexPilot} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} onStop={crew.stopFlexPilot} />
       ) : presence.notice ? (
         <button
           type="button"

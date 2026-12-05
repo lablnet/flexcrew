@@ -107,7 +107,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
-  registerVoiceAndCrewHandlers(handle);
+  registerVoiceAndCrewHandlers(handle, { stopFlexPilot: () => flexPilot.stop() });
   registerCrewApprovalHandlers(handle, {
     shownApproval: () => voicePresenceBus.shownApproval(),
     resolveApproval,

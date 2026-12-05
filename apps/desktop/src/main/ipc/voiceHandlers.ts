@@ -103,7 +103,12 @@ export function disposeVoiceRuntimes(): void {
   crewWindowManager.dispose();
 }
 
-export function registerVoiceAndCrewHandlers(handle: IpcHandle): void {
+/** What the Crew may do beyond voice: only stop Flex Pilot (stopping is always safe). */
+export interface CrewHostActions {
+  stopFlexPilot(): Promise<unknown>;
+}
+
+export function registerVoiceAndCrewHandlers(handle: IpcHandle, actions: CrewHostActions): void {
   // ---- Permissions & screen-share source enumeration ----
   handle('voice:permissions', () => getMediaPermissionStatus());
 
@@ -344,6 +349,11 @@ export function registerVoiceAndCrewHandlers(handle: IpcHandle): void {
 
   handle('crew:trigger-action', (_e, rawAction: unknown) => {
     const action = parseCrewAction(rawAction);
+    // Handled here, not by the app window: Stop must work while the window is closed or busy.
+    if (action === 'stop-flex-pilot') {
+      void actions.stopFlexPilot().catch(() => {});
+      return true;
+    }
     if (action === 'open-settings' || action === 'start-call' || action === 'toggle-screen') {
       // Recreates the app window if it was closed, so the action has a UI to land in.
       focusPrimaryWindow();

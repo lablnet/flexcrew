@@ -24,7 +24,7 @@ State as of 17 December 2026. Core paths are under `packages/core/src/services/f
 | P24 | implementing | `decide/` (typed questions, local and structured deciders, registry) | `decide.test.ts` | OpenAI Decisions, TypeSafe/Jev and Nemotron are refused as unavailable; the answer token limit is not applied |
 | P27 | implementing | Desktop dialog from the command palette (`FlexPilotDialog`, `useFlexPilot`, `lib/flexPilot.ts`) | `lib/flexPilot.test.ts`; real-app group `flex-pilot` | Tray/menu-bar popover |
 | P29 | implementing | `grammar/draw.ts`, `guide/drawBudget.ts`; prompt sections in `prompts/flexPilot/plannerPrompt.ts` | `draw.test.ts`, `plannerPrompt.test.ts` | The desktop host supplies no drawing overlay, so drawing is not offered to the model there |
-| P45 | implementing | `timing/actionClocks.ts`, `utils/stats/latency.ts` | `actionClocks` tests | Desktop runs do not record clocks yet |
+| P45 | implementing | `timing/actionClocks.ts`, `utils/stats/latency.ts`; the plan runner stamps each command (request, line start and end by stream chunk, dispatch) and desktop runs add when the frame was seen; a run's summary goes with its `finished` event and the dialog shows it | `actionClocks`, `planRunner`, `pilotController`, desktop `lib/flexPilot` tests | Transport (response headers), app response and feedback marks are not taken, so those clocks stay empty; no saved log, replay or benchmark commands |
 | S06 | implementing | The gate: deterministic denial is final, the model risk check can only add a question, a malformed answer asks | `safetyGate`, `decide` tests | — |
 
 ## Runtime, observation and execution

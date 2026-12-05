@@ -11,6 +11,8 @@ import {
   type PlannerPort,
   type StreamChunk,
   type TextRules,
+  type ActionTiming,
+  actionClocks,
 } from '../../../src/services/flexPilot/index.js';
 
 const noRules: TextRules = () => null;
@@ -167,5 +169,64 @@ describe('PlanRunner', () => {
     const t = setup('background', [Array.from({ length: 45 }, (_, i) => `click ${i} 1`).join('\n') + '\n']);
     const outcome = await t.run();
     expect(outcome).toMatchObject({ status: 'ended', ran: 40, note: 'stopped after 40 commands' });
+  });
+
+  it('times each command on the clock it is given, without its content', async () => {
+    const session = new PilotSessionMachine(createPilotSession('p1', 'background', 'com.example.app'));
+    session.dispatch({ type: 'request', text: 'find Jev', origin: 'user' });
+    let now = 100;
+    const timings: ActionTiming[] = [];
+    // Each chunk arrives 10 ms after the one before; posting takes 5 ms.
+    const runner = new PlanRunner({
+      planner: {
+        async *plan() {
+          for (const chunk of ['click 10 ', '20\ntype "secret words"\n', 'press return\n']) {
+            now += 10;
+            yield chunk;
+          }
+        },
+      },
+      executor: { execute: async () => { now += 5; return { ok: true }; } },
+      gate: new SafetyGate({ platform: 'darwin', textRules: noRules }),
+      session,
+      parser: { width: 800, height: 600 },
+      assessContext: () => ({ targets: [{ role: 'AXSearchField', title: 'Search' }] }),
+      clock: { now: () => now },
+      frameAt: () => 90,
+      onTiming: (t) => timings.push(t),
+    });
+    await runner.run({ task: 'find Jev', mode: 'background', turn: 2 }, new AbortController().signal);
+    expect(timings.map((t) => [t.turn, t.index, t.verb, t.outcome])).toEqual([
+      [2, 0, 'click', 'dispatched'],
+      [2, 1, 'type', 'dispatched'],
+      [2, 2, 'press', 'dispatched'],
+    ]);
+    // The click began in the first chunk (110) and ended in the second (120); the type line began and ended in the second.
+    expect(timings[0].marks).toMatchObject({ frameAt: 90, requestAt: 100, lineStartAt: 110, lineDoneAt: 120 });
+    expect(timings[1].marks).toMatchObject({ lineStartAt: 120, lineDoneAt: 120 });
+    expect(timings[2].marks).toMatchObject({ lineStartAt: 130, lineDoneAt: 130 });
+    expect(actionClocks(timings[0].marks)).toMatchObject({ observation: 10, inference: 10, line: 10 });
+    // Posting overlaps the stream, so it ends after the line did plus the 5 ms the post takes.
+    for (const t of timings) expect(t.marks.dispatchedAt).toBeGreaterThanOrEqual((t.marks.lineDoneAt as number) + 5);
+    expect(JSON.stringify(timings)).not.toContain('secret');
+  });
+
+  it('times refused commands too, without a dispatch mark', async () => {
+    const session = new PilotSessionMachine(createPilotSession('p1', 'guide', 'com.example.app'));
+    session.dispatch({ type: 'request', text: 'show me', origin: 'user' });
+    const timings: ActionTiming[] = [];
+    const runner = new PlanRunner({
+      planner: { async *plan() { yield 'click 1 1\n'; } },
+      executor: { execute: async () => ({ ok: true }) },
+      gate: new SafetyGate({ platform: 'darwin', textRules: noRules }),
+      session,
+      parser: { width: 800, height: 600 },
+      clock: { now: () => 5 },
+      onTiming: (t) => timings.push(t),
+    });
+    await runner.run({ task: 'show me', mode: 'guide' }, new AbortController().signal);
+    expect(timings).toHaveLength(1);
+    expect(timings[0]).toMatchObject({ verb: 'click', outcome: 'refused' });
+    expect(timings[0].marks.dispatchedAt).toBeUndefined();
   });
 });

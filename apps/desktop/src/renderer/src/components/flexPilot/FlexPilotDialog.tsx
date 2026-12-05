@@ -1,7 +1,7 @@
 import { Play, Square } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
-import { isRunning, MODE_CHOICES, outcomeLabel, phaseLabel, resultLine } from '../../lib/flexPilot.js';
+import { isRunning, MODE_CHOICES, outcomeLabel, phaseLabel, resultLine, timingLine } from '../../lib/flexPilot.js';
 
 const button = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 const primary = `${button} !border-brand/40 !bg-brand/20`;
@@ -12,6 +12,7 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
   if (!open) return null;
   const { panel, form, change, problem, error } = pilot;
   const running = isRunning(panel);
+  const timing = timingLine(panel.timing);
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent aria-label="Flex Pilot" className="!max-w-[min(94vw,640px)] w-[94vw] !p-0 overflow-hidden flex max-h-[86vh] flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
@@ -63,6 +64,8 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
               <button type="button" onClick={() => void pilot.start()} disabled={!!problem} className={primary}><Play size={12} />Start</button>
             )}
           </div>
+
+          {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
 
           {panel.log.length > 0 && (
             <ol aria-label="What Flex Pilot did" className="m-0 flex list-none flex-col gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-2">

@@ -101,6 +101,9 @@ describe('the Flex Pilot controller', () => {
     expect(t.events.some((e) => e.type === 'state' && e.view.phase === 'thinking')).toBe(true);
     expect(t.stopped).toEqual([t.acts[0].owner]);
     expect(t.controller.view()).toBeNull();
+    const finished = t.events.find((e) => e.type === 'finished');
+    expect(finished?.type === 'finished' && finished.timing.total.count).toBe(1);
+    expect(finished?.type === 'finished' && finished.timing.observation.count).toBe(1);
   });
 
   it('runs one task at a time', async () => {

@@ -26,7 +26,7 @@ import type { PilotCommand, ParsedLine } from '../grammar/types.js';
 import type { AssessContext, ConfirmPort, SafetyGate } from '../safety/safetyGate.js';
 import type { SafetyVerdict } from '../safety/verdict.js';
 import type { PilotSessionMachine } from '../session/pilotSession.js';
-import type { ActionOutcome } from '../timing/actionClocks.js';
+import type { ActionMarks, ActionOutcome, ActionTiming, SessionClock } from '../timing/actionClocks.js';
 import { StreamGuard, type StreamChunk } from './streamGuard.js';
 
 /** What the planner is asked. Frames and elements are opaque here. */
@@ -102,6 +102,11 @@ export interface PlanRunnerDeps {
   /** Context for each risk assessment (frame, targets, task text). */
   assessContext?: (command: PilotCommand, request: PlanRequest) => AssessContext;
   onEvent?: (event: PlanEvent) => void;
+  /** Times each command (content-free) when given, on this clock. */
+  clock?: SessionClock;
+  /** When the frame of a turn was captured, on `clock`. */
+  frameAt?: (request: PlanRequest) => number | undefined;
+  onTiming?: (timing: ActionTiming) => void;
 }
 
 /** Most commands one turn may run; a longer plan is cut and the task looks again. */
@@ -124,6 +129,8 @@ export class PlanRunner {
     });
     const current = () => !turn.signal.aborted && session.state.generation === generation;
     const state = new TurnState(this.deps, request, generation, current, turn);
+    const lines = new LineStamps(this.deps.clock);
+    lines.requested();
 
     try {
       const guard = new StreamGuard();
@@ -136,9 +143,9 @@ export class PlanRunner {
             state.endInOrder({ status: 'diverged', note: guard.diverged });
             break;
           }
-          if (text) state.accept(parser.feed(text));
+          if (text) state.accept(lines.received(text, parser.feed(text)));
         }
-        if (current() && !state.finished) state.accept(parser.flush());
+        if (current() && !state.finished) state.accept(lines.received('', parser.flush()));
       } catch (error) {
         if (current()) state.endInOrder({ status: 'planner_failed', note: errorName(error) });
       }
@@ -162,6 +169,7 @@ class TurnState {
   private readonly said: string[] = [];
   private readonly notes: string[] = [];
   private seen = 0;
+  private timed = 0;
   private planned = false;
 
   constructor(
@@ -192,8 +200,8 @@ class TurnState {
     this.queue(async () => this.end(outcome));
   }
 
-  accept(lines: ParsedLine[]): void {
-    for (const line of lines) {
+  accept(lines: readonly StampedLine[]): void {
+    for (const { line, marks } of lines) {
       if (this.finished) return;
       if (line.kind === 'rejected') {
         this.deps.onEvent?.({ type: 'rejected', raw: line.raw, reason: line.reason });
@@ -212,7 +220,7 @@ class TurnState {
           ? null
           : this.deps.gate.assess(command, { ...this.deps.assessContext?.(command, this.request), signal: this.turn.signal });
       assessed?.catch(() => undefined); // awaited in order below; avoid an unhandled rejection meanwhile
-      this.queue(() => this.handle(command, refusal, assessed));
+      this.queue(() => this.handle(command, refusal, assessed, { ...marks, frameAt: this.deps.frameAt?.(this.request) }));
     }
   }
 
@@ -229,14 +237,30 @@ class TurnState {
     });
   }
 
-  private async handle(command: PilotCommand, refusal: string | null, assessed: Promise<SafetyVerdict> | null): Promise<void> {
+  /** Report what became of a command, and time it. */
+  private report(event: Extract<PlanEvent, { type: 'command' }>, marks: ActionMarks): void {
+    this.deps.onEvent?.(event);
+    const { clock, onTiming } = this.deps;
+    if (!clock || !onTiming) return;
+    const posted = event.outcome === 'dispatched' || event.outcome === 'shown';
+    onTiming({
+      turn: this.request.turn ?? 1,
+      index: this.timed++,
+      verb: event.command.verb,
+      outcome: event.outcome,
+      marks: posted ? { ...marks, dispatchedAt: clock.now() } : marks,
+    });
+  }
+
+  private async handle(command: PilotCommand, refusal: string | null, assessed: Promise<SafetyVerdict> | null, marks: ActionMarks): Promise<void> {
     const { session, onEvent } = this.deps;
+    const report = (event: Omit<Extract<PlanEvent, { type: 'command' }>, 'type' | 'command'>) => this.report({ type: 'command', command, ...event }, marks);
     if (!this.planned) {
       this.planned = true;
       session.dispatch({ type: 'planned', generation: this.generation });
     }
     if (refusal) {
-      onEvent?.({ type: 'command', command, outcome: 'refused', error: refusal });
+      report({ outcome: 'refused', error: refusal });
       return this.end({ status: 'denied', note: refusal });
     }
     if (MESSAGE_VERBS.has(command.verb)) {
@@ -253,19 +277,19 @@ class TurnState {
       verdict = await this.deps.gate.finalize(command, await (assessed as Promise<SafetyVerdict>), confirm);
     } catch (error) {
       if (!this.current()) return;
-      onEvent?.({ type: 'command', command, outcome: 'failed', error: errorName(error) });
+      report({ outcome: 'failed', error: errorName(error) });
       return this.end({ status: 'failed', note: `safety check failed: ${errorName(error)}` });
     }
     if (!this.current()) return;
     const dryRun = this.dryRun;
     // A dry run shows what would ask; it never asks, because nothing will run.
     if (verdict.action === 'deny' || (verdict.action === 'confirm' && !dryRun)) {
-      onEvent?.({ type: 'command', command, outcome: 'denied', verdict });
+      report({ outcome: 'denied', verdict });
       return this.end({ status: 'denied', note: verdict.reason });
     }
     if (dryRun) {
       this.actions.push(command.raw);
-      onEvent?.({ type: 'command', command, outcome: 'shown', verdict });
+      report({ outcome: 'shown', verdict });
       return;
     }
     let result: ExecuteResult;
@@ -275,20 +299,20 @@ class TurnState {
       result = { ok: false, error: errorName(error) };
     }
     if (!this.current()) {
-      onEvent?.({ type: 'command', command, outcome: 'stopped', verdict });
+      report({ outcome: 'stopped', verdict });
       return;
     }
     if (!result.ok && result.denied) {
-      onEvent?.({ type: 'command', command, outcome: 'refused', verdict, error: result.error });
+      report({ outcome: 'refused', verdict, error: result.error });
       return this.end({ status: 'denied', note: result.error ?? 'refused' });
     }
     if (!result.ok) {
-      onEvent?.({ type: 'command', command, outcome: 'failed', verdict, error: result.error });
+      report({ outcome: 'failed', verdict, error: result.error });
       return this.end({ status: 'failed', note: result.error ?? 'the command failed' });
     }
     this.actions.push(command.raw);
     session.dispatch({ type: 'step', generation: this.generation });
-    onEvent?.({ type: 'command', command, outcome: modePostsInput(this.request.mode) ? 'dispatched' : 'shown', verdict });
+    report({ outcome: modePostsInput(this.request.mode) ? 'dispatched' : 'shown', verdict });
   }
 
   /** The host's confirm port, with the session showing that it waits for the user. */
@@ -308,4 +332,36 @@ class TurnState {
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'Error';
+}
+
+/** A parsed line with the moments it was written, for the action clocks. */
+interface StampedLine {
+  line: ParsedLine;
+  marks: ActionMarks;
+}
+
+/**
+ * When each line began and ended in the planner's stream. A line begins with
+ * the chunk that brought its first character (chunks are the finest time a
+ * stream gives) and ends with the chunk that completed it.
+ */
+class LineStamps {
+  private requestAt?: number;
+  private lineStartAt?: number;
+
+  constructor(private readonly clock: SessionClock | undefined) {}
+
+  requested(): void {
+    this.requestAt = this.clock?.now();
+  }
+
+  received(text: string, lines: readonly ParsedLine[]): StampedLine[] {
+    const now = this.clock?.now();
+    if (this.lineStartAt === undefined && text) this.lineStartAt = now;
+    // Only the first line completed by this chunk can have begun earlier; the others began in it.
+    const stamped = lines.map((line, i) => ({ line, marks: { requestAt: this.requestAt, lineStartAt: i === 0 ? this.lineStartAt ?? now : now, lineDoneAt: now } }));
+    // Text after the last newline starts the next line now; a chunk ending at a newline leaves it to the next chunk.
+    if (lines.length > 0) this.lineStartAt = text && !text.endsWith('\n') ? now : undefined;
+    return stamped;
+  }
 }

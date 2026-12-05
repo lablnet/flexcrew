@@ -10,9 +10,14 @@ import {
   reduceFlexPilot,
   requestFromForm,
   resultLine,
+  timingLine,
   updateForm,
 } from './flexPilot.js';
 
+const timing = (count: number, p50: number, max: number) => {
+  const none = { count: 0, p50: 0, p95: 0, max: 0 };
+  return { observation: none, transport: none, inference: none, dispatch: none, app_response: none, feedback: none, line: none, total: { count, p50, p95: max, max } };
+};
 const view = (id: string, phase: 'thinking' | 'working' = 'thinking') => ({ id, phase, mode: 'background' as const, app: null, task: 'x', steps: 0, note: '' });
 
 describe('the Flex Pilot panel', () => {
@@ -21,7 +26,8 @@ describe('the Flex Pilot panel', () => {
     expect(isRunning(panel)).toBe(true);
     panel = reduceFlexPilot(panel, { type: 'line', line: 'click 1 1', outcome: 'dispatched' });
     panel = reduceFlexPilot(panel, { type: 'said', text: 'Found it' });
-    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'clicked', turns: 1, commands: 1 } });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'clicked', turns: 1, commands: 1 }, timing: timing(1, 1250, 1250) });
+    expect(timingLine(panel.timing)).toBe('1 action, usually 1.3 s from seeing the screen to acting (slowest 1.3 s)');
     expect(panel.log.map((e) => [e.kind, e.text])).toEqual([['line', 'click 1 1'], ['said', 'Found it']]);
     expect(isRunning(panel)).toBe(false);
     expect(resultLine(panel.result!)).toBe('Done: clicked');
@@ -30,10 +36,14 @@ describe('the Flex Pilot panel', () => {
   it('starts a new run with an empty log', () => {
     let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
     panel = reduceFlexPilot(panel, { type: 'line', line: 'click 1 1', outcome: 'dispatched' });
-    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: '', turns: 1, commands: 1 } });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: '', turns: 1, commands: 1 }, timing: timing(0, 0, 0) });
     panel = reduceFlexPilot(panel, { type: 'state', view: view('r2') });
     expect(panel.log).toEqual([]);
     expect(panel.result).toBeNull();
+    expect(panel.timing).toBeNull();
+    expect(timingLine(null)).toBeNull();
+    expect(timingLine(timing(0, 0, 0))).toBeNull();
+    expect(timingLine(timing(3, 800, 2100))).toBe('3 actions, usually 0.8 s from seeing the screen to acting (slowest 2.1 s)');
     panel = reduceFlexPilot(panel, { type: 'state', view: view('r2', 'working') });
     expect(panel.view?.phase).toBe('working');
   });
@@ -55,7 +65,7 @@ describe('the Flex Pilot panel', () => {
     panel = reduceFlexPilot(panel, { type: 'confirm-ended', id: 'q1', how: 'approved' });
     expect(panel.questions).toEqual([]);
     panel = reduceFlexPilot(panel, ask);
-    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'stopped', summary: '', turns: 0, commands: 0 } });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'stopped', summary: '', turns: 0, commands: 0 }, timing: timing(0, 0, 0) });
     expect(panel.questions).toEqual([]);
     expect(resultLine(panel.result!)).toBe('Stopped');
   });

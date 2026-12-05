@@ -21,6 +21,8 @@ import { InstantPlanner } from '../planner/instantPlanner.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
+import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
+import type { LatencySummary } from '../../../utils/stats/latency.js';
 import { PILOT_NAME, pilotOwnerId } from '../product.js';
 import { ConfirmationBroker, type ConfirmationEnd, type CurrentState } from '../safety/confirmations.js';
 import type { TextRules } from '../safety/keyRules.js';
@@ -50,7 +52,13 @@ export type PilotHostEvent =
   | { type: 'said'; text: string }
   | { type: 'confirm'; id: string; summary: string; reason: string; expiresAt: number }
   | { type: 'confirm-ended'; id: string; how: ConfirmationEnd }
-  | { type: 'finished'; id: string; result: TaskResult };
+  | { type: 'finished'; id: string; result: TaskResult; timing: RunTiming };
+
+/** How long a run's actions took, per clock (content-free). */
+export type RunTiming = Record<DerivedClock, LatencySummary>;
+
+/** Most action timings one run keeps. */
+const RUN_TIMING_LIMIT = 500;
 
 export type { PilotStartRequest };
 
@@ -75,6 +83,8 @@ export interface PilotControllerDeps {
   limits?: Partial<TaskLimits>;
   /** Timers and clock for confirmations; real ones when absent. */
   now?: () => number;
+  /** Monotonic milliseconds for the action clocks; `performance.now` when absent. */
+  monotonicMs?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
 }
@@ -86,6 +96,8 @@ interface Run {
   abort: AbortController;
   /** The planner model chosen when the run started. */
   model: PlannerModel;
+  /** Content-free timings of this run's actions. */
+  timings: TimingLog;
   /** Settles when the run has ended and released the desktop. */
   done?: Promise<TaskResult>;
 }
@@ -130,7 +142,7 @@ export class PilotController {
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
     if (request.mode === 'drive' && request.driveConsent === true) session.dispatch({ type: 'consent', app, given: true });
     const abort = new AbortController();
-    const run: Run = { id, owner, session, abort, model };
+    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT) };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -197,7 +209,7 @@ export class PilotController {
       await this.deps.bridge.stop(run.owner).catch(() => undefined);
       if (this.run === run) this.run = null;
     }
-    this.deps.emit({ type: 'finished', id: run.id, result });
+    this.deps.emit({ type: 'finished', id: run.id, result, timing: run.timings.summary() });
     return result;
   }
 
@@ -210,8 +222,15 @@ export class PilotController {
     const mode = run.session.state.mode;
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
     const planner = new InstantPlanner({ fallback: model, platform: deps.platform, app, size: pilotFrameView });
+    const clock = createSessionClock(deps.monotonicMs);
+    // When each frame was seen, so the observation clock can count from it.
+    const seenAt = new WeakMap<object, number>();
+    const observer = new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target });
     const runner = new PlanRunner({
       planner,
+      clock,
+      frameAt: (request) => (typeof request.frame === 'object' && request.frame !== null ? seenAt.get(request.frame) : undefined),
+      onTiming: (timing) => run.timings.record(timing),
       executor: new DesktopExecutor({
         bridge: deps.bridge,
         owner: run.owner,
@@ -241,7 +260,13 @@ export class PilotController {
     const tasks = new TaskRunner({
       session: run.session,
       planner: runner,
-      observer: new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target }),
+      observer: {
+        observe: async (signal) => {
+          const look = await observer.observe(signal);
+          if (look && typeof look.frame === 'object' && look.frame !== null) seenAt.set(look.frame, clock.now());
+          return look;
+        },
+      },
       verifier: decider.textOnly ? undefined : deciderStepDone(decider),
       limits: deps.limits,
     });

@@ -8,7 +8,7 @@ import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import type { PilotPhase } from '@flexcrew/core/services/flexPilot/session/pilotSession.js';
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
-import type { PilotHostEvent, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import type { PilotHostEvent, PilotView, RunTiming } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 
 /** How many lines of the run the panel keeps. */
 export const FLEX_PILOT_LOG_LIMIT = 200;
@@ -33,10 +33,12 @@ export interface FlexPilotPanel {
   log: readonly FlexPilotLogEntry[];
   questions: readonly FlexPilotQuestion[];
   result: TaskResult | null;
+  /** How long the finished run's actions took. */
+  timing: RunTiming | null;
   nextId: number;
 }
 
-export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, nextId: 1 };
+export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, timing: null, nextId: 1 };
 
 function withEntry(panel: FlexPilotPanel, entry: Omit<FlexPilotLogEntry, 'id'>): FlexPilotPanel {
   const log = [...panel.log, { ...entry, id: panel.nextId }].slice(-FLEX_PILOT_LOG_LIMIT);
@@ -59,7 +61,7 @@ export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): F
     case 'confirm-ended':
       return { ...panel, questions: panel.questions.filter((q) => q.id !== event.id) };
     case 'finished':
-      return { ...panel, result: event.result, questions: [] };
+      return { ...panel, result: event.result, timing: event.timing, questions: [] };
     default:
       return panel;
   }
@@ -131,6 +133,15 @@ const RESULT_LABELS: Readonly<Record<TaskResult['status'], string>> = {
 export function resultLine(result: TaskResult): string {
   const label = RESULT_LABELS[result.status] ?? result.status;
   return result.summary ? `${label}: ${result.summary}` : label;
+}
+
+/** One line on how quickly the run acted, from seeing the screen to posting an action; null with no action. */
+export function timingLine(timing: RunTiming | null): string | null {
+  const total = timing?.total;
+  if (!total || total.count === 0) return null;
+  const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  const actions = total.count === 1 ? '1 action' : `${total.count} actions`;
+  return `${actions}, usually ${seconds(total.p50)} from seeing the screen to acting (slowest ${seconds(total.max)})`;
 }
 
 export interface FlexPilotForm {

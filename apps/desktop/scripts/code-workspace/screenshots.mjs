@@ -65,14 +65,23 @@ export default async function screenshots(t) {
   const overlayWindow = () => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'FlexCrew screenshot' && !window.isDestroyed());
   let regionResult = evaluate('window.agentApi.captureRegion()');
   await waitFor(() => !!overlayWindow() && !overlayWindow().webContents.isLoading(), 'The region overlay did not open');
-  // The application window cannot answer for the overlay.
-  await evaluate(`window.electron.ipcRenderer.invoke('capture:region-done', { x: 0, y: 0, width: 500, height: 500 }).catch(() => null)`);
+  // The application window cannot answer for the overlay: it has no raw IPC and no region-done call.
+  assert.equal(
+    await evaluate(`typeof window.electron === 'undefined' && typeof window.require === 'undefined' && typeof window.ipcRenderer === 'undefined' && typeof window.captureOverlay === 'undefined' && !Object.keys(window.agentApi).some(key => /region(Done|Cancel)/i.test(key))`),
+    true,
+    'The application window must have no way to report a region for the overlay',
+  );
   await sleep(150);
   assert.ok(overlayWindow(), 'Only the overlay may report a region');
   assert.equal(await overlayWindow().webContents.executeJavaScript(`typeof window.captureOverlay.done === 'function' && typeof window.require === 'undefined' && typeof window.agentApi === 'undefined'`), true, 'The overlay must expose only its two messages');
   // Not awaited: the overlay is destroyed while this call is in flight, so it never settles.
   const inOverlay = code => { void overlayWindow().webContents.executeJavaScript(code).catch(() => {}); };
-  inOverlay(`window.captureOverlay.done({ x: 20, y: 30, width: 200, height: 100 })`);
+  // A real drag on the overlay page (mouse down, move, up) reports the area through its own preload.
+  const drag = overlayWindow().webContents;
+  drag.sendInputEvent({ type: 'mouseDown', x: 20, y: 30, button: 'left', clickCount: 1 });
+  drag.sendInputEvent({ type: 'mouseMove', x: 120, y: 80, button: 'left' });
+  drag.sendInputEvent({ type: 'mouseMove', x: 220, y: 130, button: 'left' });
+  drag.sendInputEvent({ type: 'mouseUp', x: 220, y: 130, button: 'left', clickCount: 1 });
   const region = await regionResult;
   assert.equal(region.status, 'captured');
   assert.match(region.attachments[0].name, /^Screenshot_\d{4}-\d{2}-\d{2}_at_/);

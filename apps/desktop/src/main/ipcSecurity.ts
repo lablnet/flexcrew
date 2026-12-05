@@ -1,4 +1,5 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
+import { REGION_OVERLAY_URL } from './capture/regionOverlayPage.js';
 
 /**
  * Trust scopes for FlexCrew-owned renderers.
@@ -76,6 +77,18 @@ export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string): 
   }
 }
 
+/**
+ * Whether a frame of a window in `scope` still shows the page that window was opened with.
+ * The screenshot overlay shows one fixed page given as a `data:` URL, so it is trusted only while
+ * its address is exactly that page; it is never trusted on a `file:` page or the dev server, and no
+ * other scope ever trusts a `data:` page. Every other scope must show one of our bundled pages.
+ */
+export function isSenderPageTrusted(scope: TrustScope | null, url: string | undefined, devOrigin?: string): boolean {
+  if (!scope) return false;
+  if (scope === 'capture') return url === REGION_OVERLAY_URL;
+  return isFrameUrlTrusted(url, devOrigin);
+}
+
 /** Pure channel policy: the application may use every route, the Crew only its allowlist. */
 export function isChannelAllowedForScope(scope: TrustScope | null, channel: string | undefined): boolean {
   if (scope === 'application') return true;
@@ -94,8 +107,8 @@ export function assertApplicationSender(event: IpcMainInvokeEvent, channel?: str
   if (!scope || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('IPC is available only to the application main frame.');
   }
-  // The frame must still show one of our pages: a window that was navigated away is not trusted any more.
-  if (!isFrameUrlTrusted(event.senderFrame?.url, process.env.ELECTRON_RENDERER_URL)) {
+  // The frame must still show its own page: a window that was navigated away is not trusted any more.
+  if (!isSenderPageTrusted(scope, event.senderFrame?.url, process.env.ELECTRON_RENDERER_URL)) {
     throw new Error('IPC is available only to the application pages.');
   }
   if (!isChannelAllowedForScope(scope, channel)) {

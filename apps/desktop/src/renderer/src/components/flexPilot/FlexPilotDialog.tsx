@@ -1,6 +1,8 @@
 import { Play, Square } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
+import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { isRunning, MODE_CHOICES, outcomeLabel, phaseLabel, resultLine, timingLine } from '../../lib/flexPilot.js';
 
 const button = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
@@ -36,8 +38,12 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
             </div>
           ))}
 
-          <textarea aria-label="What should Flex Pilot do?" placeholder="What should Flex Pilot do?" value={form.task} rows={3} disabled={running}
-            onChange={(event) => change({ task: event.target.value })} className={`${field} resize-none`} />
+          <DictationStatusStrip {...pilot.dictation.strip} />
+          <div className="flex items-start gap-2">
+            <textarea ref={pilot.taskRef} aria-label="What should Flex Pilot do?" placeholder="What should Flex Pilot do? Type it, or press the microphone and say it: Flex Pilot starts when you stop talking." value={form.task} rows={3} disabled={running}
+              onChange={(event) => change({ task: event.target.value })} className={`${field} resize-none`} />
+            <VoiceInputButton {...pilot.dictation.button} />
+          </div>
           <div className="flex flex-wrap gap-2">
             <input aria-label="App to work in" placeholder="App to work in (empty: the whole screen)" value={form.app} disabled={running}
               onChange={(event) => change({ app: event.target.value })} className={`${field} flex-1 basis-56`} />

@@ -33,6 +33,7 @@ export default async function flexPilot(t) {
   await sleep(300);
   assert.ok(await clickButton('Flex Pilot: do a task on this computer…') || await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"]')].find(e => e.textContent.includes('Flex Pilot')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
   await waitFor(async () => evaluate(`!!document.querySelector('[aria-label="Flex Pilot"]')`), 'The Flex Pilot dialog did not open');
+  assert.equal(await evaluate(`!!document.querySelector('[aria-label="Flex Pilot"] [aria-label="Type while speaking"]')`), true, 'The task can be spoken');
   const startDisabled = () => evaluate(`[...document.querySelectorAll('[aria-label="Flex Pilot"] button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
   assert.equal(await startDisabled(), true, 'Start waits for a task');
   const setField = (label, value, tag = 'HTMLTextAreaElement') => evaluate(`(() => { const el = document.querySelector('[aria-label=${JSON.stringify(label)}]'); const set = Object.getOwnPropertyDescriptor(window.${tag}.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event(${JSON.stringify(tag === 'HTMLSelectElement' ? 'change' : 'input')}, { bubbles: true })); return true; })()`);
@@ -48,5 +49,5 @@ export default async function flexPilot(t) {
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  step('flex-pilot: the host refuses bad requests, protected apps and a model that cannot see; the dialog opens from the palette, asks consent before Drive and shows refusals');
+  step('flex-pilot: the host refuses bad requests, protected apps and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals');
 }

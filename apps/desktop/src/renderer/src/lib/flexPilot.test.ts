@@ -11,6 +11,7 @@ import {
   requestFromForm,
   resultLine,
   timingLine,
+  spokenTaskReady,
   updateForm,
 } from './flexPilot.js';
 
@@ -97,5 +98,19 @@ describe('the Flex Pilot form', () => {
   it('sends consent only for Drive and the whole screen for an empty app', () => {
     expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true })).toEqual({ task: 't', mode: 'background', app: null });
     expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
+  });
+});
+
+describe('a spoken task', () => {
+  const ready = { heard: true, listening: false, transcribing: false, running: false, problem: null };
+  it('starts once the user has spoken and the last words are written', () => {
+    expect(spokenTaskReady(ready)).toBe(true);
+  });
+  it('waits while listening or transcribing, and never starts unheard, during a run or with a problem', () => {
+    expect(spokenTaskReady({ ...ready, listening: true })).toBe(false);
+    expect(spokenTaskReady({ ...ready, transcribing: true })).toBe(false);
+    expect(spokenTaskReady({ ...ready, heard: false })).toBe(false);
+    expect(spokenTaskReady({ ...ready, running: true })).toBe(false);
+    expect(spokenTaskReady({ ...ready, problem: 'Drive mode moves your pointer: allow it first' })).toBe(false);
   });
 });

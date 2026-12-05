@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
-import { EMPTY_FORM, EMPTY_PANEL, formProblem, reduceFlexPilot, requestFromForm, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { useComposerDictation } from './useComposerDictation.js';
 
 /**
  * Flex Pilot in the window: the run the host reports, the form for the next
@@ -53,7 +54,24 @@ export function useFlexPilot(onAttention: () => void) {
     }
   }, []);
 
-  return { panel, form, change, problem: formProblem(form), error, start, stop, answer };
+  // Speaking the task: the same dictation as every composer, into the task field. Flex Pilot
+  // starts when the user stops talking; push-to-talk stays with the chat composer.
+  const taskRef = useRef<HTMLTextAreaElement>(null);
+  const running = isRunning(panel);
+  const setTask = useCallback((task: string) => change({ task }), [change]);
+  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, disabled: running });
+  const heard = useRef(false);
+  useEffect(() => {
+    if (dictation.listening) heard.current = true;
+  }, [dictation.listening]);
+  const problem = formProblem(form);
+  useEffect(() => {
+    if (!spokenTaskReady({ heard: heard.current, listening: dictation.listening, transcribing: dictation.strip.transcribing, running, problem })) return;
+    heard.current = false;
+    void start();
+  }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
+
+  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation };
 }
 
 export type FlexPilotController = ReturnType<typeof useFlexPilot>;

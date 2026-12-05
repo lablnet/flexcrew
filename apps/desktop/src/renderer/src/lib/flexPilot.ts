@@ -172,3 +172,23 @@ export function updateForm(form: FlexPilotForm, change: Partial<FlexPilotForm>):
   }
   return next;
 }
+
+/** What the dialog knows about a spoken task at one moment. */
+export interface SpokenTaskState {
+  /** The user dictated into the task since the last start. */
+  heard: boolean;
+  listening: boolean;
+  transcribing: boolean;
+  running: boolean;
+  /** Why the form cannot start, or null. */
+  problem: string | null;
+}
+
+/**
+ * Whether a spoken task should start now: the user spoke, the microphone is
+ * off and the last words are written, nothing runs, and the form can start.
+ * Drive still needs its consent box ticked, so speech never gives consent.
+ */
+export function spokenTaskReady(state: SpokenTaskState): boolean {
+  return state.heard && !state.listening && !state.transcribing && !state.running && state.problem === null;
+}

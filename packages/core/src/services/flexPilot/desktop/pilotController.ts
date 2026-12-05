@@ -149,6 +149,11 @@ export class PilotController {
     return { started: true, id };
   }
 
+  /** How run `id` ends, once it has; null when `id` is not the run going on now. */
+  finished(id: string): Promise<TaskResult> | null {
+    return this.run?.id === id ? this.run.done ?? null : null;
+  }
+
   /** Stop the run: nothing more is posted, open questions end as no, the desktop is released. */
   async stop(): Promise<void> {
     const run = this.run;

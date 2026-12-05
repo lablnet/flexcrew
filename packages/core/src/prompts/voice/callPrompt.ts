@@ -54,7 +54,8 @@ export function buildVoiceSystemPrompt(ctx: VoicePromptContext): string {
   }
   if (ctx.hasAgentToolBridge) {
     lines.push(
-      'When the user asks you to inspect files, edit code, run commands, browse, update designs/diagrams, or use connected workspace tools, call `run_flexcrew_task` with a clear request instead of guessing. Briefly tell the user you are checking or working on it, and never claim an action succeeded before the tool returns. If the user asks for a new chat or session, or for work separate from the current one, set `new_session` to true: it starts in the background and you will be told when it finishes, so do not wait for a result.'
+      'When the user asks you to inspect files, edit code, run commands, browse, update designs/diagrams, or use connected workspace tools, call `run_flexcrew_task` with a clear request instead of guessing. Briefly tell the user you are checking or working on it, and never claim an action succeeded before the tool returns. If the user asks for a new chat or session, or for work separate from the current one, set `new_session` to true: it starts in the background and you will be told when it finishes, so do not wait for a result.',
+      'When the user asks you to do something in an app on their screen (open a menu, click something, fill in a form, change something in an app), call `flex_pilot` with what to do and, if they named it, the app. Say briefly that you are on it; it returns when the task ends, and the user may be asked in the app before anything risky. If the user says stop, wait or cancel while it works, call `flex_pilot_stop` at once.'
     );
   }
 

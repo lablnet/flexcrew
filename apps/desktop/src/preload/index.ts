@@ -570,6 +570,9 @@ const agentApi = {
     ipcRenderer.invoke('flex-pilot:start', request),
   flexPilotStop: () => ipcRenderer.invoke('flex-pilot:stop'),
   flexPilotAnswer: (id: string, approved: boolean) => ipcRenderer.invoke('flex-pilot:answer', id, approved),
+  flexPilotCallTask: (task: string, mode: string, app: string | null) => ipcRenderer.invoke('flex-pilot:call-task', task, mode, app),
+  flexPilotCallStop: () => ipcRenderer.invoke('flex-pilot:call-stop'),
+  flexPilotCallEnded: () => ipcRenderer.invoke('flex-pilot:call-ended'),
   onFlexPilotEvent: (cb: (event: unknown) => void) => {
     const sub = (_: unknown, event: unknown) => cb(event);
     ipcRenderer.on('flex-pilot:event', sub);

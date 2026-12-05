@@ -1,12 +1,11 @@
 import { liveAnnouncementPrompt, type VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
 import type { AgentApi } from '../../../../../shared/types/api.js';
+import { runLiveTool, type LiveToolApi } from './liveToolRouter.js';
 import type { GeminiLiveEvent } from '../../../../../shared/types/voice.js';
-import { ipcErrorMessage } from '../../ipcError.js';
 import { startAudioCapture, type AudioCaptureHandle } from '../audioCaptureWorklet.js';
 import type { SampledVideoFrame } from '../frameSampler.js';
 import { VoicePlaybackQueue, computeRmsLevel, downsampleTo16k, int16ToBase64 } from '../pcmAudio.js';
 import {
-  WORKSPACE_TASK_LABEL,
   throwIfCancelled,
   type CallEngine,
   type CallEngineEvent,
@@ -25,8 +24,7 @@ export type GeminiLiveApi = Pick<
   | 'sendGeminiLiveText'
   | 'sendGeminiLiveToolResponse'
   | 'saveVoiceTranscript'
-  | 'runVoiceAgentTask'
->;
+> & LiveToolApi;
 
 /**
  * Gemini Live: the BidiGenerateContent WebSocket (and its API key) stays in the main process;
@@ -167,7 +165,7 @@ export class GeminiLiveEngine implements CallEngine {
         return;
       }
       case 'tool-call':
-        this.runTool(event.callId, event.name, String(event.args?.task ?? ''), event.args?.new_session === true);
+        this.runTool(event.callId, event.name, event.args);
         return;
       case 'error':
         this.emit({ type: 'state', event: { type: 'ERROR', message: event.message } });
@@ -178,21 +176,15 @@ export class GeminiLiveEngine implements CallEngine {
     }
   }
 
-  /** Bridge a tool call through the approval-checked agent and always answer it, even on failure. */
-  private runTool(callId: string, name: string, task: string, newSession = false): void {
-    if (!task.trim()) {
-      void this.api.sendGeminiLiveToolResponse(callId, name, 'Error: empty task.').catch(() => {});
-      return;
-    }
-    this.emit({ type: 'state', event: { type: 'TOOL_START', label: WORKSPACE_TASK_LABEL } });
-    this.emit({ type: 'transcript', role: 'tool', text: `Running task: ${task}`, final: true });
-    this.api
-      .runVoiceAgentTask(task, { newSession })
-      .catch((e: unknown) => `Error: the workspace task failed — ${ipcErrorMessage(e, 'unknown error')}`)
-      .then((output) => {
-        if (this.disposed) return;
-        this.emit({ type: 'state', event: { type: 'TOOL_END' } });
-        void this.api.sendGeminiLiveToolResponse(callId, name, output).catch(() => {});
-      });
+  /** Route a tool call and always answer it, even on failure, so the model never stalls. */
+  private runTool(callId: string, name: string, args: unknown): void {
+    const run = runLiveTool(this.api, name, args);
+    if (run.label) this.emit({ type: 'state', event: { type: 'TOOL_START', label: run.label } });
+    if (run.transcript) this.emit({ type: 'transcript', role: 'tool', text: run.transcript, final: true });
+    void run.output.then((output) => {
+      if (this.disposed) return;
+      if (run.label) this.emit({ type: 'state', event: { type: 'TOOL_END' } });
+      void this.api.sendGeminiLiveToolResponse(callId, name, output).catch(() => {});
+    });
   }
 }

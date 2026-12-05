@@ -7,6 +7,8 @@
  */
 
 import type { PilotController, PilotStartRequest, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
+import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 
 /** Longest confirmation id the window may name; the host's own ids are far shorter. */
 const MAX_ID_CHARS = 128;
@@ -18,10 +20,21 @@ export interface FlexPilotHost {
   start(request: unknown): PilotStartResult;
   stop(): Promise<void>;
   answer(id: unknown, approved: unknown): FlexPilotAnswerResult;
+  /** A live call's `flex_pilot` call: runs the task and returns, when it ends, JSON for the model. */
+  callTask(task: unknown, mode: unknown, app: unknown): Promise<string>;
+  /** A live call's `flex_pilot_stop` call. */
+  callStop(): Promise<string>;
+  /** The call ended: the run it started stops; a run started in the app goes on. */
+  callEnded(): Promise<void>;
   dispose(): Promise<void>;
 }
 
-export function createFlexPilotHost(controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'dispose'>): FlexPilotHost {
+/** Longest summary a call is told; the model reads it aloud. */
+const MAX_CALL_SUMMARY_CHARS = 500;
+
+export function createFlexPilotHost(controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'dispose' | 'finished'>): FlexPilotHost {
+  /** The run a live call started, so ending the call stops that run and no other. */
+  let callRun: string | null = null;
   return {
     state: () => controller.view(),
     start(request) {
@@ -34,6 +47,29 @@ export function createFlexPilotHost(controller: Pick<PilotController, 'view' | '
     answer(id, approved) {
       if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS || typeof approved !== 'boolean') return 'invalid';
       return controller.answer(id, approved);
+    },
+    async callTask(task, mode, app) {
+      // Checked again here with the same rules as the window: a call never asks for Drive or consent.
+      const call = parseLiveToolCall('flex_pilot', { task, mode, app });
+      if (call.tool !== 'pilot') return JSON.stringify({ ok: false, error: call.tool === 'invalid' ? call.error : 'invalid request' });
+      const started = controller.start({ task: call.task, mode: call.mode, app: call.app });
+      if (!started.started) return JSON.stringify({ ok: false, error: started.reason });
+      callRun = started.id;
+      try {
+        const result = await controller.finished(started.id);
+        if (!result) return JSON.stringify({ ok: false, error: 'the task ended before it could report' });
+        return JSON.stringify({ ok: true, status: result.status, summary: plainLine(result.summary, MAX_CALL_SUMMARY_CHARS), steps: result.commands });
+      } finally {
+        if (callRun === started.id) callRun = null;
+      }
+    },
+    async callStop() {
+      await controller.stop();
+      return JSON.stringify({ ok: true });
+    },
+    async callEnded() {
+      const run = controller.view();
+      if (callRun && run?.id === callRun) await controller.stop();
     },
     dispose: () => controller.dispose(),
   };

@@ -204,6 +204,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     dispatch({ type: 'END' });
     releaseEngine();
     if (stopReply) latest.current.onInterrupt();
+    // A Flex Pilot task the call started stops with it; one started in the app goes on.
+    void window.agentApi.flexPilotCallEnded().catch(() => {});
     // Requested after the Stop so the note lands after the partial reply (the host queues it while
     // the interrupted turn settles).
     // The chat the call started in is passed; the host skips the note if another chat is open now.

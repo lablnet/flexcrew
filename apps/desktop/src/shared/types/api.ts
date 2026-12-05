@@ -537,6 +537,11 @@ export interface AgentApi {
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
   onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
+  /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */
+  flexPilotCallTask: (task: string, mode: string, app: string | null) => Promise<string>;
+  flexPilotCallStop: () => Promise<string>;
+  /** The call ended: the run it started stops. */
+  flexPilotCallEnded: () => Promise<void>;
   /** Which chats are working, finished in the background, or waiting for the user. */
   getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
   /** Stop a chat's task by name (the open chat or one working in the background). */

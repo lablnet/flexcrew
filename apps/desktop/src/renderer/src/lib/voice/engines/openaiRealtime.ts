@@ -1,12 +1,11 @@
 import { liveAnnouncementPrompt, type VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
 import type { AgentApi } from '../../../../../shared/types/api.js';
-import { ipcErrorMessage } from '../../ipcError.js';
+import { runLiveTool, type LiveToolApi } from './liveToolRouter.js';
 import { startAudioCapture, startRemoteAudioMeter, type AudioCaptureHandle } from '../audioCaptureWorklet.js';
 import type { SampledVideoFrame } from '../frameSampler.js';
 import { FrameRateLimiter } from '../frameRateLimiter.js';
 import { computeRmsLevel } from '../pcmAudio.js';
 import {
-  WORKSPACE_TASK_LABEL,
   throwIfCancelled,
   type CallEngine,
   type CallEngineEvent,
@@ -15,7 +14,7 @@ import {
   type VisualSource,
 } from './types.js';
 
-export type OpenAIRealtimeApi = Pick<AgentApi, 'createOpenAIRealtimeSession' | 'saveVoiceTranscript' | 'runVoiceAgentTask'>;
+export type OpenAIRealtimeApi = Pick<AgentApi, 'createOpenAIRealtimeSession' | 'saveVoiceTranscript'> & LiveToolApi;
 
 /** Live frames kept per minute; each one costs image tokens on every later response. */
 export const OPENAI_LIVE_FRAMES_PER_MINUTE = 12;
@@ -281,31 +280,14 @@ export class OpenAIRealtimeEngine implements CallEngine {
 
   /** Run a model-requested tool and always answer the call id, even on failure, so the model never stalls. */
   private handleFunctionCall(callId: string, name: string, rawArgs: string): void {
-    let task = '';
-    let newSession = false;
-    try {
-      const args = JSON.parse(rawArgs || '{}') as { task?: unknown; new_session?: unknown };
-      task = args.task?.toString() ?? '';
-      newSession = args.new_session === true;
-    } catch {
-      task = rawArgs;
-    }
-
-    if (name !== 'run_flexcrew_task' || !task.trim()) {
-      this.replyToFunctionCall(callId, `Error: unsupported tool "${name}" or empty task.`);
-      return;
-    }
-
-    this.emit({ type: 'state', event: { type: 'TOOL_START', label: WORKSPACE_TASK_LABEL } });
-    this.emit({ type: 'transcript', role: 'tool', text: `Running task: ${task}`, final: true });
-    this.api
-      .runVoiceAgentTask(task, { newSession })
-      .catch((e: unknown) => `Error: the workspace task failed — ${ipcErrorMessage(e, 'unknown error')}`)
-      .then((output) => {
-        if (this.disposed) return;
-        this.emit({ type: 'state', event: { type: 'TOOL_END' } });
-        this.replyToFunctionCall(callId, output);
-      });
+    const run = runLiveTool(this.api, name, rawArgs);
+    if (run.label) this.emit({ type: 'state', event: { type: 'TOOL_START', label: run.label } });
+    if (run.transcript) this.emit({ type: 'transcript', role: 'tool', text: run.transcript, final: true });
+    void run.output.then((output) => {
+      if (this.disposed) return;
+      if (run.label) this.emit({ type: 'state', event: { type: 'TOOL_END' } });
+      this.replyToFunctionCall(callId, output);
+    });
   }
 
   private replyToFunctionCall(callId: string, output: string): void {

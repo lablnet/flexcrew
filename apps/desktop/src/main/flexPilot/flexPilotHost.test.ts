@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { createFlexPilotHost } from './flexPilotHost.js';
 
-function fakeController() {
+function fakeController(opts: { refuse?: string } = {}) {
   const calls: unknown[][] = [];
+  let current: { id: string } | null = null;
+  let finish: ((result: { status: string; summary: string; turns: number; commands: number }) => void) | null = null;
+  let runs = 0;
   return {
     calls,
+    end: (summary: string) => finish?.({ status: 'done', summary, turns: 1, commands: 2 }),
     controller: {
-      view: () => null,
+      view: () => current,
+      finished: (id: string) => (current?.id === id ? new Promise((resolve) => (finish = resolve)) : null),
       start: (request: unknown) => {
         calls.push(['start', request]);
-        return { started: true as const, id: 'run-1' };
+        if (opts.refuse) return { started: false as const, reason: opts.refuse };
+        current = { id: `run-${++runs}` };
+        return { started: true as const, id: current.id };
       },
       stop: async () => {
         calls.push(['stop']);
+        current = null;
       },
       answer: (id: string, approved: boolean) => {
         calls.push(['answer', id, approved]);
@@ -59,5 +67,40 @@ describe('the Flex Pilot host', () => {
     await host.stop();
     await host.dispose();
     expect(fake.calls).toEqual([['stop'], ['dispose']]);
+  });
+
+  it('runs a call\'s task with only the checked fields and answers when it ends', async () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never);
+    const answer = host.callTask(' open the File menu ', 'guide', 'Notes');
+    await Promise.resolve();
+    expect(fake.calls).toEqual([['start', { task: 'open the File menu', mode: 'guide', app: 'Notes' }]]);
+    fake.end('Opened it\n# done'); // one line for the model to read out
+    expect(JSON.parse(await answer)).toEqual({ ok: true, status: 'done', summary: 'Opened it # done', steps: 2 });
+  });
+
+  it('never starts Drive from a call, and passes on a refusal', async () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never);
+    expect(JSON.parse(await host.callTask('x', 'drive', null))).toEqual({ ok: false, error: 'mode must be one of background, guide, dry-run' });
+    expect(JSON.parse(await host.callTask('', 'background', null))).toEqual({ ok: false, error: 'empty task' });
+    expect(fake.calls).toEqual([]);
+    const refusing = fakeController({ refuse: 'Flex Pilot is already working; stop it first' });
+    expect(JSON.parse(await createFlexPilotHost(refusing.controller as never).callTask('x', undefined, undefined))).toEqual({ ok: false, error: 'Flex Pilot is already working; stop it first' });
+  });
+
+  it('stops on the call\'s word, and when the call ends stops only the run the call started', async () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never);
+    // A run started in the app goes on when a call ends.
+    host.start({ task: 'from the app', mode: 'background' });
+    await host.callEnded();
+    expect(fake.calls.filter((c) => c[0] === 'stop')).toEqual([]);
+    await host.stop();
+    void host.callTask('from the call', 'background', null);
+    await Promise.resolve();
+    await host.callEnded();
+    expect(fake.calls.filter((c) => c[0] === 'stop')).toHaveLength(2);
+    expect(JSON.parse(await host.callStop())).toEqual({ ok: true });
   });
 });

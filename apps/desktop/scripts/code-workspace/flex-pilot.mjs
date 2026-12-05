@@ -26,6 +26,13 @@ export default async function flexPilot(t) {
   assert.equal(await api('flexPilotAnswer', 'q-1', true), 'unknown', 'No question is open');
   await api('flexPilotStop');
 
+  // A live call's routes: a call never gets Drive, and a refusal comes back as JSON for the model.
+  assert.deepEqual(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'drive', null)), { ok: false, error: 'mode must be one of background, guide, dry-run' });
+  assert.match(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'background', null)).error, /cannot see the screen/);
+  assert.deepEqual(JSON.parse(await api('flexPilotCallStop')), { ok: true });
+  await api('flexPilotCallEnded');
+  assert.equal(await api('flexPilotState'), null);
+
   // The dialog opens from the command palette and guides the form.
   await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
   await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
@@ -49,5 +56,5 @@ export default async function flexPilot(t) {
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  step('flex-pilot: the host refuses bad requests, protected apps and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals');
+  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals');
 }

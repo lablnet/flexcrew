@@ -5,6 +5,8 @@ import {
   EMPTY_PANEL,
   FLEX_PILOT_LOG_LIMIT,
   formProblem,
+  handoffPrompt,
+  MAX_HANDOFF_CHARS,
   isRunning,
   outcomeLabel,
   phaseLabel,
@@ -100,6 +102,28 @@ describe('the Flex Pilot form', () => {
   it('sends consent only for Drive and the whole screen for an empty app', () => {
     expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true, pace: 'balanced' })).toEqual({ task: 't', mode: 'background', app: null, pace: 'balanced' });
     expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' });
+  });
+});
+
+describe('handing a run over to a chat', () => {
+  it('is offered only once the run ended, with the task, what it did and how it ended', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: { ...view('r1', 'working'), task: 'file the receipts', app: 'Finder' } });
+    panel = reduceFlexPilot(panel, { type: 'line', line: 'click 1 1', outcome: 'dispatched' });
+    panel = reduceFlexPilot(panel, { type: 'line', line: 'key cmd+q', outcome: 'denied', reason: 'no' });
+    expect(handoffPrompt(panel)).toBeNull();
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'stuck', summary: 'the folder is missing', turns: 2, commands: 1 }, timing: timing(0, 0, 0) });
+    const text = handoffPrompt(panel)!;
+    expect(text).toContain('Continue a task Flex Pilot started on this computer: file the receipts');
+    expect(text).toContain('It worked in Finder.');
+    expect(text).toContain('- click 1 1');
+    expect(text).not.toContain('cmd+q');
+    expect(text).toMatch(/How it ended: .*the folder is missing/);
+  });
+
+  it('stays within the length a message may have', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: { ...view('r1'), task: 'x'.repeat(3990) } });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'ok', turns: 1, commands: 0 }, timing: timing(0, 0, 0) });
+    expect(handoffPrompt(panel)!.length).toBeLessThanOrEqual(MAX_HANDOFF_CHARS);
   });
 });
 

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
-import { canSteer, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { canSteer, handoffPrompt, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
 import { createPersistedString } from '../lib/persistedString.js';
 
 /** The pace the user chose last time, kept between runs. */
@@ -78,6 +79,12 @@ export function useFlexPilot(onAttention: () => void) {
     }
   }, [panel.view?.id, steerText]);
 
+  // Handing a finished run over to a chat: a new chat with the message in its box, not sent.
+  const handoff = handoffPrompt(panel);
+  const continueInChat = useCallback(() => {
+    if (handoff) dispatchAppCommand({ type: 'start-task', prompt: handoff, worktree: false });
+  }, [handoff]);
+
   // Speaking the task: the same dictation as every composer, into the task field. Flex Pilot
   // starts when the user stops talking; push-to-talk stays with the chat composer.
   const taskRef = useRef<HTMLTextAreaElement>(null);
@@ -95,7 +102,7 @@ export function useFlexPilot(onAttention: () => void) {
     void start();
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
-  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel) };
+  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat };
 }
 
 export type FlexPilotController = ReturnType<typeof useFlexPilot>;

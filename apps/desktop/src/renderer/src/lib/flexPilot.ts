@@ -124,6 +124,27 @@ export function resultLine(result: TaskResult): string {
   return result.summary ? `${label}: ${result.summary}` : label;
 }
 
+/** Most actions a hand-over message lists, and its longest length. */
+const HANDOFF_ACTIONS = 20;
+export const MAX_HANDOFF_CHARS = 4000;
+
+/**
+ * The message that hands a finished run over to a chat: the task, what Flex Pilot did and how it
+ * ended. Only put in the new chat's box, never sent for the user; null while a run goes on.
+ */
+export function handoffPrompt(panel: FlexPilotPanel): string | null {
+  if (!panel.view || !panel.result) return null;
+  const done = panel.log.filter((entry) => entry.kind === 'line' && entry.outcome === 'dispatched').slice(-HANDOFF_ACTIONS);
+  const parts = [
+    `Continue a task Flex Pilot started on this computer: ${panel.view.task}`,
+    panel.view.app ? `It worked in ${panel.view.app}.` : '',
+    done.length ? `What it did:\n${done.map((entry) => `- ${entry.text}`).join('\n')}` : 'It did not act yet.',
+    `How it ended: ${resultLine(panel.result)}`,
+  ].filter(Boolean);
+  const text = parts.join('\n\n');
+  return text.length > MAX_HANDOFF_CHARS ? `${text.slice(0, MAX_HANDOFF_CHARS - 1)}…` : text;
+}
+
 /** One line on how quickly the run acted, from seeing the screen to posting an action; null with no action. */
 export function timingLine(timing: RunTiming | null): string | null {
   const total = timing?.total;

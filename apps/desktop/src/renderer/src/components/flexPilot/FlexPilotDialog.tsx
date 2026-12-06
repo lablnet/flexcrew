@@ -1,4 +1,4 @@
-import { Play, Send, Square } from 'lucide-react';
+import { MessageSquare, Play, Send, Square } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
@@ -68,6 +68,9 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
             <p role="status" className="m-0 min-w-0 truncate text-xs text-subtle" title={panel.view?.note || undefined}>
               {panel.result ? resultLine(panel.result) : panel.view ? `${phaseLabel(panel.view.phase)} · ${panel.view.steps} steps` : problem ?? 'Ready'}
             </p>
+            {pilot.canContinueInChat && (
+              <button type="button" onClick={() => { pilot.continueInChat(); onClose(); }} className={button} title="Open a new chat with this task and what Flex Pilot did, ready to send"><MessageSquare size={12} />Continue in a chat</button>
+            )}
             {running ? (
               <button type="button" onClick={() => void pilot.stop()} className={button}><Square size={12} />Stop</button>
             ) : (

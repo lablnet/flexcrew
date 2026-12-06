@@ -26,6 +26,10 @@ function fakeController(opts: { refuse?: string } = {}) {
         calls.push(['answer', id, approved]);
         return 'accepted' as const;
       },
+      steer: (id: string, text: unknown) => {
+        calls.push(['steer', id, text]);
+        return { ok: true as const };
+      },
       dispose: async () => {
         calls.push(['dispose']);
       },
@@ -46,6 +50,16 @@ describe('the Flex Pilot host', () => {
     const host = createFlexPilotHost(fake.controller as never);
     for (const bad of [null, 'open mail', 7, ['open mail']]) expect(host.start(bad)).toEqual({ started: false, reason: 'invalid request' });
     expect(fake.calls).toEqual([]);
+  });
+
+  it('passes on added words only with a host-sized string id', () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never);
+    expect(host.steer(7, 'other file')).toEqual({ ok: false, reason: 'invalid request' });
+    expect(host.steer('x'.repeat(129), 'other file')).toEqual({ ok: false, reason: 'invalid request' });
+    expect(fake.calls).toEqual([]);
+    expect(host.steer('run-1', 'other file')).toEqual({ ok: true });
+    expect(fake.calls).toEqual([['steer', 'run-1', 'other file']]);
   });
 
   it('takes only a string id and a real boolean as an answer', () => {

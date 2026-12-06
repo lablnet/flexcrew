@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canSteer,
   EMPTY_FORM,
   EMPTY_PANEL,
   FLEX_PILOT_LOG_LIMIT,
@@ -98,6 +99,16 @@ describe('the Flex Pilot form', () => {
   it('sends consent only for Drive and the whole screen for an empty app', () => {
     expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true })).toEqual({ task: 't', mode: 'background', app: null });
     expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
+  });
+});
+
+describe('changing a running task', () => {
+  it('is offered while the run plans, acts or asks, not once it ended', () => {
+    expect(canSteer(EMPTY_PANEL)).toBe(false);
+    const working = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1', 'working') });
+    expect(canSteer(working)).toBe(true);
+    const ended = reduceFlexPilot(working, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'ok', turns: 1, commands: 1 }, timing: timing(0, 0, 0) });
+    expect(canSteer(ended)).toBe(false);
   });
 });
 

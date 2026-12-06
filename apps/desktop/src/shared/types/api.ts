@@ -536,6 +536,7 @@ export interface AgentApi {
   flexPilotStart: (request: { task: string; mode: PilotMode; app?: string | null; driveConsent?: boolean }) => Promise<FlexPilotStartResult>;
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
+  flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */
   flexPilotCallTask: (task: string, mode: string, app: string | null) => Promise<string>;

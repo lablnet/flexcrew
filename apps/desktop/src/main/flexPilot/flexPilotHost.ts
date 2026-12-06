@@ -13,6 +13,8 @@ import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 /** Longest confirmation id the window may name; the host's own ids are far shorter. */
 const MAX_ID_CHARS = 128;
 
+export type FlexPilotSteerResult = { ok: true } | { ok: false; reason: string };
+
 export type FlexPilotAnswerResult = 'accepted' | 'stale' | 'unknown' | 'invalid';
 
 export interface FlexPilotHost {
@@ -20,6 +22,8 @@ export interface FlexPilotHost {
   start(request: unknown): PilotStartResult;
   stop(): Promise<void>;
   answer(id: unknown, approved: unknown): FlexPilotAnswerResult;
+  /** The user's words added to the running task `id`. */
+  steer(id: unknown, text: unknown): FlexPilotSteerResult;
   /** A live call's `flex_pilot` call: runs the task and returns, when it ends, JSON for the model. */
   callTask(task: unknown, mode: unknown, app: unknown): Promise<string>;
   /** A live call's `flex_pilot_stop` call. */
@@ -32,7 +36,7 @@ export interface FlexPilotHost {
 /** Longest summary a call is told; the model reads it aloud. */
 const MAX_CALL_SUMMARY_CHARS = 500;
 
-export function createFlexPilotHost(controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'dispose' | 'finished'>): FlexPilotHost {
+export function createFlexPilotHost(controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>): FlexPilotHost {
   /** The run a live call started, so ending the call stops that run and no other. */
   let callRun: string | null = null;
   return {
@@ -47,6 +51,10 @@ export function createFlexPilotHost(controller: Pick<PilotController, 'view' | '
     answer(id, approved) {
       if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS || typeof approved !== 'boolean') return 'invalid';
       return controller.answer(id, approved);
+    },
+    steer(id, text) {
+      if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS) return { ok: false, reason: 'invalid request' };
+      return controller.steer(id, text);
     },
     async callTask(task, mode, app) {
       // Checked again here with the same rules as the window: a call never asks for Drive or consent.

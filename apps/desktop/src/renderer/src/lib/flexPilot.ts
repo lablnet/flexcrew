@@ -148,6 +148,12 @@ export function requestFromForm(form: FlexPilotForm): { task: string; mode: Pilo
 }
 
 /** Why the form cannot start yet, or null. The host checks again; this only guides the user. */
+/** Whether words can be added to the run now: it is planning, acting or asking. */
+export function canSteer(panel: FlexPilotPanel): boolean {
+  const phase = panel.view?.phase;
+  return isRunning(panel) && (phase === 'thinking' || phase === 'working' || phase === 'confirming');
+}
+
 export function formProblem(form: FlexPilotForm): string | null {
   return startRequestProblem(requestFromForm(form));
 }

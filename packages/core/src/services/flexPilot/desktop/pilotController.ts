@@ -21,6 +21,7 @@ import { InstantPlanner } from '../planner/instantPlanner.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
+import { PilotSteering } from '../planner/steering.js';
 import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
 import type { LatencySummary } from '../../../utils/stats/latency.js';
 import { PILOT_NAME, pilotOwnerId } from '../product.js';
@@ -119,6 +120,8 @@ interface Run {
   done?: Promise<TaskResult>;
   /** Why it was stopped, when something other than the user's Stop ended it. */
   stopReason?: string;
+  /** Words the user adds while it works. */
+  steering: PilotSteering;
 }
 
 export class PilotController {
@@ -165,7 +168,7 @@ export class PilotController {
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
     if (request.mode === 'drive' && request.driveConsent === true) session.dispatch({ type: 'consent', app, given: true });
     const abort = new AbortController();
-    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT) };
+    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering() };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -190,6 +193,19 @@ export class PilotController {
     this.broker.cancel(run.owner);
     await this.deps.bridge.stop(run.owner).catch(() => undefined);
     await run.done?.catch(() => undefined);
+  }
+
+  /**
+   * Add the user's words to run `id` while it works: the current turn is cut short (nothing more
+   * of the old plan is posted, an open question ends as no) and the next turn plans again.
+   */
+  steer(id: string, text: unknown): { ok: true } | { ok: false; reason: string } {
+    const run = this.run;
+    if (!run || run.id !== id || !isWorking(run.session.state.phase)) return { ok: false, reason: `${PILOT_NAME} is not working on that task` };
+    const problem = run.steering.add(text);
+    if (problem) return { ok: false, reason: problem };
+    this.broker.cancel(run.owner);
+    return { ok: true };
   }
 
   /** The user's answer to a confirmation; counts only for the open question of the current run. */
@@ -333,6 +349,7 @@ export class PilotController {
       },
       verifier: decider.textOnly ? undefined : deciderStepDone(decider),
       limits: deps.limits,
+      steering: run.steering,
     });
     return { tasks, screen };
   }
@@ -349,6 +366,10 @@ export class PilotController {
     }
     this.deps.emit({ type: 'line', line: event.command.raw, outcome: event.outcome, reason: event.error || event.verdict?.reason || undefined });
   }
+}
+
+function isWorking(phase: PilotPhase): boolean {
+  return phase === 'thinking' || phase === 'working' || phase === 'confirming';
 }
 
 function viewOf(run: Run): PilotView {

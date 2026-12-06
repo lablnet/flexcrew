@@ -11,12 +11,15 @@
  * - any denial (a rule, or the user declining) ends the task: the planner
  *   does not get another turn to reach the same effect another way;
  * - the same actions on an unchanged screen twice in a row end it as stuck;
- * - Stop, pause or a new request ends it at once (generation check).
+ * - Stop, pause or a new request ends it at once (generation check);
+ * - words the user adds (steering) cut the current turn short and the next
+ *   turn plans again from a fresh look, with the words added to the task.
  */
 
 import { modePostsInput, type PilotMode } from '../modes.js';
 import type { PilotSessionMachine, TaskOrigin } from '../session/pilotSession.js';
 import type { PlanOutcome, PlanRunner } from './planRunner.js';
+import type { PilotSteering } from './steering.js';
 
 /** One look at the screen. `changes` counts screen changes since the session started. */
 export interface Observation {
@@ -59,6 +62,8 @@ export interface TaskRunnerDeps {
   verifier?: StepDonePort;
   now?: () => number;
   limits?: Partial<TaskLimits>;
+  /** Words the user adds while the task runs; without it a task cannot be steered. */
+  steering?: PilotSteering;
 }
 
 export class TaskRunner {
@@ -90,7 +95,8 @@ export class TaskRunner {
   }
 
   private async loop(task: string, mode: PilotMode, generation: number, live: () => boolean, signal: AbortSignal): Promise<TaskResult> {
-    const { session, planner, observer } = this.deps;
+    const { session, planner, observer, steering } = this.deps;
+    const request = task;
     const started = this.now();
     const feedback: string[] = [];
     /** Kept across turns, bounded: the planner sees the latest only. */
@@ -103,7 +109,9 @@ export class TaskRunner {
     let repeats = 0;
     const end = (status: TaskStatus, summary: string, turns: number): TaskResult => ({ status, summary, turns, commands });
 
-    for (let turn = 1; turn <= this.limits.maxTurns; turn++) {
+    // A steered turn is given back (up to twice the limit), so late words still get turns.
+    let budget = this.limits.maxTurns;
+    for (let turn = 1; turn <= budget; turn++) {
       if (!live()) return end('stopped', 'stopped', turn - 1);
       if (this.now() - started > this.limits.maxMs) return end('timeout', 'the task took too long', turn - 1);
       const look = await observer.observe(signal).catch(() => null);
@@ -120,11 +128,29 @@ export class TaskRunner {
         }
       }
       if (turn > 1 && session.dispatch({ type: 'replan', generation })) return end('stopped', 'stopped', turn - 1);
+      const added = steering?.take() ?? [];
+      if (added.length > 0) {
+        task = steering!.task(request);
+        // Old repeat history belongs to the old plan.
+        last = null;
+        before = null;
+        repeats = 0;
+        feedback.push('The user changed the task while you worked (see the task). What you had planned and not yet done was cancelled; plan again from this screen.');
+      }
 
+      const turnSignal = steering ? steering.beginTurn(signal) : signal;
       const outcome = await planner.run(
-        { task, mode, frame: look.frame, turn, maxTurns: this.limits.maxTurns, feedback: [...feedback], notes: [...notes], confirmed: [...confirmed] },
-        signal,
+        { task, mode, frame: look.frame, turn, maxTurns: budget, feedback: [...feedback], notes: [...notes], confirmed: [...confirmed] },
+        turnSignal,
       );
+      // Words added during this turn: whatever the turn ended with, plan again with them.
+      if (live() && steering?.pending) {
+        commands += outcome.ran;
+        feedback.length = 0;
+        keepLatest(confirmed, outcome.actions, KEPT_CONFIRMED);
+        budget = Math.min(budget + 1, this.limits.maxTurns * 2);
+        continue;
+      }
       commands += outcome.ran;
       feedback.length = 0;
       keepLatest(notes, outcome.notes, KEPT_NOTES);
@@ -145,7 +171,7 @@ export class TaskRunner {
           if (!live()) return end('stopped', 'stopped', turn);
           if (checked === 'ok') return end('done', outcome.note || 'done', turn);
           if (checked === 'unknown') return end('unverified', outcome.note || 'done', turn);
-          if (turn === this.limits.maxTurns) return end('unverified', outcome.note || 'done', turn);
+          if (turn === budget) return end('unverified', outcome.note || 'done', turn);
           feedback.push(checked);
           break;
         }

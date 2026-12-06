@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide-react';
+import { Play, Send, Square } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
@@ -70,6 +70,14 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
               <button type="button" onClick={() => void pilot.start()} disabled={!!problem} className={primary}><Play size={12} />Start</button>
             )}
           </div>
+
+          {pilot.steerable && (
+            <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void pilot.steer(); }}>
+              <input aria-label="Change the task" placeholder="Change the task: what it should do instead, or also" value={pilot.steerText}
+                onChange={(event) => pilot.setSteerText(event.target.value)} className={`${field} flex-1 basis-56`} />
+              <button type="submit" disabled={!pilot.steerText.trim()} className={button}><Send size={12} />Send</button>
+            </form>
+          )}
 
           {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
 

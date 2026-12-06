@@ -347,4 +347,27 @@ describe('the Flex Pilot controller', () => {
     await t.controller.stop();
     expect(t.shown.at(-1)).toBe('clear 0');
   });
+
+  it('steers a running task: an open question ends as no and the next turn has the words', async () => {
+    const asked: string[] = [];
+    let turns = 0;
+    const t = setup(
+      () =>
+        (async function* () {
+          turns++;
+          asked.push(String(turns));
+          yield turns === 1 ? 'type "rm -rf old"\n' : 'done "used the new folder"\n';
+        })(),
+      { confirmTyped: true },
+    );
+    const { id } = t.controller.start({ task: 'clean up', mode: 'background', app: 'Terminal' }) as { id: string };
+    const question = await t.confirmation();
+    expect(t.controller.steer('other-id', 'no')).toEqual({ ok: false, reason: 'Flex Pilot is not working on that task' });
+    expect(t.controller.steer(id, ' ')).toEqual({ ok: false, reason: 'say what to change' });
+    expect(t.controller.steer(id, 'only the new folder')).toEqual({ ok: true });
+    expect(await t.finished()).toMatchObject({ status: 'done', summary: 'used the new folder' });
+    expect(t.events).toContainEqual({ type: 'confirm-ended', id: question.id, how: 'cancelled' });
+    expect(t.acts.filter((a) => a.req.action === 'type')).toEqual([]);
+    expect(t.controller.steer(id, 'too late')).toMatchObject({ ok: false });
+  });
 });

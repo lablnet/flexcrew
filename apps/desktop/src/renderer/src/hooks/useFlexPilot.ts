@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
-import { EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
+import { canSteer, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 
 /**
@@ -54,6 +55,22 @@ export function useFlexPilot(onAttention: () => void) {
     }
   }, []);
 
+  // Changing the task while it runs: the words go to the run the window shows, by its id.
+  const [steerText, setSteerText] = useState('');
+  const steer = useCallback(async () => {
+    const id = panel.view?.id;
+    const problem = steeringProblem(steerText);
+    if (!id || problem) return setError(problem ?? 'Flex Pilot is not working on a task.');
+    try {
+      const result = await window.agentApi.flexPilotSteer(id, steerText);
+      if (!result.ok) return setError(result.reason);
+      setError(null);
+      setSteerText('');
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The change did not reach Flex Pilot.'));
+    }
+  }, [panel.view?.id, steerText]);
+
   // Speaking the task: the same dictation as every composer, into the task field. Flex Pilot
   // starts when the user stops talking; push-to-talk stays with the chat composer.
   const taskRef = useRef<HTMLTextAreaElement>(null);
@@ -71,7 +88,7 @@ export function useFlexPilot(onAttention: () => void) {
     void start();
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
-  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation };
+  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel) };
 }
 
 export type FlexPilotController = ReturnType<typeof useFlexPilot>;

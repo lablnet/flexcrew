@@ -44,8 +44,8 @@ export function createFlexPilotHost(controller: Pick<PilotController, 'view' | '
     start(request) {
       if (typeof request !== 'object' || request === null || Array.isArray(request)) return { started: false, reason: 'invalid request' };
       // Only the known fields travel on: nothing else from the window reaches the run.
-      const { task, mode, app, driveConsent } = request as Record<string, unknown>;
-      return controller.start({ task, mode, app, driveConsent } as PilotStartRequest);
+      const { task, mode, app, driveConsent, pace } = request as Record<string, unknown>;
+      return controller.start({ task, mode, app, driveConsent, pace } as PilotStartRequest);
     },
     stop: () => controller.stop(),
     answer(id, approved) {

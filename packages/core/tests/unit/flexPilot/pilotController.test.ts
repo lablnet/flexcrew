@@ -131,6 +131,8 @@ describe('the Flex Pilot controller', () => {
     expect(startRequestProblem({ task: 'x', mode: 'background', app: 7 as never })).toBe('invalid app');
     expect(startRequestProblem({ task: 'x', mode: 'background', driveConsent: 'yes' as never })).toBe('invalid consent');
     expect(startRequestProblem({ task: 'x', mode: 'drive' })).toContain('allow it first');
+    expect(startRequestProblem({ task: 'x', mode: 'background', pace: 'warp' as never })).toBe('unknown pace');
+    expect(startRequestProblem({ task: 'x', mode: 'background', pace: 'deliberate' })).toBeNull();
     expect(startRequestProblem(null as never)).toBe('invalid request');
     expect(startRequestProblem({ task: 'x', mode: 'drive', driveConsent: true })).toBeNull();
     const t = setup([]);

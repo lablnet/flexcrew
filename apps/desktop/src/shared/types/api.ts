@@ -533,7 +533,7 @@ export interface AgentApi {
   onSkillRecorderResult: (cb: (result: import('./skillRecorder.js').SkillRecorderResult) => void) => () => void;
   /** Flex Pilot: one run at a time on this computer; every argument is re-checked by the host. */
   flexPilotState: () => Promise<FlexPilotView | null>;
-  flexPilotStart: (request: { task: string; mode: PilotMode; app?: string | null; driveConsent?: boolean }) => Promise<FlexPilotStartResult>;
+  flexPilotStart: (request: { task: string; mode: PilotMode; app?: string | null; driveConsent?: boolean; pace?: string }) => Promise<FlexPilotStartResult>;
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
   flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;

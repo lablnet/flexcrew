@@ -41,8 +41,8 @@ describe('the Flex Pilot host', () => {
   it('passes on only the known fields of a start request', () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never);
-    host.start({ task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, owner: 'chat-1', limits: { maxTurns: 999 } });
-    expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false }]]);
+    host.start({ task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast', owner: 'chat-1', limits: { maxTurns: 999 } });
+    expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast' }]]);
   });
 
   it('refuses a request that is not an object', () => {

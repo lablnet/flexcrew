@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
-import { isRunning, MODE_CHOICES, outcomeLabel, phaseLabel, resultLine, timingLine } from '../../lib/flexPilot.js';
+import { isRunning, MODE_CHOICES, PACE_CHOICES, outcomeLabel, phaseLabel, resultLine, timingLine } from '../../lib/flexPilot.js';
 
 const button = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 const primary = `${button} !border-brand/40 !bg-brand/20`;
@@ -50,6 +50,10 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
             <select aria-label="How Flex Pilot may act" value={form.mode} disabled={running}
               onChange={(event) => change({ mode: event.target.value as typeof form.mode })} className={`${field} w-auto flex-none`}>
               {MODE_CHOICES.map((choice) => <option key={choice.mode} value={choice.mode}>{choice.label}</option>)}
+            </select>
+            <select aria-label="How fast Flex Pilot acts" value={form.pace} disabled={running}
+              onChange={(event) => change({ pace: event.target.value as typeof form.pace })} className={`${field} w-auto flex-none`}>
+              {PACE_CHOICES.map((choice) => <option key={choice.pace} value={choice.pace}>{choice.label}</option>)}
             </select>
           </div>
           <p className="m-0 text-[11px] text-subtle">{MODE_CHOICES.find((choice) => choice.mode === form.mode)?.description}</p>

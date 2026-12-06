@@ -36,6 +36,7 @@ export * from './grammar/draw.js';
 export * from './guide/drawBudget.js';
 export * from './planner/taskRunner.js';
 export * from './planner/steering.js';
+export * from './pacing.js';
 export * from './safety/text/index.js';
 export * from './product.js';
 export * from './planner/turnContext.js';

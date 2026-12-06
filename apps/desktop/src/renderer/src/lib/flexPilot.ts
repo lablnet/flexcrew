@@ -5,6 +5,7 @@
  */
 
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
+import { DEFAULT_PILOT_PACE, isPilotPace, type PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
@@ -137,23 +138,41 @@ export interface FlexPilotForm {
   mode: PilotMode;
   app: string;
   driveConsent: boolean;
+  pace: PilotPace;
 }
 
-export const EMPTY_FORM: FlexPilotForm = { task: '', mode: 'background', app: '', driveConsent: false };
+export const EMPTY_FORM: FlexPilotForm = { task: '', mode: 'background', app: '', driveConsent: false, pace: DEFAULT_PILOT_PACE };
+
+export interface PaceChoice {
+  pace: PilotPace;
+  label: string;
+}
+
+/** How fast Flex Pilot acts, slowest first. Only the pause between actions changes. */
+export const PACE_CHOICES: readonly PaceChoice[] = [
+  { pace: 'deliberate', label: 'Slow, easy to follow' },
+  { pace: 'balanced', label: 'Normal speed' },
+  { pace: 'fast', label: 'Fast' },
+];
+
+/** A remembered pace, or the default when nothing valid was kept. */
+export function rememberedPace(value: unknown): PilotPace {
+  return isPilotPace(value) ? value : DEFAULT_PILOT_PACE;
+}
 
 /** The request the form describes. An empty app means the whole screen; consent travels only for Drive. */
-export function requestFromForm(form: FlexPilotForm): { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean } {
+export function requestFromForm(form: FlexPilotForm): { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean; pace: PilotPace } {
   const app = form.app.trim() || null;
-  return { task: form.task.trim(), mode: form.mode, app, ...(form.mode === 'drive' ? { driveConsent: form.driveConsent } : {}) };
+  return { task: form.task.trim(), mode: form.mode, app, pace: form.pace, ...(form.mode === 'drive' ? { driveConsent: form.driveConsent } : {}) };
 }
 
-/** Why the form cannot start yet, or null. The host checks again; this only guides the user. */
 /** Whether words can be added to the run now: it is planning, acting or asking. */
 export function canSteer(panel: FlexPilotPanel): boolean {
   const phase = panel.view?.phase;
   return isRunning(panel) && (phase === 'thinking' || phase === 'working' || phase === 'confirming');
 }
 
+/** Why the form cannot start yet, or null. The host checks again; this only guides the user. */
 export function formProblem(form: FlexPilotForm): string | null {
   return startRequestProblem(requestFromForm(form));
 }

@@ -356,3 +356,22 @@ describe('a Flex Pilot task on the desktop bridge', () => {
     expect((frames[1] as { capture: DesktopCaptureResult }).capture.screenshot_id).toBe('shot-2');
   });
 });
+
+describe('pacing', () => {
+  it('pauses after each action that reached the OS, and only then', async () => {
+    const t = executor(fakeBridge(), { pauseAfterMs: 900 });
+    expect(await t.run('click 10 10')).toMatchObject({ ok: true });
+    expect(t.slept).toEqual([900]);
+    expect(await t.run('hold shift')).toMatchObject({ ok: true });
+    expect(await t.run('release shift')).toMatchObject({ ok: true });
+    expect(t.slept).toEqual([900]);
+    await t.run('wait 100');
+    expect(t.slept).toEqual([900, 100]);
+  });
+
+  it('does not pause when the pace is fast', async () => {
+    const t = executor(fakeBridge(), { pauseAfterMs: 0 });
+    await t.run('click 10 10');
+    expect(t.slept).toEqual([]);
+  });
+});

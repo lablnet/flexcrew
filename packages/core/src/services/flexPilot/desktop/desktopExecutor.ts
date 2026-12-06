@@ -22,6 +22,8 @@ export type OpenPort = (target: string, signal: AbortSignal) => Promise<ExecuteR
 export type CopyPort = (capture: DesktopCaptureResult, region: Rect, signal: AbortSignal) => Promise<ExecuteResult>;
 
 export interface DesktopExecutorDeps {
+  /** A pause after each action that reached the OS (the run's pace); none when absent. */
+  pauseAfterMs?: number;
   bridge: Pick<DesktopControlBridge, 'act' | 'accessibility'>;
   /** The session acting: the lease and the screenshots belong to it. */
   owner: string;
@@ -69,6 +71,13 @@ export class DesktopExecutor implements ExecutorPort {
     this.sleep = deps.sleep ?? abortableSleep;
   }
 
+  /** After an action that reached the OS, wait the run's pause before the next one. */
+  private async paced(result: ExecuteResult, signal: AbortSignal): Promise<ExecuteResult> {
+    const pause = this.deps.pauseAfterMs ?? 0;
+    if (result.ok && pause > 0) await this.sleep(pause, signal);
+    return result;
+  }
+
   async execute(command: PilotCommand, signal: AbortSignal): Promise<ExecuteResult> {
     const { screen } = this.deps;
     const step = desktopStepFor(command, screen.stepContext());
@@ -77,11 +86,11 @@ export class DesktopExecutor implements ExecutorPort {
         case 'refused':
           return fail(step.reason);
         case 'act':
-          return await this.act(step.request, signal);
+          return await this.paced(await this.act(step.request, signal), signal);
         case 'ax':
           // A line written for an earlier look names an element that may have moved or gone.
           if (step.table !== undefined && step.table !== screen.latest?.screenshot_id) return fail('that element table is out of date; look again');
-          return await this.accessibility(step.refId, step.action, step.typeAfter, signal);
+          return await this.paced(await this.accessibility(step.refId, step.action, step.typeAfter, signal), signal);
         case 'sleep':
           await this.sleep(step.ms, signal);
           return ok;

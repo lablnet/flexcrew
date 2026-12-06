@@ -2,8 +2,12 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
-import { canSteer, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { canSteer, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
+import { createPersistedString } from '../lib/persistedString.js';
+
+/** The pace the user chose last time, kept between runs. */
+const paceStore = createPersistedString('flexcrew.flexPilot.pace.v1');
 
 /**
  * Flex Pilot in the window: the run the host reports, the form for the next
@@ -13,7 +17,7 @@ import { useComposerDictation } from './useComposerDictation.js';
  */
 export function useFlexPilot(onAttention: () => void) {
   const [panel, dispatch] = useReducer(reduceFlexPilot, EMPTY_PANEL);
-  const [form, setForm] = useState<FlexPilotForm>(EMPTY_FORM);
+  const [form, setForm] = useState<FlexPilotForm>(() => ({ ...EMPTY_FORM, pace: rememberedPace(paceStore.get()) }));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,7 +28,10 @@ export function useFlexPilot(onAttention: () => void) {
     });
   }, [onAttention]);
 
-  const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
+  const change = useCallback((next: Partial<FlexPilotForm>) => {
+    if (next.pace) paceStore.set(next.pace);
+    setForm((current) => updateForm(current, next));
+  }, []);
 
   const start = useCallback(async () => {
     const problem = formProblem(form);

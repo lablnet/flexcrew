@@ -8,6 +8,7 @@ import {
   isRunning,
   outcomeLabel,
   phaseLabel,
+  rememberedPace,
   reduceFlexPilot,
   requestFromForm,
   resultLine,
@@ -97,8 +98,17 @@ describe('the Flex Pilot form', () => {
   });
 
   it('sends consent only for Drive and the whole screen for an empty app', () => {
-    expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true })).toEqual({ task: 't', mode: 'background', app: null });
-    expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
+    expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true, pace: 'balanced' })).toEqual({ task: 't', mode: 'background', app: null, pace: 'balanced' });
+    expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' });
+  });
+});
+
+describe('the pace', () => {
+  it('uses a remembered pace only when it is a known one', () => {
+    expect(rememberedPace('fast')).toBe('fast');
+    expect(rememberedPace(undefined)).toBe('balanced');
+    expect(rememberedPace('warp')).toBe('balanced');
+    expect(EMPTY_FORM.pace).toBe('balanced');
   });
 });
 

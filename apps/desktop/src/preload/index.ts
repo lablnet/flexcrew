@@ -566,7 +566,7 @@ const agentApi = {
   },
   // Flex Pilot.
   flexPilotState: () => ipcRenderer.invoke('flex-pilot:state'),
-  flexPilotStart: (request: { task: string; mode: string; app?: string | null; driveConsent?: boolean }) =>
+  flexPilotStart: (request: { task: string; mode: string; app?: string | null; driveConsent?: boolean; pace?: string }) =>
     ipcRenderer.invoke('flex-pilot:start', request),
   flexPilotStop: () => ipcRenderer.invoke('flex-pilot:stop'),
   flexPilotAnswer: (id: string, approved: boolean) => ipcRenderer.invoke('flex-pilot:answer', id, approved),

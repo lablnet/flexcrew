@@ -22,6 +22,7 @@ import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
 import { PilotSteering } from '../planner/steering.js';
+import { DEFAULT_PILOT_PACE, pacePauseMs, type PilotPace } from '../pacing.js';
 import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
 import type { LatencySummary } from '../../../utils/stats/latency.js';
 import { PILOT_NAME, pilotOwnerId } from '../product.js';
@@ -122,6 +123,7 @@ interface Run {
   stopReason?: string;
   /** Words the user adds while it works. */
   steering: PilotSteering;
+  pace: PilotPace;
 }
 
 export class PilotController {
@@ -168,7 +170,7 @@ export class PilotController {
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
     if (request.mode === 'drive' && request.driveConsent === true) session.dispatch({ type: 'consent', app, given: true });
     const abort = new AbortController();
-    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering() };
+    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering(), pace: request.pace ?? DEFAULT_PILOT_PACE };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -320,6 +322,7 @@ export class PilotController {
         owner: run.owner,
         screen,
         focusMode: mode === 'drive' ? 'foreground' : 'background',
+        pauseAfterMs: pacePauseMs(run.pace),
         target,
         access,
         overlay: deps.overlay ? (command) => this.show(scene, screen, command) : undefined,

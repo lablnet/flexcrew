@@ -19,7 +19,7 @@ import type { PilotCommand } from '../grammar/types.js';
 import type { PilotMode } from '../modes.js';
 import { InstantPlanner } from '../planner/instantPlanner.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
-import { PlanRunner, type PlanEvent } from '../planner/planRunner.js';
+import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
 import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
 import type { LatencySummary } from '../../../utils/stats/latency.js';
@@ -32,9 +32,10 @@ import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../ses
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
 import type { LastScroll } from '../instant/instantCommands.js';
 import { pilotInterruptReason } from './desktopInterrupts.js';
+import { OverlayScene, type OverlayShape } from './overlayScene.js';
 import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
-import { DesktopExecutor, type OverlayPort } from './desktopExecutor.js';
+import { DesktopExecutor } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
 import { PilotScreen, pilotFrameView } from './pilotScreen.js';
 
@@ -67,6 +68,16 @@ export type { PilotStartRequest };
 
 export type PilotStartResult = { started: true; id: string } | { started: false; reason: string };
 
+/** The host's see-through window: it shows the scene it is given, and clears it. */
+export interface OverlayHost {
+  show(shapes: readonly OverlayShape[]): void;
+  /** Clear after `afterMs` (0 = now); a `show` before then keeps the new scene. */
+  clear(afterMs: number): void;
+}
+
+/** How long a finished run's drawings stay on screen. */
+export const OVERLAY_LINGER_MS = 10_000;
+
 export interface PilotControllerDeps {
   bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'>;
   platform: DesktopPlatform;
@@ -79,7 +90,8 @@ export interface PilotControllerDeps {
   allowAnyApp?: () => boolean;
   /** The app policy; the desktop tools' own one when absent. */
   evaluateApp?: (target: AppTargetDescriptor) => AppAccessDecision;
-  overlay?: OverlayPort;
+  /** The see-through window drawings and Guide's pointers are shown in; without it nothing is drawn. */
+  overlay?: OverlayHost;
   /** The OS calls behind `open` and `copy`; without them those lines fail with a reason. */
   opener?: OpenHost;
   clipboard?: ClipboardHost;
@@ -237,8 +249,20 @@ export class PilotController {
       if (this.run === run) this.run = null;
     }
     if (run.stopReason && result.status === 'stopped') result = { ...result, summary: run.stopReason };
+    // Drawings go at once when the run was stopped; otherwise they stay a moment to be read.
+    this.deps.overlay?.clear(result.status === 'stopped' ? 0 : OVERLAY_LINGER_MS);
     this.deps.emit({ type: 'finished', id: run.id, result, timing: run.timings.summary() });
     return result;
+  }
+
+  /** Show one drawing or pointer line on the overlay, on the screenshot it was written for. */
+  private async show(scene: OverlayScene, screen: PilotScreen, command: PilotCommand): Promise<ExecuteResult> {
+    const capture = screen.latest;
+    if (!capture) return { ok: false, error: 'no screenshot to draw on yet' };
+    const shown = scene.apply(command, capture);
+    if (!shown.ok) return shown;
+    this.deps.overlay?.show(scene.current);
+    return { ok: true };
   }
 
   /** The pieces of one run, wired to each other and to the host's ports. */
@@ -249,6 +273,8 @@ export class PilotController {
     const target = app ? { appName: app } : undefined;
     const mode = run.session.state.mode;
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
+    const scene = new OverlayScene();
+    deps.overlay?.clear(0);
     const planner = new InstantPlanner({
       fallback: model,
       platform: deps.platform,
@@ -280,7 +306,7 @@ export class PilotController {
         focusMode: mode === 'drive' ? 'foreground' : 'background',
         target,
         access,
-        overlay: deps.overlay,
+        overlay: deps.overlay ? (command) => this.show(scene, screen, command) : undefined,
         open: deps.opener ? (raw, signal) => openTarget(deps.opener!, raw, { access, background: mode !== 'drive' }, signal) : undefined,
         copy: deps.clipboard ? (capture, region, signal) => copyCapture(deps.clipboard!, capture, region, signal) : undefined,
       }),

@@ -21,7 +21,7 @@ function capture(n: number): DesktopCaptureResult {
 
 function setup(
   replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>),
-  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean } = {},
+  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean; overlay?: boolean } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
@@ -58,7 +58,9 @@ function setup(
   };
   let ids = 0;
   const opened: unknown[][] = [];
+  const shown: unknown[] = [];
   const controller = new PilotController({
+    overlay: opts.overlay ? { show: (shapes) => void shown.push(shapes.map((x) => x.kind)), clear: (ms) => void shown.push(`clear ${ms}`) } : undefined,
     opener: opts.opener
       ? {
           openLink: async (url) => void opened.push(['link', url]),
@@ -92,7 +94,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation, opened };
+  return { controller, acts, stopped, events, finished, confirmation, opened, shown };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -321,5 +323,28 @@ describe('the Flex Pilot controller', () => {
     expect(await t.finished()).toMatchObject({ status: 'stopped', summary: 'Flex Pilot stopped with the emergency stop shortcut' });
     expect(t.acts).toHaveLength(1);
     expect(t.stopped).toContain(owner);
+  });
+
+  it('shows Guide\'s drawings on the overlay without touching the app, and leaves them a moment', async () => {
+    const t = setup(['box 1 1 50 50 "here"\npoint 20 20 "click"\n', 'done "shown"\n'], { overlay: true });
+    t.controller.start({ task: 'show me where to send', mode: 'guide' });
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.shown).toEqual(['clear 0', ['box'], ['box', 'pointer'], 'clear 10000']);
+    expect(t.acts).toEqual([]);
+  });
+
+  it('clears drawings at once when the run is stopped', async () => {
+    const t = setup(
+      (signal) =>
+        (async function* () {
+          yield 'box 1 1 50 50\n';
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        })(),
+      { overlay: true },
+    );
+    t.controller.start({ task: 'show me', mode: 'guide' });
+    while (t.shown.length < 2) await new Promise((r) => setTimeout(r, 1));
+    await t.controller.stop();
+    expect(t.shown.at(-1)).toBe('clear 0');
   });
 });

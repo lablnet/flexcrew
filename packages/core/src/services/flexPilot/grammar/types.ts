@@ -50,6 +50,8 @@ export interface PilotElement {
    * taken from the app: `id` is the app's identifier, which an app can set to anything.
    */
   ref?: string;
+  /** Where the element is, in screenshot pixels (host-made, for drawing on it). */
+  bounds?: Rect;
 }
 
 /** The element table the model was shown this turn. */

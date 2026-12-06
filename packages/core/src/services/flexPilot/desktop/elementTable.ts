@@ -8,7 +8,7 @@
 import type { AccessibilityNode, AccessibilityTreeResult, DesktopCaptureResult } from '../../../types/desktopControl.js';
 import { describeElement } from '../grammar/elements.js';
 import { pixelToGrid } from '../grammar/lineParser.js';
-import type { PilotElement, PilotElementTable } from '../grammar/types.js';
+import type { PilotElement, PilotElementTable, Rect } from '../grammar/types.js';
 
 /** Most elements a turn lists; the turn context also caps its lines. */
 export const MAX_TABLE_ELEMENTS = 200;
@@ -45,18 +45,24 @@ function actionable(node: AccessibilityNode): boolean {
   return ACTIONABLE_ROLES.has(node.role) || node.actions.includes('AXPress');
 }
 
-/** The element's centre in screenshot pixels, or null when it is not inside the screenshot. */
-function centreIn(node: AccessibilityNode, capture: DesktopCaptureResult): { x: number; y: number } | null {
+/** The element's box (cut to the screenshot) and centre in screenshot pixels, or null when its centre is outside it. */
+function placeIn(node: AccessibilityNode, capture: DesktopCaptureResult): { bounds: Rect; centre: { x: number; y: number } } | null {
   const b = node.bounds;
   const area = capture.logicalBounds;
   if (!b || b.width <= 0 || b.height <= 0 || area.width <= 0 || area.height <= 0) return null;
   const cx = b.x + b.width / 2 - area.x;
   const cy = b.y + b.height / 2 - area.y;
   if (cx < 0 || cy < 0 || cx >= area.width || cy >= area.height) return null;
-  return { x: Math.round((cx / area.width) * capture.imageWidth), y: Math.round((cy / area.height) * capture.imageHeight) };
+  const sx = capture.imageWidth / area.width;
+  const sy = capture.imageHeight / area.height;
+  const x = Math.max(0, Math.round((b.x - area.x) * sx));
+  const y = Math.max(0, Math.round((b.y - area.y) * sy));
+  const right = Math.min(capture.imageWidth, Math.round((b.x + b.width - area.x) * sx));
+  const bottom = Math.min(capture.imageHeight, Math.round((b.y + b.height - area.y) * sy));
+  return { bounds: { x, y, w: Math.max(1, right - x), h: Math.max(1, bottom - y) }, centre: { x: Math.round(cx * sx), y: Math.round(cy * sy) } };
 }
 
-function toElement(node: AccessibilityNode): PilotElement {
+function toElement(node: AccessibilityNode, bounds: Rect): PilotElement {
   const secure = node.isSecure === true || node.role === 'AXSecureTextField';
   return {
     role: node.role,
@@ -66,6 +72,7 @@ function toElement(node: AccessibilityNode): PilotElement {
     enabled: node.enabled,
     ...(secure ? { subrole: 'AXSecureTextField' } : {}),
     ref: node.refId,
+    bounds,
   };
 }
 
@@ -78,13 +85,13 @@ export function elementsFromTree(tree: AccessibilityTreeResult, capture: Desktop
   let more = tree.truncated;
   for (const node of tree.nodes) {
     if (!actionable(node)) continue;
-    const centre = centreIn(node, capture);
-    if (!centre) continue;
+    const place = placeIn(node, capture);
+    if (!place) continue;
     if (entries.length >= limit) {
       more = true;
       break;
     }
-    entries.push({ n: entries.length + 1, element: toElement(node), centre });
+    entries.push({ n: entries.length + 1, element: toElement(node, place.bounds), centre: place.centre });
   }
   const byNumber = new Map(entries.map((e) => [e.n, e.element]));
   return { entries, truncated: more, table: capture.screenshot_id, get: (n) => byNumber.get(n) };

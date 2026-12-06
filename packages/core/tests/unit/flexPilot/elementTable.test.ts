@@ -63,7 +63,7 @@ describe('the element table', () => {
 
   it('never reads a field\'s value and marks a password field', () => {
     const t = elementsFromTree(tree([node({ refId: 's', role: 'AXSecureTextField', title: 'Password', valuePreview: 'hunter2', isSecure: true })]), capture());
-    expect(t.get(1)).toEqual({ role: 'AXSecureTextField', title: 'Password', label: undefined, enabled: true, subrole: 'AXSecureTextField', ref: 's' });
+    expect(t.get(1)).toEqual({ role: 'AXSecureTextField', title: 'Password', label: undefined, enabled: true, subrole: 'AXSecureTextField', ref: 's', bounds: { x: 80, y: 40, w: 40, h: 20 } });
     expect(JSON.stringify(t.entries)).not.toContain('hunter2');
   });
 

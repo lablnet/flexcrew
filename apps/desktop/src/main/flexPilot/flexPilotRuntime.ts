@@ -10,6 +10,7 @@ import { desktopSettings } from '../settings/settingsService.js';
 import { sendToPrimaryWindow } from '../windowRegistry.js';
 import { createFlexPilotHost } from './flexPilotHost.js';
 import { createPilotClipboard, createPilotOpener, type PilotOsDeps } from './pilotOsHost.js';
+import { PilotOverlayWindow } from './pilotOverlayWindow.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
 import {
   EMPTY_PILOT_PRESENCE,
@@ -47,6 +48,9 @@ const osDeps: PilotOsDeps = {
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
 
+/** The see-through window for drawings and Guide's pointers. */
+export const pilotOverlay = new PilotOverlayWindow();
+
 const controller = new PilotController({
   bridge: desktopControlService,
   platform: platform(),
@@ -61,6 +65,7 @@ const controller = new PilotController({
   newId: randomUUID,
   opener: createPilotOpener(osDeps),
   clipboard: createPilotClipboard(osDeps),
+  overlay: pilotOverlay,
 });
 
 // The emergency shortcut, taking over the mouse or keyboard, or a password field pauses the

@@ -9,6 +9,7 @@
 import type { PilotController, PilotStartRequest, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 
 /** Longest confirmation id the window may name; the host's own ids are far shorter. */
@@ -24,6 +25,14 @@ export interface PilotHistoryPort {
   find(id: string): PilotRunRecord | null;
   clear(): void;
 }
+
+/** Where the user's instructions and app notes are kept. */
+export interface PilotNotesPort {
+  read(): PilotNotes;
+  write(notes: PilotNotes): void;
+}
+
+export type FlexPilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
 export interface FlexPilotHost {
   state(): PilotView | null;
@@ -41,6 +50,12 @@ export interface FlexPilotHost {
   /** Past runs, newest first. */
   history(): PilotRunRecord[];
   clearHistory(): void;
+  notes(): PilotNotes;
+  setInstructions(text: unknown): FlexPilotNotesResult;
+  addAppNote(app: unknown, text: unknown): FlexPilotNotesResult;
+  removeAppNote(app: unknown, index: unknown): FlexPilotNotesResult;
+  /** Clear the instructions and every app note; says what was cleared. */
+  resetNotes(): { notes: PilotNotes; summary: string };
   /** Plan a past run's task again in Dry-run: it never acts, whatever mode the run had. */
   replay(id: unknown): PilotStartResult;
   dispose(): Promise<void>;
@@ -50,11 +65,19 @@ export interface FlexPilotHost {
 const MAX_CALL_SUMMARY_CHARS = 500;
 
 const NO_HISTORY: PilotHistoryPort = { list: () => [], find: () => null, clear: () => undefined };
+const NO_NOTES: PilotNotesPort = { read: () => EMPTY_PILOT_NOTES, write: () => undefined };
 
 export function createFlexPilotHost(
   controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>,
   runs: PilotHistoryPort = NO_HISTORY,
+  kept: PilotNotesPort = NO_NOTES,
 ): FlexPilotHost {
+  /** Apply one change to the notes on disk; every argument is checked by the core rules. */
+  const change = (apply: (notes: PilotNotes) => NotesChange): FlexPilotNotesResult => {
+    const result = apply(kept.read());
+    if (result.ok) kept.write(result.notes);
+    return result;
+  };
   /** The run a live call started, so ending the call stops that run and no other. */
   let callRun: string | null = null;
   return {
@@ -96,6 +119,15 @@ export function createFlexPilotHost(
     async callEnded() {
       const run = controller.view();
       if (callRun && run?.id === callRun) await controller.stop();
+    },
+    notes: () => kept.read(),
+    setInstructions: (text) => change((notes) => setInstructions(notes, text)),
+    addAppNote: (app, text) => change((notes) => addAppNote(notes, app, text)),
+    removeAppNote: (app, index) => change((notes) => removeAppNote(notes, app, index)),
+    resetNotes() {
+      const summary = resetSummary(kept.read());
+      kept.write(EMPTY_PILOT_NOTES);
+      return { notes: EMPTY_PILOT_NOTES, summary };
     },
     history: () => runs.list(),
     clearHistory: () => runs.clear(),

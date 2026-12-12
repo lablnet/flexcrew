@@ -131,4 +131,18 @@ describe('the Flex Pilot host', () => {
     host.clearHistory();
     expect(cleared).toBe(true);
   });
+
+  it('changes notes only through the core rules, and says what a reset cleared', () => {
+    let stored = { instructions: '', apps: [] as { app: string; notes: string[] }[] };
+    const writes: unknown[] = [];
+    const host = createFlexPilotHost(fakeController().controller as never, undefined, { read: () => stored, write: (n) => { writes.push(n); stored = n; } });
+    expect(host.setInstructions('password: hunter2hunter2')).toMatchObject({ ok: false });
+    expect(writes).toEqual([]);
+    expect(host.setInstructions('be brief')).toMatchObject({ ok: true });
+    expect(host.addAppNote('Mail', 'sign as Sam')).toMatchObject({ ok: true });
+    expect(host.removeAppNote('Mail', '0')).toMatchObject({ ok: false });
+    expect(host.notes()).toEqual({ instructions: 'be brief', apps: [{ app: 'Mail', notes: ['sign as Sam'] }] });
+    expect(host.resetNotes()).toEqual({ notes: { instructions: '', apps: [] }, summary: 'Cleared your instructions and 1 app note.' });
+    expect(host.notes()).toEqual({ instructions: '', apps: [] });
+  });
 });

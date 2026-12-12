@@ -13,6 +13,7 @@ import type { PlannerPort, PlanRequest } from './planRunner.js';
 import type { StreamChunk } from './streamGuard.js';
 import { buildTurnContext } from './turnContext.js';
 import { elementLines, type PilotElements } from '../desktop/elementTable.js';
+import type { PilotGuidance } from '../notes/pilotNotes.js';
 
 /** One picture for the model, with what it shows. */
 export interface PlannerImage {
@@ -54,6 +55,8 @@ export interface ModelPlannerDeps {
   draw?: boolean;
   /** The user's language, as a display name. */
   language?: string;
+  /** The user's standing instructions and their notes for the run's app. */
+  guidance?: PilotGuidance;
 }
 
 export class PlannerCannotSee extends Error {
@@ -95,6 +98,8 @@ export class ModelPlanner implements PlannerPort {
       confirmed: request.confirmed,
       feedback: request.feedback,
       notes: request.notes,
+      instructions: this.deps.guidance?.instructions,
+      appNotes: this.deps.guidance?.appNotes,
       elements: view.elements ? { lines: elementLines(view.elements, view, grid), truncated: view.elements.truncated } : undefined,
     });
     yield* model.stream({ system, text, images: view.images }, signal);

@@ -22,6 +22,7 @@ import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
 import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
 import { PilotSteering } from '../planner/steering.js';
+import type { PilotGuidance } from '../notes/pilotNotes.js';
 import { DEFAULT_PILOT_PACE, pacePauseMs, type PilotPace } from '../pacing.js';
 import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
 import type { LatencySummary } from '../../../utils/stats/latency.js';
@@ -97,6 +98,8 @@ export interface PilotControllerDeps {
   /** The OS calls behind `open` and `copy`; without them those lines fail with a reason. */
   opener?: OpenHost;
   clipboard?: ClipboardHost;
+  /** The user's standing instructions and notes for the run's app, read when a run starts. */
+  guidance?: (app: string | null) => PilotGuidance;
   emit(event: PilotHostEvent): void;
   newId(): string;
   limits?: Partial<TaskLimits>;
@@ -290,7 +293,7 @@ export class PilotController {
     const screen = new PilotScreen();
     const target = app ? { appName: app } : undefined;
     const mode = run.session.state.mode;
-    const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay) });
+    const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay), guidance: deps.guidance?.(app) });
     const scene = new OverlayScene();
     deps.overlay?.clear(0);
     const planner = new InstantPlanner({

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
 import { isPilotOwnerId, startRequestProblem, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
 import type { AppAccessDecision } from '../../../src/services/desktopControl/appPolicy.js';
-import { PilotController, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
+import { PilotController, type PilotControllerDeps, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
 
 function capture(n: number): DesktopCaptureResult {
   return {
@@ -21,7 +21,7 @@ function capture(n: number): DesktopCaptureResult {
 
 function setup(
   replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>),
-  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean; overlay?: boolean } = {},
+  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean; overlay?: boolean; guidance?: PilotControllerDeps['guidance'] } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
@@ -46,15 +46,17 @@ function setup(
     },
   };
   let turn = 0;
+  const texts: string[] = [];
   const planner: PlannerModel = {
     name: 'openai:gpt-5',
     vision: opts.vision ?? true,
-    stream: (_request, signal) =>
+    stream: (request, signal) =>
+      (texts.push(request.text),
       typeof replies === 'function'
         ? replies(signal)
         : (async function* () {
             yield replies[turn++] ?? 'say "nothing left"\n';
-          })(),
+          })()),
   };
   let ids = 0;
   const opened: unknown[][] = [];
@@ -68,6 +70,7 @@ function setup(
           openApp: async (name, options) => void opened.push(['app', name, options]),
         }
       : undefined,
+    guidance: opts.guidance,
     bridge,
     platform: 'darwin',
     planner: () => planner,
@@ -94,7 +97,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation, opened, shown };
+  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -371,5 +374,15 @@ describe('the Flex Pilot controller', () => {
     expect(t.events).toContainEqual({ type: 'confirm-ended', id: question.id, how: 'cancelled' });
     expect(t.acts.filter((a) => a.req.action === 'type')).toEqual([]);
     expect(t.controller.steer(id, 'too late')).toMatchObject({ ok: false });
+  });
+
+  it("tells the planner the user's instructions and the notes of the run's app", async () => {
+    const asked: (string | null)[] = [];
+    const t = setup(['done "ok"\n'], { guidance: (app) => (asked.push(app), { instructions: ['be brief'], appNotes: { app: 'Mail', lines: ['sign as Sam'] } }) });
+    t.controller.start({ task: 'reply to Ann', mode: 'background', app: 'Mail' });
+    await t.finished();
+    expect(asked).toEqual(['Mail']);
+    expect(t.texts[0]).toContain('- be brief');
+    expect(t.texts[0]).toContain('- sign as Sam');
   });
 });

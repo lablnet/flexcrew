@@ -18,6 +18,8 @@ type FlexPilotStartResult = import('@flexcrew/core/services/flexPilot/desktop/pi
 type FlexPilotEvent = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotHostEvent;
 type PilotMode = import('@flexcrew/core/services/flexPilot/modes.js').PilotMode;
 type PilotRunRecord = import('@flexcrew/core/services/flexPilot/history/runHistory.js').PilotRunRecord;
+type PilotNotes = import('@flexcrew/core/services/flexPilot/notes/pilotNotes.js').PilotNotes;
+type PilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
 /** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
 /**
@@ -538,6 +540,11 @@ export interface AgentApi {
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
   flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  flexPilotNotes: () => Promise<PilotNotes>;
+  flexPilotSetInstructions: (text: string) => Promise<PilotNotesResult>;
+  flexPilotAddAppNote: (app: string, text: string) => Promise<PilotNotesResult>;
+  flexPilotRemoveAppNote: (app: string, index: number) => Promise<PilotNotesResult>;
+  flexPilotResetNotes: () => Promise<{ notes: PilotNotes; summary: string }>;
   flexPilotHistory: () => Promise<PilotRunRecord[]>;
   flexPilotClearHistory: () => Promise<void>;
   flexPilotReplay: (id: string) => Promise<FlexPilotStartResult>;

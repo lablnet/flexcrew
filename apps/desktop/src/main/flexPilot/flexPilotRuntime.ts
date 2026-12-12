@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { app, clipboard, nativeImage, shell } from 'electron';
 import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
+import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
+import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { openChatPilotModel } from '../agentHost.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
@@ -50,6 +52,8 @@ const osDeps: PilotOsDeps = {
 /** Past runs: text only (task, lines, outcome), in a private file. */
 const runHistory = new RunHistoryFile();
 const recorder = new RunRecorder();
+/** The user's instructions and app notes, read fresh when each run starts. */
+const pilotNotes = new PilotNotesFile();
 
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
@@ -77,6 +81,13 @@ const controller = new PilotController({
     }
   },
   newId: randomUUID,
+  guidance: (target) => {
+    try {
+      return guidanceFor(pilotNotes.read(), target);
+    } catch {
+      return {};
+    }
+  },
   opener: createPilotOpener(osDeps),
   clipboard: createPilotClipboard(osDeps),
   overlay: pilotOverlay,
@@ -86,4 +97,4 @@ const controller = new PilotController({
 // desktop service's control; for a Flex Pilot run that ends the run, so it never takes it back.
 desktopControlService.subscribe((state) => void controller.desktopStateChanged(state));
 
-export const flexPilot = createFlexPilotHost(controller, runHistory);
+export const flexPilot = createFlexPilotHost(controller, runHistory, pilotNotes);

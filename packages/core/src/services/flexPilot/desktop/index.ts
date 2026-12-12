@@ -12,3 +12,4 @@ export * from './openTargets.js';
 export * from './desktopInterrupts.js';
 export * from './overlayScene.js';
 export * from './runHistoryFile.js';
+export * from './pilotNotesFile.js';

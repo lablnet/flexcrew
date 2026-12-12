@@ -1,4 +1,4 @@
-import { MessageSquare, Play, RotateCcw, Send, Square } from 'lucide-react';
+import { MessageSquare, Play, RotateCcw, Send, Square, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
@@ -87,6 +87,42 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
           )}
 
           {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
+
+          <details className="rounded-lg border border-white/[0.06] bg-black/10 p-2">
+            <summary className="cursor-pointer text-xs text-white">Your instructions and app notes</summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <p className="m-0 text-[11px] text-subtle">Flex Pilot reads these in every task. They never override its safety rules, and it never keeps passwords or keys.</p>
+              <textarea aria-label="Your instructions for Flex Pilot" placeholder="For example: use my work account; write in British English." value={pilot.notes.instructions} rows={2}
+                onChange={(event) => pilot.notes.setInstructions(event.target.value)} className={`${field} resize-none`} />
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={() => void pilot.notes.resetNotes()} className={button}>Clear all</button>
+                <button type="button" onClick={() => void pilot.notes.saveInstructions()} className={button}>Save instructions</button>
+              </div>
+              {pilot.notes.app ? (
+                <>
+                  <p className="m-0 truncate text-[11px] text-subtle" title={pilot.notes.app}>Notes for {pilot.notes.app} (sent only when Flex Pilot works in it)</p>
+                  {pilot.notes.appNotes.length > 0 && (
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                      {pilot.notes.appNotes.map((note, index) => (
+                        <li key={`${index}-${note}`} className="flex min-w-0 items-center gap-2 text-xs text-white">
+                          <span className="min-w-0 flex-1 break-words">{note}</span>
+                          <button type="button" aria-label="Remove this note" onClick={() => void pilot.notes.removeNote(index)} className="shrink-0 cursor-pointer text-subtle hover:text-white"><X size={12} /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void pilot.notes.addNote(); }}>
+                    <input aria-label="New note for this app" placeholder="A note for this app" value={pilot.notes.noteText}
+                      onChange={(event) => pilot.notes.setNoteText(event.target.value)} className={`${field} flex-1 basis-56`} />
+                    <button type="submit" disabled={!pilot.notes.noteText.trim()} className={button}>Add note</button>
+                  </form>
+                </>
+              ) : (
+                <p className="m-0 text-[11px] text-subtle">Name an app above to keep notes for it.</p>
+              )}
+              {pilot.notes.message && <p role="status" className="m-0 text-[11px] text-subtle">{pilot.notes.message}</p>}
+            </div>
+          </details>
 
           {!running && pilot.history.length > 0 && (
             <section aria-label="Recent tasks" className="flex flex-col gap-1.5">

@@ -12,6 +12,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getFlexCrewHome, getProjectStoreDir } from '../../paths/flexcrewPaths.js';
 import { writeFileAtomicSync } from '../../utils/atomicFile.js';
+import { looksLikeSecret } from '../../utils/text/looksLikeSecret.js';
 
 export const MEMORY_TYPES = ['user', 'feedback', 'project', 'reference'] as const;
 export type MemoryType = (typeof MEMORY_TYPES)[number];
@@ -40,22 +41,7 @@ export const MEMORY_LIMITS = {
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,49}$/;
 
-/**
- * Text that looks like a credential. Memory is plain text on disk that is sent to the model again
- * in later chats, so secrets do not belong in it.
- */
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9_-]{20,}\b/,
-  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
-  /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S{6,}/i,
-];
-
-export function looksLikeSecret(text: string): boolean {
-  return SECRET_PATTERNS.some((pattern) => pattern.test(text));
-}
+export { looksLikeSecret } from '../../utils/text/looksLikeSecret.js';
 
 export type MemoryInput = Pick<MemoryNote, 'name' | 'description' | 'type' | 'content'>;
 

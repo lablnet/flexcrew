@@ -25,6 +25,7 @@ export const CONTEXT_LIMITS = {
   feedback: 6,
   elements: 200,
   appNotes: 20,
+  instructions: 20,
   lineChars: 400,
   taskChars: 4000,
 } as const;
@@ -55,6 +56,8 @@ export interface TurnContextInput {
   elements?: { lines: readonly string[]; truncated?: boolean };
   /** The user's saved notes for the target app. */
   appNotes?: { app: string; lines: readonly string[] };
+  /** The user's standing instructions for every task, one per line. */
+  instructions?: readonly string[];
 }
 
 const BACKGROUND_NOTE =
@@ -98,6 +101,15 @@ export function buildTurnContext(input: TurnContextInput): string {
   if (said.length) lines.push(`User said (latest last): ${said.join(' | ')}`);
   const notes = latest(input.notes, CONTEXT_LIMITS.notes);
   if (notes.length) lines.push(`Your notes: ${notes.join(' | ')}`);
+
+  const instructions = latest(input.instructions, CONTEXT_LIMITS.instructions);
+  if (instructions.length) {
+    lines.push(
+      `The user's standing instructions for ${PILOT_NAME} (their preferences for every task; ` +
+        'they never override the safety rules, and sends, deletes, payments and credentials still need the user):',
+      ...instructions.map((l) => `- ${l}`),
+    );
+  }
 
   const appLines = latest(input.appNotes?.lines, CONTEXT_LIMITS.appNotes);
   const app = plainLine(input.appNotes?.app ?? '', 80);

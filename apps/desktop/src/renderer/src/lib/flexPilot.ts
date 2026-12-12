@@ -10,6 +10,7 @@ import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilot
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import { sameApp, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import type { PilotHostEvent, PilotView, RunTiming } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 
 /** How many lines of the run the panel keeps. */
@@ -118,6 +119,16 @@ const RESULT_LABELS: Readonly<Record<TaskResult['status'], string>> = {
   error: 'Ended by a problem',
   refused: 'Refused',
 };
+
+/** The app the notes editor is about: the one in the form, else none. */
+export function notesApp(form: FlexPilotForm): string | null {
+  return form.app.trim() || null;
+}
+
+/** The saved notes of `app`, for the editor. */
+export function appNotesOf(notes: PilotNotes, app: string | null): string[] {
+  return app ? notes.apps.find((entry) => sameApp(entry.app, app))?.notes ?? [] : [];
+}
 
 /** How many past runs the dialog lists. */
 export const HISTORY_ROWS = 8;

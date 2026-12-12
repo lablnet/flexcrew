@@ -3,7 +3,8 @@ import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/p
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
-import { canSteer, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { EMPTY_PILOT_NOTES, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { appNotesOf, canSteer, handoffPrompt, historyRows, notesApp, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { createPersistedString } from '../lib/persistedString.js';
@@ -37,6 +38,38 @@ export function useFlexPilot(onAttention: () => void) {
       if (event.type === 'finished') loadHistory();
     });
   }, [onAttention, loadHistory]);
+
+  // The user's standing instructions and app notes: the host checks and keeps them.
+  const [notes, setNotes] = useState<PilotNotes>(EMPTY_PILOT_NOTES);
+  const [instructions, setInstructionsText] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [notesMessage, setNotesMessage] = useState<string | null>(null);
+  useEffect(() => {
+    void window.agentApi.flexPilotNotes().then((kept) => { setNotes(kept); setInstructionsText(kept.instructions); }).catch(() => undefined);
+  }, []);
+  const notesChanged = useCallback((result: { ok: true; notes: PilotNotes } | { ok: false; reason: string }, done: string) => {
+    if (!result.ok) return setNotesMessage(result.reason);
+    setNotes(result.notes);
+    setNotesMessage(done);
+    return true;
+  }, []);
+  const saveInstructions = useCallback(async () => {
+    notesChanged(await window.agentApi.flexPilotSetInstructions(instructions), 'Saved.');
+  }, [instructions, notesChanged]);
+  const app = notesApp(form);
+  const addNote = useCallback(async () => {
+    if (!app) return;
+    if (notesChanged(await window.agentApi.flexPilotAddAppNote(app, noteText), 'Note added.')) setNoteText('');
+  }, [app, noteText, notesChanged]);
+  const removeNote = useCallback(async (index: number) => {
+    if (app) notesChanged(await window.agentApi.flexPilotRemoveAppNote(app, index), 'Note removed.');
+  }, [app, notesChanged]);
+  const resetNotes = useCallback(async () => {
+    const result = await window.agentApi.flexPilotResetNotes();
+    setNotes(result.notes);
+    setInstructionsText('');
+    setNotesMessage(result.summary);
+  }, []);
 
   const replay = useCallback(async (id: string) => {
     try {
@@ -129,7 +162,8 @@ export function useFlexPilot(onAttention: () => void) {
     void start();
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
-  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory };
+  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
+    notes: { instructions, setInstructions: setInstructionsText, saveInstructions, app, appNotes: appNotesOf(notes, app), noteText, setNoteText, addNote, removeNote, resetNotes, message: notesMessage } };
 }
 
 export type FlexPilotController = ReturnType<typeof useFlexPilot>;

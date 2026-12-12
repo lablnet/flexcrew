@@ -44,3 +44,4 @@ export * from './decide/index.js';
 export * from './planner/modelPlanner.js';
 export * from './planner/instantPlanner.js';
 export * from './history/runHistory.js';
+export * from './notes/pilotNotes.js';

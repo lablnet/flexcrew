@@ -7,6 +7,8 @@ import {
   formProblem,
   handoffPrompt,
   historyRows,
+  appNotesOf,
+  notesApp,
   HISTORY_ROWS,
   MAX_HANDOFF_CHARS,
   isRunning,
@@ -143,6 +145,17 @@ describe('the history list', () => {
   it('lists only the newest few', () => {
     const many = Array.from({ length: HISTORY_ROWS + 4 }, (_, i) => record(`r${i}`));
     expect(historyRows(many, 0)).toHaveLength(HISTORY_ROWS);
+  });
+});
+
+describe('the notes editor', () => {
+  it("is about the form's app, and shows that app's notes whatever the case", () => {
+    expect(notesApp({ ...EMPTY_FORM, app: '  ' })).toBeNull();
+    expect(notesApp({ ...EMPTY_FORM, app: ' Mail ' })).toBe('Mail');
+    const notes = { instructions: '', apps: [{ app: 'Mail', notes: ['sign as Sam'] }] };
+    expect(appNotesOf(notes, 'mail')).toEqual(['sign as Sam']);
+    expect(appNotesOf(notes, 'Notes')).toEqual([]);
+    expect(appNotesOf(notes, null)).toEqual([]);
   });
 });
 

@@ -11,3 +11,4 @@ export * from './elementTable.js';
 export * from './openTargets.js';
 export * from './desktopInterrupts.js';
 export * from './overlayScene.js';
+export * from './runHistoryFile.js';

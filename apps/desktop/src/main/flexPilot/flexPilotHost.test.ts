@@ -117,4 +117,18 @@ describe('the Flex Pilot host', () => {
     expect(fake.calls.filter((c) => c[0] === 'stop')).toHaveLength(2);
     expect(JSON.parse(await host.callStop())).toEqual({ ok: true });
   });
+
+  it('plans a past task again only in Dry-run, whatever the run was allowed', () => {
+    const fake = fakeController();
+    const record = { id: 'h1', task: 'send the report', mode: 'drive' as const, app: 'Mail', startedAt: 0, endedAt: 1, status: 'done' as const, summary: '', actions: 2, lines: [] };
+    let cleared = false;
+    const host = createFlexPilotHost(fake.controller as never, { list: () => [record], find: (id) => (id === 'h1' ? record : null), clear: () => void (cleared = true) });
+    expect(host.history()).toEqual([record]);
+    expect(host.replay(7)).toEqual({ started: false, reason: 'invalid request' });
+    expect(host.replay('gone')).toEqual({ started: false, reason: 'that task is no longer in the history' });
+    expect(host.replay('h1')).toMatchObject({ started: true });
+    expect(fake.calls).toEqual([['start', { task: 'send the report', mode: 'dry-run', app: 'Mail' }]]);
+    host.clearHistory();
+    expect(cleared).toBe(true);
+  });
 });

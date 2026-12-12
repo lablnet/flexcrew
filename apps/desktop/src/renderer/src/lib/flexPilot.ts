@@ -9,6 +9,7 @@ import { DEFAULT_PILOT_PACE, isPilotPace, type PilotPace } from '@flexcrew/core/
 import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
+import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import type { PilotHostEvent, PilotView, RunTiming } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 
 /** How many lines of the run the panel keeps. */
@@ -117,6 +118,32 @@ const RESULT_LABELS: Readonly<Record<TaskResult['status'], string>> = {
   error: 'Ended by a problem',
   refused: 'Refused',
 };
+
+/** How many past runs the dialog lists. */
+export const HISTORY_ROWS = 8;
+
+export interface HistoryRow {
+  id: string;
+  task: string;
+  detail: string;
+}
+
+/** The newest past runs as rows: the task as one line, then how and when it ended. */
+export function historyRows(records: readonly PilotRunRecord[], now: number): HistoryRow[] {
+  return records.slice(0, HISTORY_ROWS).map((record) => ({
+    id: record.id,
+    task: record.task.replace(/\s+/g, ' ').trim(),
+    detail: `${RESULT_LABELS[record.status] ?? record.status} · ${record.actions === 1 ? '1 action' : `${record.actions} actions`} · ${ago(now - record.endedAt)}`,
+  }));
+}
+
+function ago(ms: number): string {
+  const minutes = Math.floor(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
+}
 
 /** One line for how a run ended. */
 export function resultLine(result: TaskResult): string {

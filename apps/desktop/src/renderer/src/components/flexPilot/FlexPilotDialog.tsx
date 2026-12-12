@@ -1,4 +1,4 @@
-import { MessageSquare, Play, Send, Square } from 'lucide-react';
+import { MessageSquare, Play, RotateCcw, Send, Square } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import type { FlexPilotController } from '../../hooks/useFlexPilot.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
@@ -87,6 +87,26 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
           )}
 
           {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
+
+          {!running && pilot.history.length > 0 && (
+            <section aria-label="Recent tasks" className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="m-0 text-[11px] font-medium uppercase tracking-wide text-subtle">Recent tasks</h3>
+                <button type="button" onClick={() => void pilot.clearHistory()} className="cursor-pointer text-[11px] text-subtle hover:text-white">Clear</button>
+              </div>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {pilot.history.map((row) => (
+                  <li key={row.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-black/10 px-2 py-1.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 truncate text-xs text-white" title={row.task}>{row.task}</p>
+                      <p className="m-0 truncate text-[11px] text-subtle" title={row.detail}>{row.detail}</p>
+                    </div>
+                    <button type="button" onClick={() => void pilot.replay(row.id)} className={button} title="Plan this task again without acting (Dry-run)"><RotateCcw size={12} />Plan again</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {panel.log.length > 0 && (
             <ol aria-label="What Flex Pilot did" className="m-0 flex list-none flex-col gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-2">

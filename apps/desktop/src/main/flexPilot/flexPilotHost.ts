@@ -8,6 +8,7 @@
 
 import type { PilotController, PilotStartRequest, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
+import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 
 /** Longest confirmation id the window may name; the host's own ids are far shorter. */
@@ -16,6 +17,13 @@ const MAX_ID_CHARS = 128;
 export type FlexPilotSteerResult = { ok: true } | { ok: false; reason: string };
 
 export type FlexPilotAnswerResult = 'accepted' | 'stale' | 'unknown' | 'invalid';
+
+/** Where past runs are kept (a private file in the desktop host). */
+export interface PilotHistoryPort {
+  list(): PilotRunRecord[];
+  find(id: string): PilotRunRecord | null;
+  clear(): void;
+}
 
 export interface FlexPilotHost {
   state(): PilotView | null;
@@ -30,13 +38,23 @@ export interface FlexPilotHost {
   callStop(): Promise<string>;
   /** The call ended: the run it started stops; a run started in the app goes on. */
   callEnded(): Promise<void>;
+  /** Past runs, newest first. */
+  history(): PilotRunRecord[];
+  clearHistory(): void;
+  /** Plan a past run's task again in Dry-run: it never acts, whatever mode the run had. */
+  replay(id: unknown): PilotStartResult;
   dispose(): Promise<void>;
 }
 
 /** Longest summary a call is told; the model reads it aloud. */
 const MAX_CALL_SUMMARY_CHARS = 500;
 
-export function createFlexPilotHost(controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>): FlexPilotHost {
+const NO_HISTORY: PilotHistoryPort = { list: () => [], find: () => null, clear: () => undefined };
+
+export function createFlexPilotHost(
+  controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>,
+  runs: PilotHistoryPort = NO_HISTORY,
+): FlexPilotHost {
   /** The run a live call started, so ending the call stops that run and no other. */
   let callRun: string | null = null;
   return {
@@ -78,6 +96,15 @@ export function createFlexPilotHost(controller: Pick<PilotController, 'view' | '
     async callEnded() {
       const run = controller.view();
       if (callRun && run?.id === callRun) await controller.stop();
+    },
+    history: () => runs.list(),
+    clearHistory: () => runs.clear(),
+    replay(id) {
+      if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS) return { started: false, reason: 'invalid request' };
+      const record = runs.find(id);
+      if (!record) return { started: false, reason: 'that task is no longer in the history' };
+      // A replay never inherits what the run was allowed to do: it only plans, and asks for nothing.
+      return controller.start({ task: record.task, mode: 'dry-run', app: record.app });
     },
     dispose: () => controller.dispose(),
   };

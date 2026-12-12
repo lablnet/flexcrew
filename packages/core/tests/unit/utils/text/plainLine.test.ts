@@ -31,4 +31,8 @@ describe('plainLine', () => {
     expect(plainLine(undefined)).toBe('');
     expect(plainLine(42)).toBe('42');
   });
+
+  it('drops control characters that are not whitespace', () => {
+    expect(plainLine('a\u0007b\u001bc\u007fd e')).toBe('abcd e');
+  });
 });

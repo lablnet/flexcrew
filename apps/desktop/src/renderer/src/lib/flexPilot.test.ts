@@ -6,6 +6,8 @@ import {
   FLEX_PILOT_LOG_LIMIT,
   formProblem,
   handoffPrompt,
+  historyRows,
+  HISTORY_ROWS,
   MAX_HANDOFF_CHARS,
   isRunning,
   outcomeLabel,
@@ -124,6 +126,23 @@ describe('handing a run over to a chat', () => {
     let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: { ...view('r1'), task: 'x'.repeat(3990) } });
     panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'ok', turns: 1, commands: 0 }, timing: timing(0, 0, 0) });
     expect(handoffPrompt(panel)!.length).toBeLessThanOrEqual(MAX_HANDOFF_CHARS);
+  });
+});
+
+describe('the history list', () => {
+  const record = (id: string, extra: Record<string, unknown> = {}) => ({ id, task: 'send\n  the report', mode: 'background' as const, app: null, startedAt: 0, endedAt: 0, status: 'done' as const, summary: '', actions: 1, lines: [], ...extra });
+
+  it('shows the task on one line, then how and when it ended', () => {
+    const rows = historyRows([record('a', { endedAt: 1_000_000 }), record('b', { status: 'stuck', actions: 3, endedAt: 1_000_000 - 3 * 3_600_000 })], 1_000_000);
+    expect(rows).toEqual([
+      { id: 'a', task: 'send the report', detail: 'Done · 1 action · just now' },
+      { id: 'b', task: 'send the report', detail: 'Ended: it got stuck · 3 actions · 3 h ago' },
+    ]);
+  });
+
+  it('lists only the newest few', () => {
+    const many = Array.from({ length: HISTORY_ROWS + 4 }, (_, i) => record(`r${i}`));
+    expect(historyRows(many, 0)).toHaveLength(HISTORY_ROWS);
   });
 });
 

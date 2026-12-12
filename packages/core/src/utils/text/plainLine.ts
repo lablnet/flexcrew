@@ -13,7 +13,7 @@ export const PLAIN_LINE_MAX = 500;
 
 /**
  * The text as one plain line: whitespace (line breaks included) collapsed to
- * single spaces and every prompt marker removed, repeatedly, because removing
+ * single spaces, control characters dropped and every prompt marker removed, repeatedly, because removing
  * one can join the pieces of another (`<sys<system>tem>`). Cut to `max`.
  */
 export function plainLine(text: unknown, max = PLAIN_LINE_MAX): string {
@@ -26,6 +26,9 @@ export function plainLine(text: unknown, max = PLAIN_LINE_MAX): string {
   return Array.from(out).slice(0, Math.max(0, max)).join('').trim();
 }
 
+/** Control characters that are not whitespace (bell, escape, delete, ...): never shown, so dropped. */
+const CONTROL = /[\u0000-\u0008\u000E-\u001F\u007F]/g;
+
 function collapse(text: string): string {
-  return text.split(/\s+/u).filter(Boolean).join(' ');
+  return text.replace(CONTROL, '').split(/\s+/u).filter(Boolean).join(' ');
 }

@@ -17,6 +17,7 @@ type FlexPilotView = import('@flexcrew/core/services/flexPilot/desktop/pilotCont
 type FlexPilotStartResult = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotStartResult;
 type FlexPilotEvent = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotHostEvent;
 type PilotMode = import('@flexcrew/core/services/flexPilot/modes.js').PilotMode;
+type PilotRunRecord = import('@flexcrew/core/services/flexPilot/history/runHistory.js').PilotRunRecord;
 
 /** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
 /**
@@ -537,6 +538,9 @@ export interface AgentApi {
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
   flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  flexPilotHistory: () => Promise<PilotRunRecord[]>;
+  flexPilotClearHistory: () => Promise<void>;
+  flexPilotReplay: (id: string) => Promise<FlexPilotStartResult>;
   onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */
   flexPilotCallTask: (task: string, mode: string, app: string | null) => Promise<string>;

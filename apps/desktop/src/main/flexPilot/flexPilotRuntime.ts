@@ -4,6 +4,8 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { app, clipboard, nativeImage, shell } from 'electron';
 import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
+import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { openChatPilotModel } from '../agentHost.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -45,6 +47,10 @@ const osDeps: PilotOsDeps = {
   },
 };
 
+/** Past runs: text only (task, lines, outcome), in a private file. */
+const runHistory = new RunHistoryFile();
+const recorder = new RunRecorder();
+
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
 
@@ -61,6 +67,14 @@ const controller = new PilotController({
     sendToPrimaryWindow(FLEX_PILOT_EVENT_CHANNEL, event);
     presence = reducePilotPresence(presence, event);
     voicePresenceBus.setFlexPilot(pilotPresence(presence));
+    const record = recorder.feed(event);
+    if (record) {
+      try {
+        runHistory.add(record);
+      } catch {
+        // A history that cannot be written must not get in the way of the run.
+      }
+    }
   },
   newId: randomUUID,
   opener: createPilotOpener(osDeps),
@@ -72,4 +86,4 @@ const controller = new PilotController({
 // desktop service's control; for a Flex Pilot run that ends the run, so it never takes it back.
 desktopControlService.subscribe((state) => void controller.desktopStateChanged(state));
 
-export const flexPilot = createFlexPilotHost(controller);
+export const flexPilot = createFlexPilotHost(controller, runHistory);

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
-import { canSteer, handoffPrompt, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import { canSteer, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { createPersistedString } from '../lib/persistedString.js';
@@ -21,13 +22,39 @@ export function useFlexPilot(onAttention: () => void) {
   const [form, setForm] = useState<FlexPilotForm>(() => ({ ...EMPTY_FORM, pace: rememberedPace(paceStore.get()) }));
   const [error, setError] = useState<string | null>(null);
 
+  // Past runs: read when the window starts and again when a run ends.
+  const [records, setRecords] = useState<PilotRunRecord[]>([]);
+  const loadHistory = useCallback(() => {
+    void window.agentApi.flexPilotHistory().then(setRecords).catch(() => undefined);
+  }, []);
+  useEffect(loadHistory, [loadHistory]);
+
   useEffect(() => {
     void window.agentApi.flexPilotState().then((view) => { if (view) dispatch({ type: 'state', view }); }).catch(() => undefined);
     return window.agentApi.onFlexPilotEvent((event: PilotHostEvent) => {
       dispatch(event);
       if (event.type === 'confirm') onAttention();
+      if (event.type === 'finished') loadHistory();
     });
-  }, [onAttention]);
+  }, [onAttention, loadHistory]);
+
+  const replay = useCallback(async (id: string) => {
+    try {
+      const result = await window.agentApi.flexPilotReplay(id);
+      setError(result.started ? null : result.reason);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'Flex Pilot could not plan that task again.'));
+    }
+  }, []);
+
+  const clearHistory = useCallback(async () => {
+    try {
+      await window.agentApi.flexPilotClearHistory();
+      setRecords([]);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The history could not be cleared.'));
+    }
+  }, []);
 
   const change = useCallback((next: Partial<FlexPilotForm>) => {
     if (next.pace) paceStore.set(next.pace);
@@ -102,7 +129,7 @@ export function useFlexPilot(onAttention: () => void) {
     void start();
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
-  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat };
+  return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory };
 }
 
 export type FlexPilotController = ReturnType<typeof useFlexPilot>;

@@ -5,7 +5,8 @@ import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steer
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { EMPTY_PILOT_NOTES, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
-import { appNotesOf, canSteer, handoffPrompt, historyRows, notesApp, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
+import { appNotesOf, canSteer, spokenUpdate, handoffPrompt, historyRows, notesApp, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { createPersistedString } from '../lib/persistedString.js';
@@ -21,6 +22,10 @@ const paceStore = createPersistedString('flexcrew.flexPilot.pace.v1');
  */
 export function useFlexPilot(onAttention: () => void) {
   const [panel, dispatch] = useReducer(reduceFlexPilot, EMPTY_PANEL);
+  /** The run started by speaking, whose updates are read aloud; set when the next run shows up. */
+  const speakNext = useRef(false);
+  const spokenRun = useRef<string | null>(null);
+  const spokenCount = useRef(0);
   const [form, setForm] = useState<FlexPilotForm>(() => ({ ...EMPTY_FORM, pace: rememberedPace(paceStore.get()) }));
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +47,14 @@ export function useFlexPilot(onAttention: () => void) {
     void window.agentApi.flexPilotState().then((view) => { if (view) dispatch({ type: 'state', view }); }).catch(() => undefined);
     return window.agentApi.onFlexPilotEvent((event: PilotHostEvent) => {
       dispatch(event);
+      // A task the user said aloud is answered aloud: its words, questions and how it ended.
+      if (event.type === 'state' && speakNext.current && event.view.id !== spokenRun.current) {
+        spokenRun.current = event.view.id;
+        speakNext.current = false;
+      }
+      const spoken = spokenRun.current !== null ? spokenUpdate(event) : null;
+      if (spoken) getReadAloudPlayer().toggle(`flex-pilot:${spokenRun.current}:${++spokenCount.current}`, spoken);
+      if (event.type === 'finished' && event.id === spokenRun.current) spokenRun.current = null;
       if (event.type === 'confirm') onAttention();
       if (event.type === 'finished') loadHistory();
     });
@@ -109,10 +122,13 @@ export function useFlexPilot(onAttention: () => void) {
     try {
       const result = await window.agentApi.flexPilotStart(requestFromForm(form));
       if (!result.started) {
+        // A refused spoken task leaves nothing to answer aloud.
+        speakNext.current = false;
         setError(result.reason);
         checkReadiness();
       }
     } catch (e) {
+      speakNext.current = false;
       setError(ipcErrorMessage(e, 'Flex Pilot could not start.'));
     }
   }, [form, checkReadiness]);
@@ -170,6 +186,7 @@ export function useFlexPilot(onAttention: () => void) {
   useEffect(() => {
     if (!spokenTaskReady({ heard: heard.current, listening: dictation.listening, transcribing: dictation.strip.transcribing, running, problem })) return;
     heard.current = false;
+    speakNext.current = true;
     void start();
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 

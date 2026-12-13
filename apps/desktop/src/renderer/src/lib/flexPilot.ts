@@ -130,6 +130,27 @@ export function appNotesOf(notes: PilotNotes, app: string | null): string[] {
   return app ? notes.apps.find((entry) => sameApp(entry.app, app))?.notes ?? [] : [];
 }
 
+/** Longest thing said aloud about a run. */
+const MAX_SPOKEN_CHARS = 300;
+
+/**
+ * What to say aloud about a run the user started by speaking: what Flex Pilot says, that it has a
+ * question (answered in the app, never by voice), and how it ended. Null for everything else.
+ */
+export function spokenUpdate(event: PilotHostEvent): string | null {
+  const say = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, MAX_SPOKEN_CHARS) || null;
+  switch (event.type) {
+    case 'said':
+      return say(event.text);
+    case 'confirm':
+      return say(`Flex Pilot asks: ${event.summary}. Answer in the app.`);
+    case 'finished':
+      return say(resultLine(event.result));
+    default:
+      return null;
+  }
+}
+
 /** How many past runs the dialog lists. */
 export const HISTORY_ROWS = 8;
 

@@ -14,6 +14,7 @@ import {
   isRunning,
   outcomeLabel,
   phaseLabel,
+  spokenUpdate,
   rememberedPace,
   reduceFlexPilot,
   requestFromForm,
@@ -156,6 +157,17 @@ describe('the notes editor', () => {
     expect(appNotesOf(notes, 'mail')).toEqual(['sign as Sam']);
     expect(appNotesOf(notes, 'Notes')).toEqual([]);
     expect(appNotesOf(notes, null)).toEqual([]);
+  });
+});
+
+describe('a spoken task answered aloud', () => {
+  it('says what Flex Pilot says, that it asks, and how it ended, on one line', () => {
+    expect(spokenUpdate({ type: 'said', text: 'Opening\n  Mail' })).toBe('Opening Mail');
+    expect(spokenUpdate({ type: 'confirm', id: 'c', summary: 'press Send', reason: 'it sends mail', expiresAt: 0 })).toBe('Flex Pilot asks: press Send. Answer in the app.');
+    expect(spokenUpdate({ type: 'finished', id: 'r', result: { status: 'done', summary: 'sent', turns: 1, commands: 1 }, timing: timing(0, 0, 0) })).toBe('Done: sent');
+    expect(spokenUpdate({ type: 'line', line: 'click 1 1', outcome: 'dispatched' })).toBeNull();
+    expect(spokenUpdate({ type: 'said', text: ' ' })).toBeNull();
+    expect(spokenUpdate({ type: 'said', text: 'x'.repeat(900) })!.length).toBe(300);
   });
 });
 

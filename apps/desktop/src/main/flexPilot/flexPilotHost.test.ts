@@ -122,7 +122,7 @@ describe('the Flex Pilot host', () => {
     const fake = fakeController();
     const record = { id: 'h1', task: 'send the report', mode: 'drive' as const, app: 'Mail', startedAt: 0, endedAt: 1, status: 'done' as const, summary: '', actions: 2, lines: [] };
     let cleared = false;
-    const host = createFlexPilotHost(fake.controller as never, { list: () => [record], find: (id) => (id === 'h1' ? record : null), clear: () => void (cleared = true) });
+    const host = createFlexPilotHost(fake.controller as never, { history: { list: () => [record], find: (id) => (id === 'h1' ? record : null), clear: () => void (cleared = true) } });
     expect(host.history()).toEqual([record]);
     expect(host.replay(7)).toEqual({ started: false, reason: 'invalid request' });
     expect(host.replay('gone')).toEqual({ started: false, reason: 'that task is no longer in the history' });
@@ -135,7 +135,7 @@ describe('the Flex Pilot host', () => {
   it('changes notes only through the core rules, and says what a reset cleared', () => {
     let stored = { instructions: '', apps: [] as { app: string; notes: string[] }[] };
     const writes: unknown[] = [];
-    const host = createFlexPilotHost(fakeController().controller as never, undefined, { read: () => stored, write: (n) => { writes.push(n); stored = n; } });
+    const host = createFlexPilotHost(fakeController().controller as never, { notes: { read: () => stored, write: (n) => { writes.push(n); stored = n; } } });
     expect(host.setInstructions('password: hunter2hunter2')).toMatchObject({ ok: false });
     expect(writes).toEqual([]);
     expect(host.setInstructions('be brief')).toMatchObject({ ok: true });
@@ -144,5 +144,15 @@ describe('the Flex Pilot host', () => {
     expect(host.notes()).toEqual({ instructions: 'be brief', apps: [{ app: 'Mail', notes: ['sign as Sam'] }] });
     expect(host.resetNotes()).toEqual({ notes: { instructions: '', apps: [] }, summary: 'Cleared your instructions and 1 app note.' });
     expect(host.notes()).toEqual({ instructions: '', apps: [] });
+  });
+
+  it('decides readiness from what the probe found', async () => {
+    const host = createFlexPilotHost(fakeController().controller as never, {
+      probe: async () => ({ platform: 'darwin', privateMode: false, helper: true, permissions: { screenRecording: 'denied', accessibility: 'granted' }, model: { name: 'openai:gpt-5', vision: true } }),
+    });
+    const readiness = await host.readiness();
+    expect(readiness.ready).toBe(false);
+    expect(readiness.items.filter((i) => !i.ok).map((i) => i.id)).toEqual(['screen']);
+    expect((await createFlexPilotHost(fakeController().controller as never).readiness()).ready).toBe(false);
   });
 });

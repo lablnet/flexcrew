@@ -4,6 +4,7 @@ import { ipcErrorMessage } from '../lib/ipcError.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { EMPTY_PILOT_NOTES, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { appNotesOf, canSteer, handoffPrompt, historyRows, notesApp, EMPTY_FORM, EMPTY_PANEL, formProblem, rememberedPace, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
@@ -22,6 +23,13 @@ export function useFlexPilot(onAttention: () => void) {
   const [panel, dispatch] = useReducer(reduceFlexPilot, EMPTY_PANEL);
   const [form, setForm] = useState<FlexPilotForm>(() => ({ ...EMPTY_FORM, pace: rememberedPace(paceStore.get()) }));
   const [error, setError] = useState<string | null>(null);
+
+  // Whether Flex Pilot can work here: checked when the window starts, on demand, and after a refusal.
+  const [readiness, setReadiness] = useState<PilotReadiness | null>(null);
+  const checkReadiness = useCallback(() => {
+    void window.agentApi.flexPilotReadiness().then(setReadiness).catch(() => undefined);
+  }, []);
+  useEffect(checkReadiness, [checkReadiness]);
 
   // Past runs: read when the window starts and again when a run ends.
   const [records, setRecords] = useState<PilotRunRecord[]>([]);
@@ -100,11 +108,14 @@ export function useFlexPilot(onAttention: () => void) {
     setError(null);
     try {
       const result = await window.agentApi.flexPilotStart(requestFromForm(form));
-      if (!result.started) setError(result.reason);
+      if (!result.started) {
+        setError(result.reason);
+        checkReadiness();
+      }
     } catch (e) {
       setError(ipcErrorMessage(e, 'Flex Pilot could not start.'));
     }
-  }, [form]);
+  }, [form, checkReadiness]);
 
   const stop = useCallback(async () => {
     try {
@@ -163,6 +174,7 @@ export function useFlexPilot(onAttention: () => void) {
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
   return { panel, form, change, problem, error, start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel), canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
+    problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     notes: { instructions, setInstructions: setInstructionsText, saveInstructions, app, appNotes: appNotesOf(notes, app), noteText, setNoteText, addNote, removeNote, resetNotes, message: notesMessage } };
 }
 

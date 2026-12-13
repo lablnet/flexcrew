@@ -25,6 +25,20 @@ export function FlexPilotDialog({ open, pilot, onClose }: { open: boolean; pilot
           </DialogDescription>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+          {pilot.problems.length > 0 && (
+            <div role="status" aria-label="Before Flex Pilot can work" className="flex flex-col gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-3">
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {pilot.problems.map((item) => (
+                  <li key={item.id} className="min-w-0 break-words text-xs text-white">
+                    {item.label}{item.fix && <span className="text-subtle"> · {item.fix}</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-end">
+                <button type="button" onClick={pilot.checkReadiness} className={button}>Check again</button>
+              </div>
+            </div>
+          )}
           {error && <p role="alert" className="m-0 text-xs text-amber-300">{error}</p>}
 
           {panel.questions.map((q) => (

@@ -18,6 +18,7 @@ type FlexPilotStartResult = import('@flexcrew/core/services/flexPilot/desktop/pi
 type FlexPilotEvent = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotHostEvent;
 type PilotMode = import('@flexcrew/core/services/flexPilot/modes.js').PilotMode;
 type PilotRunRecord = import('@flexcrew/core/services/flexPilot/history/runHistory.js').PilotRunRecord;
+type PilotReadiness = import('@flexcrew/core/services/flexPilot/session/readiness.js').PilotReadiness;
 type PilotNotes = import('@flexcrew/core/services/flexPilot/notes/pilotNotes.js').PilotNotes;
 type PilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
@@ -540,6 +541,7 @@ export interface AgentApi {
   flexPilotStop: () => Promise<void>;
   flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
   flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  flexPilotReadiness: () => Promise<PilotReadiness>;
   flexPilotNotes: () => Promise<PilotNotes>;
   flexPilotSetInstructions: (text: string) => Promise<PilotNotesResult>;
   flexPilotAddAppNote: (app: string, text: string) => Promise<PilotNotesResult>;

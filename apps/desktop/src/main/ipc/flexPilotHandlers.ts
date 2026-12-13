@@ -7,6 +7,7 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:start', (_event, request: unknown) => pilot.start(request));
   handle('flex-pilot:stop', () => pilot.stop());
   handle('flex-pilot:steer', (_event, id: unknown, text: unknown) => pilot.steer(id, text));
+  handle('flex-pilot:readiness', () => pilot.readiness());
   handle('flex-pilot:notes', () => pilot.notes());
   handle('flex-pilot:notes-instructions', (_event, text: unknown) => pilot.setInstructions(text));
   handle('flex-pilot:notes-add', (_event, app: unknown, text: unknown) => pilot.addAppNote(app, text));

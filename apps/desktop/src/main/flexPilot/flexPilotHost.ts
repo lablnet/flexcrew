@@ -7,6 +7,7 @@
  */
 
 import type { PilotController, PilotStartRequest, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { pilotReadiness, type PilotReadiness, type PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
@@ -34,6 +35,14 @@ export interface PilotNotesPort {
 
 export type FlexPilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
+/** What the host is given besides the controller; each part is optional, for tests and other hosts. */
+export interface FlexPilotHostParts {
+  history?: PilotHistoryPort;
+  notes?: PilotNotesPort;
+  /** The facts readiness is decided from. */
+  probe?: () => Promise<PilotReadinessInput>;
+}
+
 export interface FlexPilotHost {
   state(): PilotView | null;
   start(request: unknown): PilotStartResult;
@@ -47,6 +56,8 @@ export interface FlexPilotHost {
   callStop(): Promise<string>;
   /** The call ended: the run it started stops; a run started in the app goes on. */
   callEnded(): Promise<void>;
+  /** Whether Flex Pilot can work here, and what to fix when it cannot. */
+  readiness(): Promise<PilotReadiness>;
   /** Past runs, newest first. */
   history(): PilotRunRecord[];
   clearHistory(): void;
@@ -69,9 +80,10 @@ const NO_NOTES: PilotNotesPort = { read: () => EMPTY_PILOT_NOTES, write: () => u
 
 export function createFlexPilotHost(
   controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>,
-  runs: PilotHistoryPort = NO_HISTORY,
-  kept: PilotNotesPort = NO_NOTES,
+  parts: FlexPilotHostParts = {},
 ): FlexPilotHost {
+  const runs = parts.history ?? NO_HISTORY;
+  const kept = parts.notes ?? NO_NOTES;
   /** Apply one change to the notes on disk; every argument is checked by the core rules. */
   const change = (apply: (notes: PilotNotes) => NotesChange): FlexPilotNotesResult => {
     const result = apply(kept.read());
@@ -119,6 +131,10 @@ export function createFlexPilotHost(
     async callEnded() {
       const run = controller.view();
       if (callRun && run?.id === callRun) await controller.stop();
+    },
+    async readiness() {
+      if (!parts.probe) return pilotReadiness({ platform: 'darwin', privateMode: false, helper: false, permissions: null, model: null });
+      return pilotReadiness(await parts.probe());
     },
     notes: () => kept.read(),
     setInstructions: (text) => change((notes) => setInstructions(notes, text)),

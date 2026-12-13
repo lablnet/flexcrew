@@ -26,6 +26,17 @@ export default async function flexPilot(t) {
   assert.equal(await api('flexPilotAnswer', 'q-1', true), 'unknown', 'No question is open');
   await api('flexPilotStop');
 
+  // Readiness names what is missing; the fixture's model cannot see.
+  const readiness = await api('flexPilotReadiness');
+  assert.equal(readiness.ready, false);
+  assert.match(readiness.items.find((item) => item.id === 'model')?.label ?? '', /cannot see the screen/);
+  // Notes are checked by the host: a secret is refused, a note is kept for its app only.
+  assert.match((await api('flexPilotSetInstructions', 'password: hunter2hunter2')).reason, /password or key/);
+  assert.deepEqual((await api('flexPilotAddAppNote', 'Notes', 'use the Work folder')).notes.apps, [{ app: 'Notes', notes: ['use the Work folder'] }]);
+  assert.equal((await api('flexPilotResetNotes')).summary, 'Cleared 1 app note.');
+  // Nothing ran, so there is nothing to plan again.
+  assert.deepEqual(await api('flexPilotReplay', 'missing'), { started: false, reason: 'that task is no longer in the history' });
+
   // A live call's routes: a call never gets Drive, and a refusal comes back as JSON for the model.
   assert.deepEqual(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'drive', null)), { ok: false, error: 'mode must be one of background, guide, dry-run' });
   assert.match(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'background', null)).error, /cannot see the screen/);
@@ -48,6 +59,7 @@ export default async function flexPilot(t) {
   assert.ok(await clickButton('Flex Pilot: do a task on this computer…') || await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"]')].find(e => e.textContent.includes('Flex Pilot')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
   await waitFor(async () => evaluate(`!!document.querySelector('[aria-label="Flex Pilot"]')`), 'The Flex Pilot dialog did not open');
   assert.equal(await evaluate(`!!document.querySelector('[aria-label="Flex Pilot"] [aria-label="Type while speaking"]')`), true, 'The task can be spoken');
+  assert.equal(await evaluate(`!!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), true, 'The dialog says what is missing');
   const startDisabled = () => evaluate(`[...document.querySelectorAll('[aria-label="Flex Pilot"] button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
   assert.equal(await startDisabled(), true, 'Start waits for a task');
   const setField = (label, value, tag = 'HTMLTextAreaElement') => evaluate(`(() => { const el = document.querySelector('[aria-label=${JSON.stringify(label)}]'); const set = Object.getOwnPropertyDescriptor(window.${tag}.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event(${JSON.stringify(tag === 'HTMLSelectElement' ? 'change' : 'input')}, { bubbles: true })); return true; })()`);
@@ -63,5 +75,5 @@ export default async function flexPilot(t) {
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, asks consent before Drive and shows refusals; the Crew can stop it');
+  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, says what is missing, asks consent before Drive and shows refusals; the Crew can stop it');
 }

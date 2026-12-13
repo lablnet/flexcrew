@@ -571,6 +571,7 @@ const agentApi = {
   flexPilotStop: () => ipcRenderer.invoke('flex-pilot:stop'),
   flexPilotAnswer: (id: string, approved: boolean) => ipcRenderer.invoke('flex-pilot:answer', id, approved),
   flexPilotSteer: (id: string, text: string) => ipcRenderer.invoke('flex-pilot:steer', id, text),
+  flexPilotReadiness: () => ipcRenderer.invoke('flex-pilot:readiness'),
   flexPilotNotes: () => ipcRenderer.invoke('flex-pilot:notes'),
   flexPilotSetInstructions: (text: string) => ipcRenderer.invoke('flex-pilot:notes-instructions', text),
   flexPilotAddAppNote: (app: string, text: string) => ipcRenderer.invoke('flex-pilot:notes-add', app, text),

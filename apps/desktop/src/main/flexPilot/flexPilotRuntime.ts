@@ -9,6 +9,7 @@ import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotN
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { openChatPilotModel } from '../agentHost.js';
+import type { PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { sendToPrimaryWindow } from '../windowRegistry.js';
@@ -97,4 +98,19 @@ const controller = new PilotController({
 // desktop service's control; for a Flex Pilot run that ends the run, so it never takes it back.
 desktopControlService.subscribe((state) => void controller.desktopStateChanged(state));
 
-export const flexPilot = createFlexPilotHost(controller, runHistory, pilotNotes);
+/** The facts Flex Pilot's readiness is decided from; a helper that cannot answer counts as missing. */
+async function probeReadiness(): Promise<PilotReadinessInput> {
+  const privateMode = desktopSettings.store.read().preferences.privateMode === true;
+  const helper = await desktopControlService.isAvailable().catch(() => false);
+  const permissions = helper ? await desktopControlService.getPermissions().catch(() => null) : null;
+  let model: PilotReadinessInput['model'] = null;
+  try {
+    const planner = openChatPilotModel();
+    model = planner ? { name: planner.name, vision: planner.vision } : null;
+  } catch {
+    model = null;
+  }
+  return { platform: platform(), privateMode, helper: helper && !privateMode, permissions, model };
+}
+
+export const flexPilot = createFlexPilotHost(controller, { history: runHistory, notes: pilotNotes, probe: probeReadiness });

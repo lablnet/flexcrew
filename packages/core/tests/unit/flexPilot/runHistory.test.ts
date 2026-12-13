@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_RECORD_LINES, MAX_RUN_RECORDS, parseRunRecords, RunRecorder, withRecord, type PilotHostEvent, type PilotRunRecord } from '../../../src/services/flexPilot/index.js';
+import { recordedLine, MAX_RECORD_LINES, MAX_RUN_RECORDS, parseRunRecords, RunRecorder, withRecord, type PilotHostEvent, type PilotRunRecord } from '../../../src/services/flexPilot/index.js';
 import { RunHistoryFile } from '../../../src/services/flexPilot/desktop/runHistoryFile.js';
 
 const none = { count: 0, p50: 0, p95: 0, max: 0 };
@@ -27,7 +27,7 @@ describe('the run recorder', () => {
     const done = recorder.feed(finished('r1'))!;
     expect(done).toEqual({
       id: 'r1', task: 'send the report', mode: 'background', app: 'Mail', startedAt: 100, endedAt: 250, status: 'done', summary: 'sent it', actions: 2,
-      lines: [{ line: 'click 1 1', outcome: 'dispatched' }, { line: 'type "secret"', outcome: 'denied' }],
+      lines: [{ line: 'click 1 1', outcome: 'dispatched' }, { line: 'type "…"', outcome: 'denied' }],
     });
     expect(recorder.feed(finished('r1'))).toBeNull();
   });
@@ -39,6 +39,16 @@ describe('the run recorder', () => {
     const done = recorder.feed(finished('r1'))!;
     expect(done.lines).toHaveLength(MAX_RECORD_LINES);
     expect(done.lines[0]!.line).toBe('click 10 1');
+  });
+});
+
+describe('what a record keeps of a line', () => {
+  it('leaves out what was typed, keeping the verb and the element', () => {
+    expect(recordedLine('type "my address is 1 Main St"')).toBe('type "…"');
+    expect(recordedLine('  write hello')).toBe('type "…"'.replace('type', 'write'));
+    expect(recordedLine('type #4 "pin 1234"')).toBe('type #4 "…"');
+    expect(recordedLine('click 1 1')).toBe('click 1 1');
+    expect(recordedLine('typewriter 1 1')).toBe('typewriter 1 1');
   });
 });
 

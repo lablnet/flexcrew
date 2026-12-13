@@ -1,8 +1,8 @@
 /**
  * The record of Flex Pilot's past runs, for the history list and "plan it again". Pure and free
  * of Node imports. A record is text only: the user's task, the lines the planner wrote (as plain
- * text, bounded) and how the run ended; never a screenshot, audio or anything typed into a field
- * beyond what the planner's own line said. Records read back from disk are checked again, since
+ * text, bounded) and how the run ended; never a screenshot or audio, and never what was typed:
+ * a typing line keeps its verb and target only, since typed text can be personal. Records read back from disk are checked again, since
  * the file can be edited.
  */
 
@@ -41,6 +41,15 @@ export interface PilotRunRecord {
   lines: PilotRunLine[];
 }
 
+/** A typing line (`type "…"`, `type #3 "…"`, `write …`): the verb and target are kept. */
+const TYPING_LINE = /^\s*(type|write)\b(\s+#\d+)?/i;
+
+/** The line as a record keeps it: what was typed is left out. */
+export function recordedLine(line: string): string {
+  const typing = TYPING_LINE.exec(line);
+  return typing ? `${typing[1]!.toLowerCase()}${typing[2] ?? ''} "…"` : line;
+}
+
 /** Builds one record per run from the controller's events. */
 export class RunRecorder {
   private current: { id: string; task: string; mode: PilotMode; app: string | null; startedAt: number; lines: PilotRunLine[] } | null = null;
@@ -60,7 +69,7 @@ export class RunRecorder {
       case 'line': {
         const lines = this.current?.lines;
         if (lines) {
-          lines.push({ line: plainLine(event.line, MAX_LINE_CHARS), outcome: plainLine(event.outcome, 40) });
+          lines.push({ line: plainLine(recordedLine(event.line), MAX_LINE_CHARS), outcome: plainLine(event.outcome, 40) });
           if (lines.length > MAX_RECORD_LINES) lines.shift();
         }
         return null;
@@ -127,6 +136,6 @@ function clean(record: PilotRunRecord): PilotRunRecord {
     task: record.task.slice(0, MAX_TASK_CHARS),
     app: record.app ? plainLine(record.app, MAX_APP_CHARS) || null : null,
     summary: plainLine(record.summary, MAX_SUMMARY_CHARS),
-    lines: record.lines.map((l) => ({ line: plainLine(l.line, MAX_LINE_CHARS), outcome: plainLine(l.outcome, 40) })),
+    lines: record.lines.map((l) => ({ line: plainLine(recordedLine(l.line), MAX_LINE_CHARS), outcome: plainLine(l.outcome, 40) })),
   };
 }

@@ -37,13 +37,21 @@ function messages(system: string, text: string, images: readonly PlannerImage[])
   return [new SystemMessage(system), new HumanMessage({ content: messageParts(text, images) })];
 }
 
-/** A planner model streaming from `chat`. */
-export function chatPlannerModel(chat: BaseChatModel, name: string, vision: boolean): PlannerModel {
+/**
+ * Where a model call is counted: the host runs the call inside the scope whose spending limits,
+ * provider limiter and usage totals apply (a chat's `AgentScope`). The call reads the scope when
+ * it starts, so only starting it needs to run inside.
+ */
+export type ModelCallScope = <T>(start: () => T) => T;
+
+/** A planner model streaming from `chat`, its calls started in `scope` when one is given. */
+export function chatPlannerModel(chat: BaseChatModel, name: string, vision: boolean, scope?: ModelCallScope): PlannerModel {
   return {
     name,
     vision,
     async *stream(request, signal) {
-      const stream = await chat.stream(messages(request.system, request.text, request.images), { signal });
+      const start = () => chat.stream(messages(request.system, request.text, request.images), { signal });
+      const stream = await (scope ? scope(start) : start());
       for await (const chunk of stream) {
         const text = extractTextContent(chunk.content);
         if (text) yield text;

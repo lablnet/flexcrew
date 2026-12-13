@@ -1,3 +1,4 @@
+import { withAgentScope } from '@flexcrew/core/agent/scope.js';
 import { choosePilotModel } from '@flexcrew/core/services/flexPilot/models/pilotModelChoice.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import type { PlannerModel } from '@flexcrew/core/services/flexPilot/planner/modelPlanner.js';
@@ -1383,7 +1384,10 @@ export function openChatPilotModel(): PlannerModel | null {
   // The "Model for Flex Pilot" setting, followed only for a model Settings offers (never in private mode).
   const preferences = desktopSettings.store.read().preferences;
   const { model } = choosePilotModel({ chatModel: config.model, chosen: preferences.flexPilotModel, offered: config.offeredModels, privateMode: preferences.privateMode === true });
-  return chatPlannerModel(createChatModel({ ...config, stream: true }, model), model, modelCanSee(model));
+  // Calls count toward the open chat's spending limits and usage, like its own turns: a limit
+  // reached pauses Flex Pilot's next call until the user resumes or raises it in that chat.
+  const scope = agentSession.boot?.agent.scope;
+  return chatPlannerModel(createChatModel({ ...config, stream: true }, model), model, modelCanSee(model), scope ? (start) => withAgentScope(scope, start) : undefined);
 }
 
 /** The saved machine the open chat works on, or null for a chat on this computer. */

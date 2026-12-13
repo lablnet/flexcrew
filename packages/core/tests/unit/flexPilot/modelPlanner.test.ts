@@ -151,4 +151,28 @@ describe('Flex Pilot model ports on a chat model', () => {
     expect(await decider.ask({ system: 's', user: 'u', images: [frame, 'not a frame'], maxTokens: 800 }, signal)).toBe('{"answers":[]}');
     expect(sent[1][1].content).toHaveLength(3);
   });
+
+  it('starts each planner call inside the scope the host gives, so its usage and limits count', async () => {
+    const seen: string[] = [];
+    let inScope = false;
+    const chat = {
+      async stream() {
+        seen.push(inScope ? 'in scope' : 'outside');
+        return (async function* () {
+          yield { content: 'done "ok"\n' };
+        })();
+      },
+    } as unknown as BaseChatModel;
+    const scope = <T,>(start: () => T): T => {
+      inScope = true;
+      try {
+        return start();
+      } finally {
+        inScope = false;
+      }
+    };
+    await collect(chatPlannerModel(chat, 'openai:gpt-5', true, scope).stream({ system: 's', text: 't', images: [] }, signal));
+    await collect(chatPlannerModel(chat, 'openai:gpt-5', true).stream({ system: 's', text: 't', images: [] }, signal));
+    expect(seen).toEqual(['in scope', 'outside']);
+  });
 });

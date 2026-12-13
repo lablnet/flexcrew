@@ -1,3 +1,4 @@
+import { choosePilotModel } from '@flexcrew/core/services/flexPilot/models/pilotModelChoice.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import type { PlannerModel } from '@flexcrew/core/services/flexPilot/planner/modelPlanner.js';
 import { chatPlannerModel, modelCanSee } from '@flexcrew/core/services/flexPilot/models/chatModelPorts.js';
@@ -1379,7 +1380,10 @@ export async function askOpenChatModel(content: Array<{ type: 'text'; text: stri
 export function openChatPilotModel(): PlannerModel | null {
   const config = agentSession.config;
   if (!config?.model) return null;
-  return chatPlannerModel(createChatModel({ ...config, stream: true }), config.model, modelCanSee(config.model));
+  // The "Model for Flex Pilot" setting, followed only for a model Settings offers (never in private mode).
+  const preferences = desktopSettings.store.read().preferences;
+  const { model } = choosePilotModel({ chatModel: config.model, chosen: preferences.flexPilotModel, offered: config.offeredModels, privateMode: preferences.privateMode === true });
+  return chatPlannerModel(createChatModel({ ...config, stream: true }, model), model, modelCanSee(model));
 }
 
 /** The saved machine the open chat works on, or null for a chat on this computer. */

@@ -12,7 +12,7 @@ import { ShortcutField } from './ShortcutField.js';
 interface Field { key: keyof DesktopPreferences; label: string; description?: string; kind: string; choices?: string[]; min?: number; max?: number; step?: number }
 
 /** Text settings that name a model: they offer the enabled models as suggestions. */
-const MODEL_FIELDS: ReadonlySet<string> = new Set(['safetyCheckModel', 'suggestionModel', 'exploreModel']);
+const MODEL_FIELDS: ReadonlySet<string> = new Set(['safetyCheckModel', 'suggestionModel', 'exploreModel', 'flexPilotModel']);
 
 export function PreferenceSettings({ section, snapshot, disabled, onSaved, onDirty }: {
   section: string; snapshot: SettingsSnapshot; disabled?: boolean; onSaved: (snapshot: SettingsSnapshot) => void; onDirty: (dirty: boolean) => void;

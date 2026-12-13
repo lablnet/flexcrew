@@ -45,3 +45,4 @@ export * from './planner/modelPlanner.js';
 export * from './planner/instantPlanner.js';
 export * from './history/runHistory.js';
 export * from './notes/pilotNotes.js';
+export * from './models/pilotModelChoice.js';

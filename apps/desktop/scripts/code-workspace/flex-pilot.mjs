@@ -75,5 +75,10 @@ export default async function flexPilot(t) {
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, says what is missing, asks consent before Drive and shows refusals; the Crew can stop it');
+  // The Flex Pilot shortcut opens the dialog aimed at the app that was in front.
+  S.win.webContents.send('flex-pilot:summon', { app: 'Notes', listen: false });
+  await waitFor(async () => evaluate(`document.querySelector('[aria-label="App to work in"]')?.value === 'Notes'`), 'The shortcut opens Flex Pilot aimed at the app in front');
+  await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close again');
+  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, says what is missing, asks consent before Drive and shows refusals; the shortcut opens it aimed at the app in front; the Crew can stop it');
 }

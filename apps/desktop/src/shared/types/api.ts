@@ -551,6 +551,8 @@ export interface AgentApi {
   flexPilotClearHistory: () => Promise<void>;
   flexPilotReplay: (id: string) => Promise<FlexPilotStartResult>;
   onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
+  /** The Flex Pilot shortcut was pressed in another app: open Flex Pilot aimed at it and listen. */
+  onFlexPilotSummon: (cb: (payload: { app: string | null; listen: boolean }) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */
   flexPilotCallTask: (task: string, mode: string, app: string | null) => Promise<string>;
   flexPilotCallStop: () => Promise<string>;

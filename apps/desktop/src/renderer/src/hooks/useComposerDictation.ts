@@ -131,7 +131,7 @@ export function useComposerDictation({
     onDismissError: speech.clearError,
   };
 
-  return { listening, finish, button, strip };
+  return { listening, finish, button, strip, start: speech.start };
 }
 
 export type ComposerDictation = ReturnType<typeof useComposerDictation>;

@@ -11,6 +11,9 @@ import { useComposerDictation } from './useComposerDictation.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { createPersistedString } from '../lib/persistedString.js';
 
+/** How long the dialog has to open before a summon starts listening. */
+const SUMMON_LISTEN_DELAY_MS = 250;
+
 /** The pace the user chose last time, kept between runs. */
 const paceStore = createPersistedString('flexcrew.flexPilot.pace.v1');
 
@@ -178,6 +181,19 @@ export function useFlexPilot(onAttention: () => void) {
   const running = isRunning(panel);
   const setTask = useCallback((task: string) => change({ task }), [change]);
   const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, disabled: running });
+  // The Flex Pilot shortcut, pressed in another app: open, aim at that app, and listen. While a run
+  // goes on it only opens the dialog.
+  const startListening = useRef<() => void>(() => undefined);
+  startListening.current = () => {
+    if (!running && !dictation.listening) void dictation.start();
+  };
+  useEffect(() => window.agentApi.onFlexPilotSummon((payload) => {
+    onAttention();
+    if (running) return;
+    if (typeof payload.app === 'string' && payload.app) change({ app: payload.app });
+    // Let the dialog mount before the microphone opens.
+    if (payload.listen) window.setTimeout(() => startListening.current(), SUMMON_LISTEN_DELAY_MS);
+  }), [onAttention, change, running]);
   const heard = useRef(false);
   useEffect(() => {
     if (dictation.listening) heard.current = true;

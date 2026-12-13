@@ -1,3 +1,4 @@
+import { createShortcutBinding } from '../shortcuts/shortcutBinding.js';
 import type { IpcHandle } from '../ipc/ipcTypes.js';
 /**
  * Screenshot capture into chat: a whole screen, a window, or a region dragged on a transparent
@@ -189,7 +190,6 @@ export function registerScreenCaptureHandlers(handle: IpcHandle, deps: ScreenCap
 
 /** Global shortcut for "capture a region into the open chat". Empty accelerator turns it off. */
 export function createScreenshotShortcut(deps: ScreenCaptureDeps) {
-  let registered: string | null = null;
   let capturing = false;
 
   const run = async () => {
@@ -208,25 +208,6 @@ export function createScreenshotShortcut(deps: ScreenCaptureDeps) {
     }
   };
 
-  const unregister = () => {
-    if (!registered) return;
-    try { globalShortcut.unregister(registered); } catch { /* already gone */ }
-    registered = null;
-  };
-
-  return {
-    /** Apply the accelerator from Settings. An invalid or taken shortcut is skipped. */
-    sync(accelerator: string | undefined): void {
-      const next = accelerator?.trim() ?? '';
-      if (next === (registered ?? '')) return;
-      unregister();
-      if (!next) return;
-      try {
-        if (globalShortcut.register(next, () => void run())) registered = next;
-      } catch {
-        // Invalid or conflicting accelerator: the composer button still works.
-      }
-    },
-    dispose: unregister,
-  };
+  // Invalid or conflicting accelerators are skipped: the composer button still works.
+  return createShortcutBinding(globalShortcut, () => void run());
 }

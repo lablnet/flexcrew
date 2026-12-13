@@ -2,7 +2,7 @@
 
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { app, clipboard, nativeImage, shell } from 'electron';
+import { app, clipboard, globalShortcut, nativeImage, shell } from 'electron';
 import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
@@ -12,8 +12,10 @@ import { openChatPilotModel } from '../agentHost.js';
 import type { PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
-import { sendToPrimaryWindow } from '../windowRegistry.js';
+import { focusPrimaryWindow, sendToPrimaryWindow } from '../windowRegistry.js';
 import { createFlexPilotHost } from './flexPilotHost.js';
+import { createFlexPilotSummon, FLEX_PILOT_SUMMON_CHANNEL } from './flexPilotSummon.js';
+import { createShortcutBinding } from '../shortcuts/shortcutBinding.js';
 import { createPilotClipboard, createPilotOpener, type PilotOsDeps } from './pilotOsHost.js';
 import { PilotOverlayWindow } from './pilotOverlayWindow.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
@@ -114,3 +116,23 @@ async function probeReadiness(): Promise<PilotReadinessInput> {
 }
 
 export const flexPilot = createFlexPilotHost(controller, { history: runHistory, notes: pilotNotes, probe: probeReadiness });
+
+/** The Flex Pilot shortcut from Settings: opens Flex Pilot aimed at the app in front. */
+export const flexPilotShortcut = createShortcutBinding(
+  globalShortcut,
+  createFlexPilotSummon({
+    focusedApp: () => desktopControlService.focusedApp(),
+    ownNames: [app.getName(), 'FlexCrew', 'Electron'],
+    showWindow: () => void focusPrimaryWindow(),
+    send: (payload) => sendToPrimaryWindow(FLEX_PILOT_SUMMON_CHANNEL, payload),
+  }),
+);
+
+/** Apply the shortcut from Settings (at startup and after preferences are saved). */
+export function syncFlexPilotShortcut(): void {
+  try {
+    flexPilotShortcut.sync(desktopSettings.store.read().preferences.flexPilotShortcut);
+  } catch (error) {
+    console.error('The Flex Pilot shortcut could not be set:', error);
+  }
+}

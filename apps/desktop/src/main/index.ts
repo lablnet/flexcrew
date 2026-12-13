@@ -25,7 +25,7 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
-import { flexPilot, pilotOverlay } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotShortcut, pilotOverlay, syncFlexPilotShortcut } from './flexPilot/flexPilotRuntime.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
@@ -264,6 +264,7 @@ app.whenReady().then(async () => {
     console.error('Desktop Crew could not start:', error);
   }
   syncScreenshotShortcut();
+  syncFlexPilotShortcut();
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -310,6 +311,7 @@ function runShutdowns(): void {
   // Before the desktop service: the run releases its lease through it.
   void flexPilot.dispose().catch(() => undefined);
   pilotOverlay.dispose();
+  flexPilotShortcut.dispose();
   desktopControlService.dispose();
   shutdownAppControl();
   shutdownDevServers();

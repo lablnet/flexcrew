@@ -164,6 +164,7 @@ export const preferencesSchema = z.object({
   suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
+  flexPilotShortcut: acceleratorSchema('', true),
   /** Finance live market data. Off until the user opts in, so no symbol or currency leaves the machine before that. */
   marketDataEnabled: z.boolean().default(false),
   /** Where prices come from. 'none' keeps exchange rates (no key needed) without price lookups. */
@@ -194,6 +195,7 @@ export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
+    { key: 'flexPilotShortcut', label: 'Flex Pilot shortcut', description: 'Press these keys in any app to open Flex Pilot aimed at that app and start listening for the task. Off until you choose keys.', kind: 'shortcut' },
     { key: 'agentMemory', label: 'Let the agent remember between chats', description: 'In Code and Cowork chats the agent can save small notes about how you like to work and about the project (a correction you made, a preference, where something lives) and sees their titles in later chats of the same project. Notes are kept on this computer, outside the project folder; passwords and keys are never saved. See and delete them with "Agent memory" in the command palette.', kind: 'switch' },
     { key: 'addToRunningTurn', label: 'Messages sent while the agent works join its task', description: 'Press Enter while the agent is working and your message is read at its next step, without stopping it: it answers your question or changes course and carries on. Alt+Enter keeps a message waiting until the agent is done instead. Turn this off to make Enter wait and Alt+Enter join.', kind: 'switch' },
     { key: 'finishCheck', label: 'Check the work before finishing', description: 'In a Code chat, when the agent stops with items left on its task list, or after changing files without running anything to check them, FlexCrew asks it once to finish and verify. This can add one extra turn after a message.', kind: 'switch' },

@@ -1,5 +1,6 @@
 import type { IpcHandle } from './ipcTypes.js';
 import { syncScreenshotShortcut } from '../capture/captureHost.js';
+import { syncFlexPilotShortcut } from '../flexPilot/flexPilotRuntime.js';
 import { detectLocalAgents, installLinks } from '../localAgents/detection.js';
 import { verifyLocalAgent } from '../localAgents/runner.js';
 import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
@@ -82,6 +83,7 @@ export function registerSettingsHandlers(
       if (restart) { restartForPrivacyChange(); return result; }
       crewWindowManager.syncWithPreferences();
       syncScreenshotShortcut();
+      syncFlexPilotShortcut();
       recheckBudgets();
       publishSettingsState();
       event.sender.send('settings:changed');

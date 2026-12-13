@@ -125,6 +125,13 @@ export class DesktopControlService implements DesktopControlBridge {
     return this.helper.isBinaryPresent();
   }
 
+  /** The app whose window has focus, or null (no helper, private mode, or none focused). */
+  async focusedApp(): Promise<string | null> {
+    if (!(await this.isAvailable())) return null;
+    const windows = await this.helper.call<DesktopWindowInfo[]>('list_windows', { includeMinimized: false });
+    return windows.find((w) => w.isFocused)?.appName ?? null;
+  }
+
   async getPermissions(): Promise<DesktopPermissionStatus> {
     if (!this.helper.isBinaryPresent()) {
       return {

@@ -18,6 +18,7 @@ import { externalPilotRequest } from '@flexcrew/core/services/flexPilot/session/
 import { remoteStatusOf } from '@flexcrew/core/services/flexPilot/remote/remoteProtocol.js';
 import type { RemotePilotPort } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
 import { abortableDelay } from '@flexcrew/core/utils/async/abortableDelay.js';
+import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
@@ -44,6 +45,12 @@ export interface PilotNotesPort {
 
 export type FlexPilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
+/** Where the record of flagged steps is kept. */
+export interface PilotFlaggedPort {
+  list(): FlaggedStep[];
+  clear(): void;
+}
+
 /** Where saved routines are kept. */
 export interface PilotRoutinesPort {
   list(): PilotRoutine[];
@@ -69,6 +76,7 @@ export interface FlexPilotHostParts {
   memory?: PilotMemoryPort;
   /** Whether memory is on in Settings; absent: off. */
   memoryOn?: () => boolean;
+  flagged?: PilotFlaggedPort;
   routines?: PilotRoutinesPort;
   /** The routine finished run `id` offered, kept by the host from the run's own events; null otherwise. */
   candidate?: (id: string) => PilotRoutinePlan | null;
@@ -108,6 +116,9 @@ export interface FlexPilotHost {
    * never Take over, never remembered, and questions are answered in the bar.
    */
   remote: RemotePilotPort;
+  /** Steps the safety rules flagged, newest first. */
+  flaggedSteps(): FlaggedStep[];
+  clearFlaggedSteps(): void;
   /** Saved routines, newest first. */
   routines(): PilotRoutine[];
   /** Save what finished run `id` did as routine `name`; the steps are the host's own, never the window's. */
@@ -274,6 +285,8 @@ export function createFlexPilotHost(
       },
       stop: () => controller.stop(),
     },
+    flaggedSteps: () => parts.flagged?.list() ?? [],
+    clearFlaggedSteps: () => parts.flagged?.clear(),
     routines: () => saved.list(),
     saveRoutine(id, name) {
       if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS) return { ok: false, reason: 'invalid request' };

@@ -10,6 +10,7 @@ import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.
 import { PilotMemoryFile } from '@flexcrew/core/services/flexPilot/desktop/pilotMemoryFile.js';
 import { PilotRoutinesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotRoutinesFile.js';
 import { RemotePilotServer } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
+import { FlaggedStepsFile } from '@flexcrew/core/services/flexPilot/desktop/flaggedStepsFile.js';
 import type { PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
@@ -81,6 +82,9 @@ const pilotNotes = new PilotNotesFile();
 /** What Flex Pilot remembers of the user's recent tasks, while memory is on in Settings. */
 const pilotMemory = new PilotMemoryFile();
 const memoryOn = (): boolean => desktopSettings.store.read().preferences.flexPilotMemory === true;
+/** The local record of steps the safety rules flagged: text only, redacted, bounded. */
+const flaggedSteps = new FlaggedStepsFile();
+
 /** Saved routines, and the routine the last finished run offered (only it can be saved). */
 const pilotRoutines = new PilotRoutinesFile();
 let offered: { id: string; plan: PilotRoutinePlan } | null = null;
@@ -140,6 +144,13 @@ const controller = new PilotController({
       return {};
     }
   },
+  flagged: (step) => {
+    try {
+      flaggedSteps.add(step);
+    } catch {
+      // A record that cannot be written must not get in the way of the run.
+    }
+  },
   opener: createPilotOpener(osDeps),
   clipboard: createPilotClipboard(osDeps),
   overlay: pilotOverlay,
@@ -169,6 +180,7 @@ export const flexPilot = createFlexPilotHost(controller, {
   notes: pilotNotes,
   memory: pilotMemory,
   memoryOn,
+  flagged: flaggedSteps,
   routines: pilotRoutines,
   candidate: (id) => (offered?.id === id ? offered.plan : null),
   probe: probeReadiness,

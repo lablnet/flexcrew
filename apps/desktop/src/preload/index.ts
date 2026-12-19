@@ -574,6 +574,8 @@ const agentApi = {
   flexPilotMemory: () => ipcRenderer.invoke('flex-pilot:memory'),
   flexPilotForgetMemory: (kind: string, index: number) => ipcRenderer.invoke('flex-pilot:memory-forget', kind, index),
   flexPilotClearMemory: () => ipcRenderer.invoke('flex-pilot:memory-clear'),
+  flexPilotFlaggedSteps: () => ipcRenderer.invoke('flex-pilot:flagged'),
+  flexPilotClearFlaggedSteps: () => ipcRenderer.invoke('flex-pilot:flagged-clear'),
   onFlexPilotWindowRequest: (cb: (request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => void) => {
     const sub = (_: unknown, request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => cb(request);
     ipcRenderer.on('flex-pilot:to-window', sub);

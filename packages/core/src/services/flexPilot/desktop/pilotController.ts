@@ -34,6 +34,7 @@ import { PILOT_NAME, pilotOwnerId } from '../product.js';
 import { ConfirmationBroker, countdownMs, type AnswerResult, type ConfirmationEnd, type CurrentState } from '../safety/confirmations.js';
 import type { TextRules } from '../safety/keyRules.js';
 import { SafetyGate } from '../safety/safetyGate.js';
+import { flaggedStep, type FlaggedStep } from '../safety/flaggedSteps.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
 import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../session/pilotSession.js';
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
@@ -135,6 +136,8 @@ export interface PilotControllerDeps {
   clipboard?: ClipboardHost;
   /** The user's standing instructions and notes for the run's app, read when a run starts. */
   guidance?: (app: string | null) => PilotGuidance;
+  /** A step the safety rules flagged (asked about or refused), for the local flagged-step record. */
+  flagged?: (step: FlaggedStep) => void;
   emit(event: PilotHostEvent): void;
   newId(): string;
   limits?: Partial<TaskLimits>;
@@ -469,6 +472,17 @@ export class PilotController {
 
   private report(run: Run, event: PlanEvent): void {
     if (event.type === 'command' && event.outcome === 'dispatched') run.recording?.acknowledge(event.command);
+    if (event.type === 'command' && event.verdict?.flagged) {
+      this.deps.flagged?.(flaggedStep({
+        at: this.now(),
+        app: run.session.state.targetApp,
+        line: event.command.raw,
+        reason: event.verdict.reason,
+        asked: event.verdict.asked === true,
+        ran: event.outcome === 'dispatched' || (event.outcome === 'shown' && run.session.state.mode === 'guide'),
+        dryRun: run.session.state.mode === 'dry-run',
+      }));
+    }
     if (event.type === 'rejected') return this.deps.emit({ type: 'line', line: event.raw, outcome: 'rejected', reason: event.reason });
     if (event.type === 'message') {
       if (event.command.verb === 'say') this.deps.emit({ type: 'said', text: event.command.args.text });

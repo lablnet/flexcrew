@@ -37,6 +37,7 @@ function setup(
     /** How soon a yes counts; 0 here unless a case checks it. */
     settleMs?: number;
     countdownSeconds?: () => number;
+    flagged?: PilotControllerDeps['flagged'];
   } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
@@ -115,6 +116,8 @@ function setup(
         }
       : undefined,
     guidance: opts.guidance,
+    flagged: opts.flagged,
+    now: () => 1234,
     bridge,
     platform: 'darwin',
     planner: () => planner,
@@ -221,6 +224,26 @@ describe('the Flex Pilot controller', () => {
     expect(t.controller.answer(asked.id, true)).toBe('accepted');
     expect(await t.finished()).toMatchObject({ status: 'done' });
     expect(t.acts.map((a) => a.req.action)).toEqual(['type_text']);
+  });
+
+  it('keeps a redacted record of each flagged step and what became of it', async () => {
+    const flagged: unknown[] = [];
+    const yes = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true, flagged: (step) => void flagged.push(step) });
+    yes.controller.start({ task: 'enter the cleanup command', mode: 'background', app: 'Terminal' });
+    yes.controller.answer((await yes.confirmation()).id, true);
+    await yes.finished();
+    const no = setup(['type "rm -x"\n'], { confirmTyped: true, countdownSeconds: () => 1, flagged: (step) => void flagged.push(step) });
+    no.controller.start({ task: 'enter the cleanup command', mode: 'background' });
+    await no.finished();
+    expect(flagged).toEqual([
+      { at: 1234, app: 'Terminal', line: 'type "…"', reason: 'risky text (confirmed by user)', outcome: 'allowed' },
+      { at: 1234, app: null, line: 'type "…"', reason: 'risky text (not confirmed)', outcome: 'declined' },
+    ]);
+    // Steps nobody flagged leave no record.
+    const plain = setup(['click 400 300\n', 'done "ok"\n'], { flagged: (step) => void flagged.push(step) });
+    plain.controller.start({ task: 'click', mode: 'background' });
+    await plain.finished();
+    expect(flagged).toHaveLength(2);
   });
 
   it('counts a risky question down from the setting and ends it as a no, posting nothing', async () => {

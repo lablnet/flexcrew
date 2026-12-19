@@ -4,6 +4,7 @@
  * planner's lines and what it says) is shown as plain text, never markup.
  */
 
+import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
 import { describeStep, ROUTINE_LIMITS, type PilotRoutine, type PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
@@ -375,4 +376,28 @@ export function routineRows(routines: readonly PilotRoutine[]): RoutineRow[] {
     const count = r.plan.steps.length;
     return { name: r.name, detail: `${count} ${count === 1 ? 'step' : 'steps'} · ${r.plan.app ?? 'the whole screen'}` };
   });
+}
+
+const FLAGGED_OUTCOMES: Record<FlaggedStep['outcome'], string> = {
+  allowed: 'you said yes',
+  declined: 'not done: you said no or did not answer',
+  refused: 'refused by the safety rules',
+  planned: 'only planned',
+};
+
+export interface FlaggedRow {
+  key: string;
+  when: string;
+  step: string;
+  detail: string;
+}
+
+/** Flagged steps as Settings lists them. */
+export function flaggedRows(steps: readonly FlaggedStep[]): FlaggedRow[] {
+  return steps.map((s, i) => ({
+    key: `${s.at}-${i}`,
+    when: new Date(s.at).toLocaleString(),
+    step: s.app ? `${s.line} in ${s.app}` : s.line,
+    detail: `${s.reason} · ${FLAGGED_OUTCOMES[s.outcome]}`,
+  }));
 }

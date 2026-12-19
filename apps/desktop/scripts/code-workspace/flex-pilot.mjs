@@ -207,6 +207,13 @@ export default async function flexPilot(t) {
   assert.ok(await evaluate(`(() => { const b = document.querySelector('aside[aria-label="Workspaces"] [aria-label="Flex Pilot"]'); b?.click(); return !!b; })()`), 'The rail has a Flex Pilot button');
   await waitFor(async () => !!barWindow()?.isVisible(), 'The rail button opens the bar');
 
+  // The record of flagged steps: read back redacted (never what was typed), shown in Settings, deletable.
+  writeFileSync(join(process.env.FLEXCREW_HOME, 'flex-pilot-flagged.json'), JSON.stringify([
+    { at: Date.now(), app: 'Mail', line: 'type #2 "my private reply"', reason: 'sends: button "Send" (confirmed by user)', outcome: 'allowed' },
+  ]));
+  assert.deepEqual((await api('flexPilotFlaggedSteps')).map((f) => f.line), ['type #2 "…"'], 'What was typed is never read back');
+  assert.equal(await inBar(`['flaggedSteps', 'clearFlaggedSteps'].some(k => k in window.flexPilotBarApi)`), false, 'The bar cannot read or delete the record');
+
   // Memory: the bar cannot reach it; Settings lists what is kept and forgets it; the host checks every argument.
   assert.equal(await inBar(`['memory', 'forgetMemory', 'clearMemory'].some(k => k in window.flexPilotBarApi)`), false, 'The bar cannot read or change memory');
   writeFileSync(join(process.env.FLEXCREW_HOME, 'flex-pilot-memory.json'), JSON.stringify({
@@ -221,6 +228,9 @@ export default async function flexPilot(t) {
   await waitFor(async () => evaluate(`document.body.innerText.includes('Your instructions and app notes') && document.body.innerText.includes('How fast Flex Pilot acts')`), 'Settings did not open at Flex Pilot');
   await waitFor(async () => !barWindow()?.isVisible(), 'The bar closes when Settings opens');
   await waitFor(async () => evaluate(`document.body.innerText.includes('Remember my recent tasks') && !!document.querySelector('ul[aria-label="Preferences you stated"] li')`), 'Settings shows the memory switch and what is remembered');
+  await waitFor(async () => evaluate(`(() => { const list = document.querySelector('ul[aria-label="Flagged steps"]'); return !!list && list.innerText.includes('type #2 "…" in Mail') && !document.body.innerText.includes('my private reply'); })()`), 'Settings lists the flagged step, redacted');
+  await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Delete record').click()`);
+  await waitFor(async () => evaluate(`document.body.innerText.includes('The record was deleted.') && document.body.innerText.includes('Nothing was flagged yet.')`), 'The record can be deleted');
   await evaluate(`document.querySelector('[aria-label="Forget: I use Arc"]').click()`);
   await waitFor(async () => evaluate(`!document.querySelector('ul[aria-label="Preferences you stated"] li')`), 'A preference can be forgotten');
   await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Forget all').click()`);
@@ -242,5 +252,5 @@ export default async function flexPilot(t) {
   await setRemote(false);
   await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).then(() => false, (e) => e instanceof RemotePilotUnavailableError)), 'The connection closes when turned off');
 
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; the record of flagged steps is redacted, shown in Settings and deletable; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

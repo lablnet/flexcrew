@@ -19,6 +19,12 @@ export function useReportHeight(ref: RefObject<HTMLElement | null>, report: (hei
     observer.observe(element);
     // The scrolling part keeps its size while what is inside it grows: watch its content too.
     for (const child of Array.from(scroller?.children ?? [])) observer.observe(child);
-    return () => observer.disconnect();
+    // A zoom change keeps the content's own height but the window must follow it: the page sees a resize then.
+    const view = element.ownerDocument.defaultView;
+    view?.addEventListener('resize', send);
+    return () => {
+      observer.disconnect();
+      view?.removeEventListener('resize', send);
+    };
   }, [ref, report, scroll]);
 }

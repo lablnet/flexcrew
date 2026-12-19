@@ -27,6 +27,8 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:memory', () => pilot.memory());
   handle('flex-pilot:memory-forget', (_event, kind: unknown, index: unknown) => pilot.forgetMemory(kind, index));
   handle('flex-pilot:memory-clear', () => pilot.clearMemory());
+  handle('flex-pilot:flagged', () => pilot.flaggedSteps());
+  handle('flex-pilot:flagged-clear', () => pilot.clearFlaggedSteps());
   handle('flex-pilot:history', () => pilot.history());
   handle('flex-pilot:history-clear', () => pilot.clearHistory());
   handle('flex-pilot:replay', (_event, id: unknown) => pilot.replay(id));

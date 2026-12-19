@@ -14,6 +14,10 @@ export interface SafetyVerdict {
   backend?: string;
   /** Allowed by the fast path, without a decider call. */
   fast?: boolean;
+  /** The rules asked the user about it or refused it, whatever happened after (kept in the flagged-step record). */
+  flagged?: boolean;
+  /** The user was asked about it (whatever they answered). */
+  asked?: boolean;
 }
 
 export function verdict(action: SafetyAction, reason = '', extra: Omit<SafetyVerdict, 'action' | 'reason'> = {}): SafetyVerdict {

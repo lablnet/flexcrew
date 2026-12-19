@@ -338,6 +338,15 @@ describe('the Flex Pilot host', () => {
     });
   });
 
+  it('shows and deletes the record of flagged steps', () => {
+    let steps = [{ at: 1, app: 'Mail', line: 'press #3', reason: 'sends', outcome: 'allowed' as const }];
+    const host = createFlexPilotHost(fakeController().controller as never, { flagged: { list: () => steps, clear: () => void (steps = []) } });
+    expect(host.flaggedSteps()).toHaveLength(1);
+    host.clearFlaggedSteps();
+    expect(host.flaggedSteps()).toEqual([]);
+    expect(createFlexPilotHost(fakeController().controller as never).flaggedSteps()).toEqual([]);
+  });
+
   it('decides readiness from what the probe found', async () => {
     const host = createFlexPilotHost(fakeController().controller as never, {
       probe: async () => ({ platform: 'darwin', privateMode: false, helper: true, permissions: { screenRecording: 'denied', accessibility: 'granted' }, model: { name: 'openai:gpt-5', vision: true } }),

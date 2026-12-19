@@ -542,6 +542,8 @@ export interface AgentApi {
   flexPilotMemory: () => Promise<PilotMemory>;
   flexPilotForgetMemory: (kind: 'tasks' | 'preferences', index: number) => Promise<PilotMemoryChange>;
   flexPilotClearMemory: () => Promise<{ memory: PilotMemory; summary: string }>;
+  flexPilotFlaggedSteps: () => Promise<import('@flexcrew/core/services/flexPilot/safety/flaggedSteps.js').FlaggedStep[]>;
+  flexPilotClearFlaggedSteps: () => Promise<void>;
   /** The Flex Pilot bar asks the app window to open Settings or a chat with a draft. */
   onFlexPilotWindowRequest: (cb: (request: import('./flexPilotBar.js').FlexPilotWindowRequest) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */

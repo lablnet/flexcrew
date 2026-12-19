@@ -207,6 +207,7 @@ export class SafetyGate {
   /** Ask in command order and record what the line holds and types. Never throws for a failing port. */
   async finalize(cmd: PilotCommand, v: SafetyVerdict, confirm?: ConfirmPort): Promise<SafetyVerdict> {
     let out = this.orderedVerdict(cmd, v);
+    if (out.action !== 'allow') out = { ...out, flagged: true };
     if (out.action === 'confirm' && confirm) {
       let ok = false;
       try {
@@ -215,8 +216,8 @@ export class SafetyGate {
         ok = false;
       }
       out = ok
-        ? { ...out, action: 'allow', reason: `${out.reason} (confirmed by user)` }
-        : { ...out, action: 'deny', reason: `${out.reason} (not confirmed)` };
+        ? { ...out, action: 'allow', reason: `${out.reason} (confirmed by user)`, asked: true }
+        : { ...out, action: 'deny', reason: `${out.reason} (not confirmed)`, asked: true };
     }
     if (out.action !== 'deny') {
       const rc = ruleCommandOf(cmd);

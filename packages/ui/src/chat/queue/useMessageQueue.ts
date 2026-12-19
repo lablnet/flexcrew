@@ -51,8 +51,15 @@ export interface MessageQueueApi<A = unknown, C = unknown> {
   waiting: boolean;
   /** Why the last action did not go through, in plain language. */
   notice: string | null;
-  /** Send a message, or queue it behind the current turn. False when it was not accepted. */
+  /**
+   * Send a message the way Enter does. While a turn runs it waits behind it, or, with
+   * `submitAddsToTurn`, joins the running turn when it can. False when it was not accepted.
+   */
   submit(text: string, attachments?: readonly A[]): boolean;
+  /** Send a message, or queue it behind the current turn, whatever `submitAddsToTurn` says. False when it was not accepted. */
+  queueMessage(text: string, attachments?: readonly A[]): boolean;
+  /** Enter adds a message to the running turn (the host supports it and the user wants it). */
+  submitAddsToTurn: boolean;
   /** Stop the current turn and send this message next, ahead of the queue. */
   sendNow(text: string, attachments?: readonly A[]): boolean;
   /** Stop the current turn and send an already queued message next. */
@@ -106,6 +113,12 @@ export interface MessageQueueOptions<A = unknown, C = unknown> {
   steer?(message: QueuedMessage<A, C>): Promise<boolean>;
   /** Take back a message handed to the running turn (the user removed it). */
   unsteer?(message: QueuedMessage<A, C>): void;
+  /**
+   * `submit` (Enter) adds a message to the running turn instead of queueing it behind the turn.
+   * Has no effect without `steer`. A message that cannot join (files the host refuses, a command,
+   * no turn running) is still sent or queued as usual.
+   */
+  submitAddsToTurn?: boolean;
   /** Whether the host treats this text as a command; commands are never made to wait. */
   isCommand?(text: string): boolean;
   /** Readable text for a thrown send failure. */
@@ -237,7 +250,7 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     if (latest.current.processing) void latest.current.interrupt();
   }, []);
 
-  const submit = useCallback((text: string, attachments: readonly A[] = []) => accept(text, attachments, false) !== null, [accept]);
+  const queueMessage = useCallback((text: string, attachments: readonly A[] = []) => accept(text, attachments, false) !== null, [accept]);
 
   const sendNow = useCallback(
     (text: string, attachments: readonly A[] = []) => {
@@ -280,6 +293,12 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     steerQueued(id);
     return true;
   }, [accept, steerQueued]);
+
+  const submitAddsToTurn = !!options.submitAddsToTurn && !!options.steer;
+  const submit = useCallback(
+    (text: string, attachments: readonly A[] = []) => (submitAddsToTurn ? addToTurn(text, attachments) : queueMessage(text, attachments)),
+    [submitAddsToTurn, addToTurn, queueMessage],
+  );
 
   const remove = useCallback((id: string) => {
     const message = queueRef.current.items.find(item => item.id === id);
@@ -328,8 +347,9 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     () => ({
       items, paused, waiting: cannotSend || items.length > 0, notice,
       steerAvailable: !!options.steer,
-      submit, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
+      submitAddsToTurn,
+      submit, queueMessage, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
     }),
-    [items, paused, cannotSend, notice, options.steer, submit, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
+    [items, paused, cannotSend, notice, options.steer, submitAddsToTurn, submit, queueMessage, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
   );
 }

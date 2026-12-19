@@ -1,4 +1,4 @@
-import { jsonParserFor, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
+import { jsonParserFor, assertPullRequestNumber, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const json = jsonParserFor('GitLab');
@@ -52,6 +52,11 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
       assertSafeBranch(branch);
       const list = json(await api(cwd, [`projects/:id/merge_requests?source_branch=${encodeURIComponent(branch)}&order_by=updated_at&per_page=1`], 'Could not look up the merge request'), 'merge requests');
       return Array.isArray(list) && list.length ? mergeRequest(list[0]) : null;
+    },
+
+    async getPullRequest(cwd, number) {
+      assertPullRequestNumber(number);
+      return mergeRequest(json(await api(cwd, [`projects/:id/merge_requests/${number}`], 'Could not look up the merge request'), 'a merge request'));
     },
 
     async createPullRequest(cwd, draft) {

@@ -20,6 +20,7 @@ import { modePostsInput, type PilotMode } from '../modes.js';
 import type { PilotSessionMachine, TaskOrigin } from '../session/pilotSession.js';
 import type { PlanOutcome, PlanRunner } from './planRunner.js';
 import type { PilotSteering } from './steering.js';
+import { abortableDelay } from '../../../utils/async/abortableDelay.js';
 import { plainLine } from '../../../utils/text/plainLine.js';
 
 /** Longest reason a failed look gives the user. */
@@ -62,6 +63,8 @@ export interface TaskLimits {
   maxTurns: number;
   maxMs: number;
   doneThreshold: number;
+  /** How long a "not done yet" waits before the one second look, for an app still catching up. */
+  settleMs: number;
 }
 
 /** A failed line and its error, and how many turns in a row ended on it. */
@@ -78,7 +81,7 @@ function countFailure(previous: SameFailure | null, key: string): SameFailure {
 /** Turns in a row that may end on the same failed line with the same error before the task ends as stuck. */
 export const MAX_SAME_FAILURES = 3;
 
-export const DEFAULT_TASK_LIMITS: TaskLimits = { maxTurns: 6, maxMs: 120_000, doneThreshold: 0.5 };
+export const DEFAULT_TASK_LIMITS: TaskLimits = { maxTurns: 6, maxMs: 120_000, doneThreshold: 0.5, settleMs: 800 };
 
 export interface TaskRunnerDeps {
   session: PilotSessionMachine;
@@ -89,6 +92,8 @@ export interface TaskRunnerDeps {
   limits?: Partial<TaskLimits>;
   /** Words the user adds while the task runs; without it a task cannot be steered. */
   steering?: PilotSteering;
+  /** The wait before a second look; tests pass their own. */
+  wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
 export class TaskRunner {
@@ -128,6 +133,8 @@ export class TaskRunner {
     const notes: string[] = [];
     const confirmed: string[] = [];
     let commands = 0;
+    /** Whether any turn of this task posted input: then a "done" is checked on the screen. */
+    let acted = false;
     /** The turn before, and the one before that, for repeat detection. */
     let last: { actions: string[]; changes: number } | null = null;
     let before: string[] | null = null;
@@ -183,6 +190,7 @@ export class TaskRunner {
       keepLatest(notes, outcome.notes, KEPT_NOTES);
       keepLatest(confirmed, outcome.actions, KEPT_CONFIRMED);
       if (outcome.actions.length > 0) {
+        acted = true;
         before = last?.actions ?? null;
         last = { actions: outcome.actions, changes: look.changes };
       }
@@ -195,7 +203,7 @@ export class TaskRunner {
         case 'planner_failed':
           return end('error', `the planner failed: ${outcome.note}`, turn);
         case 'done': {
-          const checked = await this.verify(task, outcome, mode, signal);
+          const checked = await this.verify(task, outcome, mode, acted, signal);
           if (!live()) return end('stopped', 'stopped', turn);
           if (checked === 'ok') return end('done', outcome.note || 'done', turn);
           if (checked === 'unknown') return end('unverified', outcome.note || 'done', turn);
@@ -231,25 +239,37 @@ export class TaskRunner {
   }
 
   /**
-   * 'ok' when the screen shows the task done (or nothing acted, so there is
-   * nothing to check), 'unknown' when the checker gave no verdict (the action
-   * may have worked: no reason to repeat it, but no claim either), otherwise
-   * feedback for the planner.
+   * 'ok' when the screen shows the task done (or the task posted nothing, so there is nothing
+   * to check), 'unknown' when the checker gave no verdict (the actions may have worked: no
+   * reason to repeat them, but no claim either), otherwise feedback for the planner. A "not done"
+   * is looked at once more after `settleMs`, since an app may still be catching up with the
+   * last action; the wait is bounded and a stop cuts it short.
    */
-  private async verify(task: string, outcome: PlanOutcome, mode: PilotMode, signal: AbortSignal): Promise<'ok' | 'unknown' | string> {
+  private async verify(task: string, outcome: PlanOutcome, mode: PilotMode, acted: boolean, signal: AbortSignal): Promise<'ok' | 'unknown' | string> {
+    if (!this.deps.verifier || !acted || !modePostsInput(mode)) return 'ok';
+    const first = await this.doneScore(task, outcome, signal);
+    if (first === null) return 'unknown';
+    if (first >= this.limits.doneThreshold) return 'ok';
+    await (this.deps.wait ?? abortableDelay)(this.limits.settleMs, signal);
+    if (signal.aborted) return 'unknown';
+    const second = await this.doneScore(task, outcome, signal);
+    if (second === null) return 'unknown';
+    if (second >= this.limits.doneThreshold) return 'ok';
+    return `The checker thinks the task is not done yet (p=${second.toFixed(2)}). Check the screen and continue.`;
+  }
+
+  /** The checker's 0..1 score on a fresh look, or null when there is no look or no valid answer. */
+  private async doneScore(task: string, outcome: PlanOutcome, signal: AbortSignal): Promise<number | null> {
     const { verifier, observer } = this.deps;
-    if (!verifier || outcome.actions.length === 0 || !modePostsInput(mode)) return 'ok';
     const look = await observer.observe(signal).catch(() => null);
-    if (!look) return 'unknown';
+    if (!look || !verifier) return null;
     let p: number | null = null;
     try {
       p = await verifier.stepDone(task, outcome.note, look.frame, signal);
     } catch {
       p = null;
     }
-    if (p === null || !Number.isFinite(p) || p < 0 || p > 1) return 'unknown';
-    if (p >= this.limits.doneThreshold) return 'ok';
-    return `The checker thinks the task is not done yet (p=${p.toFixed(2)}). Check the screen and continue.`;
+    return p === null || !Number.isFinite(p) || p < 0 || p > 1 ? null : p;
   }
 }
 

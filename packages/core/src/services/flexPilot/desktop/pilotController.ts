@@ -15,12 +15,13 @@ import { plainLine } from '../../../utils/text/plainLine.js';
 import type { Decider } from '../decide/decider.js';
 import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
 import { localDecider } from '../decide/localDecider.js';
+import { StructuredDecider, type DecisionModel } from '../decide/structuredDecider.js';
 import type { PilotCommand } from '../grammar/types.js';
 import type { PilotMode } from '../modes.js';
 import { InstantPlanner } from '../planner/instantPlanner.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
-import { TaskRunner, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
+import { TaskRunner, type StepDonePort, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
 import { PilotSteering } from '../planner/steering.js';
 import type { PilotGuidance } from '../notes/pilotNotes.js';
 import { DEFAULT_PILOT_PACE, pacePauseMs, type PilotPace } from '../pacing.js';
@@ -89,6 +90,11 @@ export interface PilotControllerDeps {
   platform: DesktopPlatform;
   /** The planner model for a new run, resolved when it starts; null when none is set up. */
   planner: () => PlannerModel | null;
+  /**
+   * The model that looks at the screen when a run says it is done, resolved with the planner;
+   * without one that can see, a finished task is taken as the planner said.
+   */
+  checker?: () => DecisionModel | null;
   /** Risk and done checks; the offline word check when absent. */
   decider?: Decider;
   textRules?: TextRules;
@@ -121,6 +127,8 @@ interface Run {
   abort: AbortController;
   /** The planner model chosen when the run started. */
   model: PlannerModel;
+  /** The check of a claimed "done", chosen with the planner; none when no model that can see was given. */
+  checker?: StepDonePort;
   /** Content-free timings of this run's actions. */
   timings: TimingLog;
   /** Settles when the run has ended and released the desktop. */
@@ -176,7 +184,9 @@ export class PilotController {
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));
     if (request.mode === 'drive' && request.driveConsent === true) session.dispatch({ type: 'consent', app, given: true });
     const abort = new AbortController();
-    const run: Run = { id, owner, session, abort, model, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering(), pace: request.pace ?? DEFAULT_PILOT_PACE };
+    const checking = this.deps.checker?.();
+    const checker = checking?.vision ? deciderStepDone(new StructuredDecider(checking)) : undefined;
+    const run: Run = { id, owner, session, abort, model, checker, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering(), pace: request.pace ?? DEFAULT_PILOT_PACE };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -382,7 +392,7 @@ export class PilotController {
           return look;
         },
       },
-      verifier: decider.textOnly ? undefined : deciderStepDone(decider),
+      verifier: run.checker ?? (decider.textOnly ? undefined : deciderStepDone(decider)),
       limits: deps.limits,
       steering: run.steering,
     });

@@ -60,12 +60,16 @@ export function chatPlannerModel(chat: BaseChatModel, name: string, vision: bool
   };
 }
 
-/** A decision model answering from `chat`. Images arrive as frames; `imageOf` turns one into a picture. */
+/**
+ * A decision model answering from `chat`, its calls started in `scope` when one is given.
+ * Images arrive as frames; `imageOf` turns one into a picture.
+ */
 export function chatDecisionModel(
   chat: BaseChatModel,
   name: string,
   vision: boolean,
   imageOf: (frame: unknown) => PlannerImage | null,
+  scope?: ModelCallScope,
 ): DecisionModel {
   return {
     name,
@@ -73,7 +77,8 @@ export function chatDecisionModel(
     // request.maxTokens is not passed on: how a limit is set differs by provider, and the model's own limit applies.
     async ask(request, signal) {
       const images = request.images.map(imageOf).filter((i): i is PlannerImage => i !== null);
-      const reply = await chat.invoke(messages(request.system, request.user, images), { signal });
+      const start = () => chat.invoke(messages(request.system, request.user, images), { signal });
+      const reply = await (scope ? scope(start) : start());
       return extractTextContent(reply.content);
     },
   };

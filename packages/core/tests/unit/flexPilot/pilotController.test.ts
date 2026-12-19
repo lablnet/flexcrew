@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
 import { isPilotOwnerId, startRequestProblem, verdict, type PlannerModel, type TaskResult } from '../../../src/services/flexPilot/index.js';
 import type { AppAccessDecision } from '../../../src/services/desktopControl/appPolicy.js';
+import type { DecisionModel } from '../../../src/services/flexPilot/decide/structuredDecider.js';
 import { PilotController, type PilotControllerDeps, type PilotHostEvent } from '../../../src/services/flexPilot/desktop/index.js';
 
 function capture(n: number): DesktopCaptureResult {
@@ -30,6 +31,9 @@ function setup(
     guidance?: PilotControllerDeps['guidance'];
     /** The process a look at an app comes from; a look at an app with none throws as the service does. */
     pidOf?: (app: string) => number | undefined;
+    /** The checker's answers to "is it done?", one per check; without it no checker is given. */
+    doneScores?: number[];
+    checkerCanSee?: boolean;
   } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
@@ -80,7 +84,21 @@ function setup(
   let ids = 0;
   const opened: unknown[][] = [];
   const shown: unknown[] = [];
+  /** Each check of a finished task: the images it was shown. */
+  const checks: unknown[][] = [];
+  const checker: DecisionModel | undefined = opts.doneScores
+    ? {
+        name: 'openai:gpt-5-mini',
+        vision: opts.checkerCanSee ?? true,
+        async ask(request) {
+          checks.push([...request.images]);
+          const probability = opts.doneScores!.shift() ?? 0;
+          return JSON.stringify({ answers: [{ name: 'step_done', type: 'predicate', probability }] });
+        },
+      }
+    : undefined;
   const controller = new PilotController({
+    checker: checker ? () => checker : undefined,
     overlay: opts.overlay ? { show: (shapes) => void shown.push(shapes.map((x) => x.kind)), clear: (ms) => void shown.push(`clear ${ms}`) } : undefined,
     opener: opts.opener
       ? {
@@ -116,7 +134,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts, looks, lookPids };
+  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts, looks, lookPids, checks };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -299,6 +317,22 @@ describe('the Flex Pilot controller', () => {
     drive.controller.start({ task: 'show me my notes', mode: 'drive', app: 'Notes', driveConsent: true });
     await drive.finished();
     expect(drive.opened).toEqual([['app', 'Notes', { background: false }]]);
+  });
+
+  it('checks a claimed done on the screen with the checking model, and continues when it is not', async () => {
+    const t = setup(['click 400 300\ndone "saved"\n', 'click 410 300\ndone "saved"\n'], { doneScores: [0.1, 0.2, 0.95] });
+    t.controller.start({ task: 'save the note', mode: 'background', app: 'Notes' });
+    expect(await t.finished()).toMatchObject({ status: 'done', turns: 2 });
+    expect(t.checks).toHaveLength(3);
+    expect(t.checks.every((images) => images.length === 1)).toBe(true);
+    expect(t.texts[1]).toContain('not done yet');
+  });
+
+  it('takes a done as said when the checking model cannot see', async () => {
+    const t = setup(['click 400 300\ndone "saved"\n'], { doneScores: [0], checkerCanSee: false });
+    t.controller.start({ task: 'save the note', mode: 'background', app: 'Notes' });
+    expect(await t.finished()).toMatchObject({ status: 'done', turns: 1 });
+    expect(t.checks).toHaveLength(0);
   });
 
   it('stays with the process of its app it first saw, for every later look and action', async () => {

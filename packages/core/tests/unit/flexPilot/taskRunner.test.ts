@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_TASK_LIMITS,
   PilotSessionMachine,
   PlanRunner,
   SafetyGate,
@@ -57,8 +58,16 @@ function setup(
     parser: { width: 800, height: 600 },
     assessContext: () => ({ targets: [{ role: 'AXSearchField', title: 'Search' }] }),
   });
-  const task = new TaskRunner({ session, planner: runner, observer, verifier: opts.verifier, limits: { maxTurns: opts.maxTurns ?? 6 } });
-  return { session, planner, ran, run: () => task.run('find Jev', 'user', new AbortController().signal) };
+  const waits: number[] = [];
+  const task = new TaskRunner({
+    session,
+    planner: runner,
+    observer,
+    verifier: opts.verifier,
+    limits: { maxTurns: opts.maxTurns ?? 6 },
+    wait: async (ms) => void waits.push(ms),
+  });
+  return { session, planner, ran, waits, run: () => task.run('find Jev', 'user', new AbortController().signal) };
 }
 
 describe('TaskRunner', () => {
@@ -132,15 +141,42 @@ describe('TaskRunner', () => {
   });
 
   it('checks a claimed done after acting', async () => {
-    const scores = [0.2, 0.9];
+    const scores = [0.2, 0.3, 0.9];
     const verifier: StepDonePort = { stepDone: async () => scores.shift() ?? null };
     const t = setup('background', ['click 1 1\ndone "Sent"\n', 'click 2 2\ndone "Sent"\n'], { verifier });
     expect(await t.run()).toMatchObject({ status: 'done', turns: 2 });
-    expect(t.planner.requests[1].feedback?.join('\n')).toContain('not done yet (p=0.20)');
+    expect(t.planner.requests[1].feedback?.join('\n')).toContain('not done yet (p=0.30)');
 
     const silent = setup('background', ['click 1 1\ndone "Sent"\n'], { verifier: { stepDone: async () => Number.NaN } });
     expect(await silent.run()).toMatchObject({ status: 'unverified', summary: 'Sent' });
     expect(silent.session.state.phase).toBe('error');
+  });
+
+  it('looks once more after a short wait before saying the task is not done', async () => {
+    const scores = [0.1, 0.8];
+    const frames: unknown[] = [];
+    const verifier: StepDonePort = {
+      stepDone: async (_task, _summary, frame) => (frames.push(frame), scores.shift() ?? null),
+    };
+    const t = setup('background', ['click 1 1\ndone "Saved"\n'], { verifier });
+    expect(await t.run()).toMatchObject({ status: 'done', turns: 1, summary: 'Saved' });
+    expect(t.waits).toEqual([DEFAULT_TASK_LIMITS.settleMs]);
+    expect(new Set(frames).size).toBe(2);
+  });
+
+  it('checks a done written alone after earlier turns acted', async () => {
+    const asked: string[] = [];
+    const verifier: StepDonePort = { stepDone: async (_task, summary) => (asked.push(summary), 0.9) };
+    const t = setup('background', ['click 1 1\n', 'done "Saved"\n'], { verifier });
+    expect(await t.run()).toMatchObject({ status: 'done', turns: 2 });
+    expect(asked).toEqual(['Saved']);
+  });
+
+  it('does not check a task that posted nothing', async () => {
+    let asked = 0;
+    const t = setup('background', ['done "Nothing to do"\n'], { verifier: { stepDone: async () => (asked++, 0) } });
+    expect(await t.run()).toMatchObject({ status: 'done' });
+    expect(asked).toBe(0);
   });
 
   it('does not check a done in a dry run', async () => {

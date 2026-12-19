@@ -6,6 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { abortableDelay } from '../../../utils/async/abortableDelay.js';
 import { isAppWindowMissing } from '../../desktopControl/appWindows.js';
 import { imagePixelToLogicalPoint } from '../../desktopControl/coordinates.js';
 import type { DesktopBounds, DesktopCaptureResult, DesktopControlBridge } from '../../../types/desktopControl.js';
@@ -24,20 +25,6 @@ const TREE_NODES = 600;
  * since a look at an app never widens to the screen.
  */
 export const WINDOW_WAIT = { tries: 5, pauseMs: 400 } as const;
-
-/** Waits `ms`, or less when the run is stopped. */
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener('abort', done, { once: true });
-  });
-}
 
 export interface DesktopObserverDeps {
   bridge: Pick<DesktopControlBridge, 'observe'> & Partial<Pick<DesktopControlBridge, 'accessibility'>>;
@@ -90,7 +77,7 @@ export class DesktopObserver implements ObservationPort {
   private async capture(signal: AbortSignal): Promise<unknown> {
     const { bridge, owner, target, displayId } = this.deps;
     const request = { action: 'capture' as const, windowId: target?.windowId, pid: target?.pid, appName: target?.appName, displayId };
-    const wait = this.deps.wait ?? pause;
+    const wait = this.deps.wait ?? abortableDelay;
     for (let attempt = 1; ; attempt++) {
       try {
         return await bridge.observe(owner, request, signal);

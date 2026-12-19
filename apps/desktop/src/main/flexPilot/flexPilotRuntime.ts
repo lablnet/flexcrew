@@ -8,7 +8,7 @@ import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHis
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
-import { openChatPilotModel } from '../agentHost.js';
+import { openChatPilotChecker, openChatPilotModel } from '../agentHost.js';
 import type { PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -84,6 +84,7 @@ const controller = new PilotController({
   bridge: desktopControlService,
   platform: platform(),
   planner: openChatPilotModel,
+  checker: openChatPilotChecker,
   // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
   allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
   emit: (event) => {

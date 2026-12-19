@@ -2,7 +2,9 @@ import { withAgentScope } from '@flexcrew/core/agent/scope.js';
 import { choosePilotModel } from '@flexcrew/core/services/flexPilot/models/pilotModelChoice.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import type { PlannerModel } from '@flexcrew/core/services/flexPilot/planner/modelPlanner.js';
-import { chatPlannerModel, modelCanSee } from '@flexcrew/core/services/flexPilot/models/chatModelPorts.js';
+import { chatDecisionModel, chatPlannerModel, modelCanSee, type ModelCallScope } from '@flexcrew/core/services/flexPilot/models/chatModelPorts.js';
+import type { DecisionModel } from '@flexcrew/core/services/flexPilot/decide/structuredDecider.js';
+import { pilotFrameImage } from '@flexcrew/core/services/flexPilot/desktop/pilotScreen.js';
 import { createDesktopWorkspaces } from './agentHost/workspaces.js';
 import { createDesktopSession } from './agentHost/session.js';
 import { createDesktopTurns } from './agentHost/turns.js';
@@ -1378,7 +1380,8 @@ export async function askOpenChatModel(content: Array<{ type: 'text'; text: stri
  * chat. A model that cannot see is returned too: the controller refuses it
  * with a reason the user can act on.
  */
-export function openChatPilotModel(): PlannerModel | null {
+/** The open chat's settings, the model Flex Pilot uses and where its calls are counted; null without a chat model. */
+function openChatPilotSetup() {
   const config = agentSession.config;
   if (!config?.model) return null;
   // The "Model for Flex Pilot" setting, followed only for a model Settings offers (never in private mode).
@@ -1386,8 +1389,24 @@ export function openChatPilotModel(): PlannerModel | null {
   const { model } = choosePilotModel({ chatModel: config.model, chosen: preferences.flexPilotModel, offered: config.offeredModels, privateMode: preferences.privateMode === true });
   // Calls count toward the open chat's spending limits and usage, like its own turns: a limit
   // reached pauses Flex Pilot's next call until the user resumes or raises it in that chat.
-  const scope = agentSession.boot?.agent.scope;
-  return chatPlannerModel(createChatModel({ ...config, stream: true }, model), model, modelCanSee(model), scope ? (start) => withAgentScope(scope, start) : undefined);
+  const agentScope = agentSession.boot?.agent.scope;
+  const scope: ModelCallScope | undefined = agentScope ? (start) => withAgentScope(agentScope, start) : undefined;
+  return { config, model, scope };
+}
+
+export function openChatPilotModel(): PlannerModel | null {
+  const setup = openChatPilotSetup();
+  if (!setup) return null;
+  const { config, model, scope } = setup;
+  return chatPlannerModel(createChatModel({ ...config, stream: true }, model), model, modelCanSee(model), scope);
+}
+
+/** The same model as the planner, asked whether the screen shows a finished task done. */
+export function openChatPilotChecker(): DecisionModel | null {
+  const setup = openChatPilotSetup();
+  if (!setup) return null;
+  const { config, model, scope } = setup;
+  return chatDecisionModel(createChatModel({ ...config, stream: false }, model), model, modelCanSee(model), pilotFrameImage, scope);
 }
 
 /** The saved machine the open chat works on, or null for a chat on this computer. */

@@ -122,6 +122,7 @@ export function toolActionLabel(name: string): string {
   if (name === 'stop_background_task') return 'Stop background task';
   if (name === 'wake_me_later') return 'Set a wake-up';
   if (name === 'save_memory') return 'Save to memory';
+  if (name === 'pull_request_feedback') return 'Read pull request feedback';
   if (name === 'read_memory') return 'Read memory';
   if (name === 'delete_memory') return 'Delete from memory';
   if (name === 'watch_background_task') return 'Watch background task';

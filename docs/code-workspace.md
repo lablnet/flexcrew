@@ -470,6 +470,31 @@ page, check its console and network for errors and take a screenshot after it ed
 
 ## Pull requests
 
+### Every pull request of a chat
+
+A chat keeps every pull request it worked on, not only the one of the current branch: ones you
+create from the bar, the branch's own, ones the agent opened with a command (`gh pr create`,
+`glab mr create`, `git push` that printed one, a connector tool that creates one) and ones you link
+yourself. Only pull requests of the chat's own repository are kept.
+
+- The chat list shows one pull request icon per chat, coloured by the state that needs attention
+  most (open, draft, merged, closed), with the number of pull requests beside it when there is more
+  than one. Hover it for the list.
+- The chat's menu (⋯ or right-click) lists the newest ones to open, and **Link pull request…**
+  takes an address or a number.
+- The pull request bar in Changes shows the branch's pull request first and the chat's others
+  after "Also in this chat". Auto-fix belongs to one pull request: a new branch's pull request
+  starts with it off.
+- Pull request links in replies are drawn as chips (`owner/repo#12 · title`, with its state).
+- When you come back later ("check the review on that pull request"), the assistant is told the
+  chat's pull requests and can read one's checks, failed logs and review comments with
+  `pull_request_feedback`. It only reads: pushing, creating and merging stay your clicks.
+- States are read again about once a minute for the open chat and every ten minutes for the
+  others; merged and closed ones are no longer checked. The list is kept in
+  `$FLEXCREW_HOME/chat-pull-requests.json` and removed with the chat.
+
+### The bar in Changes
+
 In a Code chat, open **Changes**. The bar under the title shows the pull request of the branch
 you are on.
 
@@ -779,8 +804,15 @@ specialists for the backend and the web app".
 
 ## Changing course without stopping the agent
 
-A message you send while the agent is working waits in the queue above the message box, as before.
-Each waiting text message now has a third action next to **Send now** and **Remove**:
+By default a message you send while the agent works **joins its task**: Enter adds it to the
+running turn (the send button says "Add to this turn"). The agent briefly says it saw the message
+("Your key question is answered at the end"), adjusts if it changes the task, and answers it before
+it finishes. Files and images can be added too. To make a message wait for the end of the turn
+instead, press **⌥Enter** (Alt+Enter). Settings → General → "Messages sent while the agent works
+join its task" turns this off; then Enter queues and ⌥Enter adds to the turn, as below.
+
+With the setting off, a message you send while the agent is working waits in the queue above the
+message box. Each waiting message has a third action next to **Send now** and **Remove**:
 
 - **Add to this turn** hands the message to the agent while it works. The agent reads it at its next
   step (after the tool it is running now) and adjusts, without starting over. The reply is not
@@ -794,8 +826,8 @@ Each waiting text message now has a third action next to **Send now** and **Remo
   draft is queued and added to the running turn.
 - A chat shown beside the open one, and a chat in its own window, have the same **Add to this turn**
   on their waiting messages.
-- Only plain text can be added to a turn. Messages with files and slash commands wait their turn
-  or use Send now.
+- Text and files can be added to a turn (images reach the model as pictures, other files are named
+  so the agent reads them). Slash commands wait their turn or use Send now.
 
 ## Long commands keep running in the background
 

@@ -1,5 +1,5 @@
 import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../../../shared/sessionActivity.js';
-import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, Pencil, PanelRight, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
+import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, GitPullRequest, Link2, Pencil, PanelRight, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, type ContextMenuItem } from '@flexcrew/ui';
@@ -9,6 +9,7 @@ import { ChatListItem } from './ChatListItem.js';
 import type { OpenChatPlace, ProjectMenuItem } from '../../hooks/useChatProjects.js';
 import type { ChatRow } from '../../lib/chatList.js';
 import { ChatListHeader } from './ChatListHeader.js';
+import { LinkPullRequestDialog } from './LinkPullRequestDialog.js';
 import type { AgentTab } from '../../lib/navigation.js';
 import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
 
@@ -36,7 +37,7 @@ interface SessionSidebarProps {
 }
 
 const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
-  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2, beside: PanelRight, window: AppWindow,
+  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2, beside: PanelRight, window: AppWindow, 'pull-request': GitPullRequest, link: Link2,
 };
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
@@ -168,6 +169,8 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
       {view.menu && (
         <ContextMenu x={view.menu.x} y={view.menu.y} label="Sort and filter chats" onClose={view.closeMenu} items={toMenuItems(view.menuItems)} />
       )}
+
+      <LinkPullRequestDialog state={ui.linkPullRequest} />
 
       <ConfirmDialog
         open={ui.deleteTarget !== null}

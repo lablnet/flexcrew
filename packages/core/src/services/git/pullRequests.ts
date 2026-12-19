@@ -78,6 +78,11 @@ export interface GitHostPort {
   availability(cwd: string): Promise<HostAvailability>;
   /** The open (or most recent) pull request of a branch, or null. */
   findPullRequest(cwd: string, branch: string): Promise<PullRequest | null>;
+  /**
+   * One pull request of this repository by its number, whatever branch is checked out (a chat
+   * keeps track of every pull request it opened). Absent on a port that cannot look one up.
+   */
+  getPullRequest?(cwd: string, number: number): Promise<PullRequest | null>;
   createPullRequest(cwd: string, draft: PullRequestDraft): Promise<PullRequest>;
   getChecks(cwd: string, pullRequest: PullRequest): Promise<CheckRun[]>;
   listReviewComments(cwd: string, pullRequest: PullRequest): Promise<ReviewComment[]>;

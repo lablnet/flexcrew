@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { DesktopLease, type LeaseGrant, type LeaseOwner } from '@flexcrew/core/services/desktopControl/desktopLease.js';
 import {
+  offAppMessage,
+  offAppPoint,
+  type ScreenPointXY,
+  type StackedWindow,
+} from '@flexcrew/core/services/desktopControl/clickGuard.js';
+import {
   AppWindowMissingError,
   namesAnApp,
   resolveAppWindows,
@@ -308,6 +314,26 @@ export class DesktopControlService implements DesktopControlBridge {
     });
   }
 
+  /** Whether an action is meant for one app: it names one, or acts on a screenshot of one. */
+  private aimsAtApp(req: DesktopActRequest, owner: string): boolean {
+    if (namesAnApp(req)) return true;
+    const type = req.screenshot_id ? this.captures.getCapture(req.screenshot_id, owner)?.targetType : undefined;
+    return type === 'app' || type === 'window';
+  }
+
+  /**
+   * Why a press at `points` would not reach `target`: another app's window on top, or no window
+   * of the target there. Where the helper cannot list every window, the action goes ahead as
+   * before; where it can but the list fails, the action is refused.
+   */
+  private async offAppRefusal(points: ScreenPointXY[], target: ResolvedTargetApp): Promise<string | null> {
+    if (!this.capturesWholeApps) return null;
+    // FlexCrew's own windows (the drawing overlay, the bar) let clicks through and are left out.
+    const stack = await this.helper.call<StackedWindow[]>('window_stack', { excludePid: process.pid });
+    const off = offAppPoint(stack, points, target.pid);
+    return off ? offAppMessage(off, target.appName) : null;
+  }
+
   async resolveTargetApp(req: {
     pid?: number;
     windowId?: string;
@@ -411,6 +437,10 @@ export class DesktopControlService implements DesktopControlBridge {
             ),
           assertRunnable: () => this.assertRunnable(sessionName, signal, grant),
           onSecureFieldBlocked: () => this.pause(sessionName, 'secure_field'),
+          pointGuard:
+            target && !useBackground && this.aimsAtApp(req, sessionName)
+              ? (points) => this.offAppRefusal(points, target)
+              : undefined,
         });
       } finally {
         await this.helper.call('set_takeover_watch', { enabled: false }).catch(() => {});

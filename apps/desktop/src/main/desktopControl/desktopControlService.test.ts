@@ -11,6 +11,9 @@ const native = vi.hoisted(() => {
     params,
     /** False plays a helper older than app captures: it never says what it captured. */
     helperKnowsApps: true,
+    /** Every on-screen window, front to back, as `window_stack` answers. */
+    /** null plays a helper that cannot list windows. */
+    stack: [] as unknown[] | null,
     hold(method: string) {
       let release!: () => void;
       const promise = new Promise<void>((resolve) => (release = resolve));
@@ -26,6 +29,10 @@ const native = vi.hoisted(() => {
       await holds.get(method)?.promise;
       if (method === 'list_windows') {
         return [{ windowId: 'w1', pid: 42, appName: 'Notes', appId: 'com.apple.Notes', title: 'Notes', isFocused: true, bounds: { x: 0, y: 0, width: 100, height: 100 } }];
+      }
+      if (method === 'window_stack') {
+        if (api.stack === null) throw new Error('Unknown method: window_stack');
+        return api.stack;
       }
       if (method === 'capture') {
         const target = (args as { target?: string } | undefined)?.target;
@@ -45,6 +52,7 @@ const native = vi.hoisted(() => {
       calls.length = 0;
       params.length = 0;
       api.helperKnowsApps = true;
+      api.stack = [];
       holds.clear();
     },
   };
@@ -229,5 +237,81 @@ describe('DesktopControlService aimed at one app', () => {
     expect(await service.resolveTargetApp({ appName: 'Calendar' })).toBeNull();
     expect(await service.resolveTargetApp({ appName: 'notes' })).toMatchObject({ pid: 42, appName: 'Notes' });
     expect(await service.resolveTargetApp({})).toMatchObject({ pid: 42 });
+  });
+});
+
+describe('DesktopControlService taking over the pointer for one app', () => {
+  const notes = { pid: 42, appName: 'Notes', bounds: { x: 0, y: 0, width: 100, height: 100 } };
+  const safari = { pid: 7, appName: 'Safari', bounds: { x: 0, y: 0, width: 50, height: 50 } };
+  let service: InstanceType<typeof DesktopControlService>;
+  beforeEach(() => {
+    native.reset();
+    service = new DesktopControlService({ platform: 'darwin' });
+  });
+
+  async function appShot(svc = service): Promise<string> {
+    const shot = (await svc.observe('chat-a', { action: 'capture', appName: 'Notes' })) as DesktopCaptureResult;
+    return shot.screenshot_id;
+  }
+  const pointer = () => native.calls.filter((m) => m === 'mouse_action');
+
+  it('clicks when the app is on top at that point', async () => {
+    native.stack = [notes];
+    await service.act('chat-a', { action: 'click', screenshot_id: await appShot(), x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' });
+    expect(pointer()).toHaveLength(1);
+  });
+
+  it('refuses a click where another app lies on top, and says which', async () => {
+    native.stack = [safari, notes];
+    await expect(
+      service.act('chat-a', { action: 'click', screenshot_id: await appShot(), x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' }),
+    ).rejects.toThrow("Safari's window lies over Notes");
+    expect(pointer()).toHaveLength(0);
+  });
+
+  it('refuses a click in a gap between the app windows', async () => {
+    native.stack = [{ ...notes, bounds: { x: 60, y: 60, width: 40, height: 40 } }];
+    await expect(
+      service.act('chat-a', { action: 'click', screenshot_id: await appShot(), x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' }),
+    ).rejects.toThrow('not on a window of Notes');
+    expect(pointer()).toHaveLength(0);
+  });
+
+  it('checks a screenshot of the app even when the action names no app', async () => {
+    native.stack = [safari, notes];
+    await expect(service.act('chat-a', { action: 'click', screenshot_id: await appShot(), x: 10, y: 10, focusMode: 'foreground' })).rejects.toThrow('lies over');
+  });
+
+  it('never refuses letting go of the button, and does not check input sent to the app in the background', async () => {
+    native.stack = [safari, notes];
+    const shot = await appShot();
+    await service.act('chat-a', { action: 'mouse_up', screenshot_id: shot, x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' });
+    await service.act('chat-a', { action: 'click', screenshot_id: shot, x: 10, y: 10, appName: 'Notes', focusMode: 'background' });
+    expect(pointer()).toHaveLength(2);
+    expect(native.calls).not.toContain('window_stack');
+  });
+
+  it('refuses the click when the windows cannot be listed', async () => {
+    const shot = await appShot();
+    native.stack = null;
+    await expect(
+      service.act('chat-a', { action: 'click', screenshot_id: shot, x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' }),
+    ).rejects.toThrow('window_stack');
+    expect(pointer()).toHaveLength(0);
+  });
+
+  it('leaves a click on a whole-screen screenshot alone', async () => {
+    native.stack = [safari];
+    await service.act('chat-a', { action: 'click', screenshot_id: await look(service, 'chat-a'), x: 10, y: 10, focusMode: 'foreground' });
+    expect(native.calls).not.toContain('window_stack');
+    expect(pointer()).toHaveLength(1);
+  });
+
+  it('does not check where the helper cannot list every window', async () => {
+    const linux = new DesktopControlService({ platform: 'linux' });
+    native.stack = [safari, notes];
+    await linux.act('chat-a', { action: 'click', screenshot_id: await appShot(linux), x: 10, y: 10, appName: 'Notes', focusMode: 'foreground' });
+    expect(native.calls).not.toContain('window_stack');
+    expect(pointer()).toHaveLength(1);
   });
 });

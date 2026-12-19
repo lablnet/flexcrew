@@ -778,6 +778,9 @@ func handleRequest(_ req: RpcRequest) {
         } else {
             respondError(id: req.id, message: capRes.error ?? "Screen capture failed.")
         }
+    case "window_stack":
+        let excluded = (params["excludePid"] as? Int).map { pid_t($0) }
+        respond(id: req.id, result: windowStack(excludePid: excluded))
     case "get_ax_tree":
         guard let pidNum = params["pid"] as? Int else {
             respondError(id: req.id, message: "pid is required")

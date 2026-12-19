@@ -1,4 +1,5 @@
 import type { DesktopActRequest, DesktopActResult, DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.js';
+import { pressedPoints, type ScreenPointXY } from '@flexcrew/core/services/desktopControl/clickGuard.js';
 import type { CaptureRegistry } from './captureRegistry.js';
 import { imagePixelToLogicalPoint } from './coordinates.js';
 import type { NativeHelperClient } from './nativeHelperClient.js';
@@ -60,6 +61,13 @@ async function executePointerAction(opts: ExecuteDesktopActOptions): Promise<voi
 
   opts.assertRunnable();
   await focusTargetWindowIfNeeded(helper, target?.pid, req.windowId, useBackground);
+  // Where the press lands is checked after the app came forward, so the check sees the windows
+  // as they are when the event is posted.
+  const pressed = pressedPoints(req.action, start, end);
+  if (opts.pointGuard && pressed.length > 0) {
+    const refusal = await opts.pointGuard(pressed);
+    if (refusal) throw new Error(refusal);
+  }
   // Checked again right before the OS event: Stop or pause may have come during the focus wait.
   opts.assertRunnable();
   const mouseRes = await helper.call<{ ok: boolean; error?: string }>('mouse_action', {
@@ -118,6 +126,11 @@ export interface ExecuteDesktopActOptions {
   /** Throws when the action may no longer run (stopped, paused, lease lost); called before each OS event. */
   assertRunnable: () => void;
   onSecureFieldBlocked: () => Promise<void>;
+  /**
+   * For input that moves the real pointer toward one app: a reason to refuse when a pressed
+   * point would land on something else (null to go ahead). Absent: no check.
+   */
+  pointGuard?: (points: ScreenPointXY[]) => Promise<string | null>;
 }
 
 /**

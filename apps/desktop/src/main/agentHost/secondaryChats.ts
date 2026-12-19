@@ -193,16 +193,22 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
     return { started: await host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined), state: besideStateOf(host) };
   }
 
-  /** A waiting message's id and text, as the steering calls take them: bounded strings only. */
-  function steeringInput(id: unknown, text: unknown): { id: string; text: string } {
+  /**
+   * A waiting message's id, text and files, as the steering calls take them: bounded strings, and
+   * only files already staged for `chat` (`validateExistingAttachments`).
+   */
+  function steeringInput(id: unknown, text: unknown, attachments: unknown, chat: string): { id: string; text: string; attachments?: MessageAttachment[] } {
     if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE) throw new Error('Invalid message.');
-    return { id, text };
+    const files = attachments === undefined ? undefined : validateExistingAttachments(attachments, chat);
+    if (!text.trim() && !files?.length) throw new Error('Invalid message.');
+    return { id, text, attachments: files?.length ? files : undefined };
   }
 
   /** "Add to this turn" for the chat a window is bound to. False when its turn cannot take the message. */
-  function steerChatWindow(contents: WebContents, id: unknown, text: unknown): boolean {
-    const message = steeringInput(id, text);
-    return windowHostFor(contents).turns.steer(message.id, message.text);
+  function steerChatWindow(contents: WebContents, id: unknown, text: unknown, attachments?: unknown): boolean {
+    const host = windowHostFor(contents);
+    const message = steeringInput(id, text, attachments, host.sessionName() ?? '');
+    return host.turns.steer(message.id, message.text, message.attachments);
   }
 
   function withdrawChatWindowSteer(contents: WebContents, id: unknown): boolean {
@@ -210,9 +216,10 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
   }
 
   /** "Add to this turn" for the chat shown beside the open one. False when its turn cannot take the message. */
-  function steerBesideChat(name: unknown, id: unknown, text: unknown): boolean {
-    const message = steeringInput(id, text);
-    return besideHostFor(name).turns.steer(message.id, message.text);
+  function steerBesideChat(name: unknown, id: unknown, text: unknown, attachments?: unknown): boolean {
+    const host = besideHostFor(name);
+    const message = steeringInput(id, text, attachments, typeof name === 'string' ? name : '');
+    return host.turns.steer(message.id, message.text, message.attachments);
   }
 
   function withdrawBesideSteer(name: unknown, id: unknown): boolean {

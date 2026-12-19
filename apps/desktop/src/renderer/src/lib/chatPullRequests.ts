@@ -1,42 +1,54 @@
+/**
+ * What the renderer shows of a chat's pull requests (`main/git/chatPullRequestsHost.ts` keeps
+ * them): the row badge, the row menu, the bar's other pull requests and the chip lookup. Pure
+ * rules; the in-memory list is `chatPullRequestsStore.ts`.
+ */
 import type { SessionPullRequestBadge } from '@flexcrew/ui';
-import type { PullRequestView } from '../../../shared/types/pullRequest.js';
-import { createKeyedStore } from './persistedByKey.js';
-import { dispatchAppCommand } from './appCommands.js';
+import type { ChatPullRequest } from '@flexcrew/core/services/git/chatPullRequests.js';
+import { badgeStateOf, summarizeChatPullRequests, type PullRequestBadgeState } from '@flexcrew/core/services/git/chatPullRequestSummary.js';
+import { parsePullRequestUrl } from '@flexcrew/core/services/git/pullRequestUrls.js';
+import type { PullRequestLinkInfo } from '@flexcrew/ui';
 
-/** The sidebar retains the last known PR state for each chat, without querying every repository. */
-export function chatPullRequestBadge(view: PullRequestView): SessionPullRequestBadge | null {
-  const pr = view.pullRequest;
-  if (!pr) return null;
-  const state = pr.state === 'open' && pr.draft ? 'draft' : pr.state;
-  const names = { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' };
-  return { state, label: `${names[state]} pull request #${pr.number}: ${pr.title.slice(0, 120)}` };
+/** What the chat row shows: the icon of the state most worth attention, how many, and each one's name. */
+export function chatPullRequestBadge(list: readonly ChatPullRequest[] | undefined): SessionPullRequestBadge | undefined {
+  const summary = list ? summarizeChatPullRequests(list) : null;
+  return summary ? { state: summary.state, label: summary.label, count: summary.count } : undefined;
 }
 
-export function parseChatPullRequest(raw: string): SessionPullRequestBadge | null {
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== 'object' || !('state' in value) || !('label' in value)) return null;
-    const { state, label } = value;
-    if (state !== 'open' && state !== 'draft' && state !== 'merged' && state !== 'closed') return null;
-    if (typeof label !== 'string' || !label || label.length > 240) return null;
-    return { state, label };
-  } catch { return null; }
+/** Row-menu entries: at most this many pull requests are listed (the newest). */
+export const MENU_PULL_REQUESTS = 6;
+
+/** The newest pull requests of a chat, for its row menu: what to call each and where it goes. */
+export function pullRequestMenuEntries(list: readonly ChatPullRequest[] | undefined): Array<{ url: string; label: string }> {
+  const summary = list ? summarizeChatPullRequests(list) : null;
+  if (!summary) return [];
+  return summary.items.slice(0, MENU_PULL_REQUESTS).map(item => {
+    const title = item.title.length > 48 ? `${item.title.slice(0, 47)}…` : item.title;
+    return { url: item.url, label: `Open ${item.name}${title ? ` · ${title}` : ''}` };
+  });
 }
 
-const badges = createKeyedStore<SessionPullRequestBadge>({
-  prefix: 'flexcrew.chatPullRequest.v1.', parse: parseChatPullRequest, serialize: value => JSON.stringify(value),
-});
-
-/** Called only for a successful, current response; a temporary network error keeps the known icon. */
-export function rememberChatPullRequest(sessionName: string | undefined, view: PullRequestView): void {
-  if (!sessionName || (!view.pullRequest && view.mode === 'browser')) return;
-  const next = chatPullRequestBadge(view);
-  const previous = badges.read(sessionName);
-  if (previous?.state === next?.state && previous?.label === next?.label) return;
-  badges.write(sessionName, next);
-  dispatchAppCommand({ type: 'chat-pull-request-changed', sessionName });
+/**
+ * The bar shows the branch's own pull request first; the chat's other ones (earlier branches,
+ * linked ones) follow as small links, newest first.
+ */
+export function otherChatPullRequests(list: readonly ChatPullRequest[] | undefined, current: string | undefined): Array<{ url: string; name: string; title: string; state: PullRequestBadgeState }> {
+  const summary = list ? summarizeChatPullRequests(list) : null;
+  if (!summary) return [];
+  return summary.items.filter(item => item.url !== current).map(({ url, name, title, state }) => ({ url, name, title, state }));
 }
 
-export const readChatPullRequest = badges.read;
-export const forgetChatPullRequest = badges.forget;
-export const pruneChatPullRequests = badges.prune;
+/**
+ * What the chat list knows about a pull request address, for the chips in messages: the same
+ * pull request may be linked to several chats; any of them answers (they read the same host).
+ */
+export function pullRequestLinkLookup(lists: ReadonlyMap<string, readonly ChatPullRequest[]>): (href: string) => PullRequestLinkInfo | null {
+  const byUrl = new Map<string, PullRequestLinkInfo>();
+  for (const list of lists.values()) {
+    for (const entry of list) byUrl.set(entry.url, { state: badgeStateOf(entry.state), title: entry.title });
+  }
+  return href => {
+    const ref = parsePullRequestUrl(href);
+    return ref ? byUrl.get(ref.url) ?? null : null;
+  };
+}

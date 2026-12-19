@@ -6,6 +6,9 @@ import { DiffBlock } from './DiffBlock.js';
 import { useChatHost } from '../contexts/ChatHostContext.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import { parseChatCard } from '@flexcrew/core/services/cards/chatCards.js';
+import { isBareLink, pullRequestChip } from '../lib/pullRequestLinks.js';
+import { PullRequestChip } from './PullRequestChip.js';
+import { Children, isValidElement, type ReactNode } from 'react';
 
 interface MarkdownContentProps {
   content: string;
@@ -13,7 +16,7 @@ interface MarkdownContentProps {
 }
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
-  const { renderMermaid, renderCard } = useChatHost();
+  const { renderMermaid, renderCard, pullRequestLink } = useChatHost();
   return (
     <div className={cn('chat-markdown text-sm leading-relaxed', className)}>
       <ReactMarkdown
@@ -31,11 +34,15 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
               {children}
             </blockquote>
           ),
-          a: ({ href, children }) => (
-            <a href={href} className="text-brand-lighter underline hover:text-brand-lightest" target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          ),
+          a: ({ href, children }) => {
+            const chip = pullRequestChip(href, href ? pullRequestLink?.(href) : null);
+            if (chip) return <PullRequestChip chip={chip}>{isBareLink(href, textOf(children)) ? undefined : children}</PullRequestChip>;
+            return (
+              <a href={href} className="text-brand-lighter underline hover:text-brand-lightest" target="_blank" rel="noreferrer">
+                {children}
+              </a>
+            );
+          },
           img: ({ src, alt }) => {
             if (!src) return null;
             if (src.startsWith('data:image/') || src.startsWith('blob:')) {
@@ -115,4 +122,9 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
       </ReactMarkdown>
     </div>
   );
+}
+
+/** The plain text of a link's children (to tell an autolink from a link with its own words). */
+function textOf(children: ReactNode): string {
+  return Children.toArray(children).map(child => (typeof child === 'string' || typeof child === 'number' ? String(child) : isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : '')).join('');
 }

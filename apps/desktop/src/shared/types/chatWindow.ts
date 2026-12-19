@@ -8,7 +8,7 @@ export interface ChatWindowApi {
   /** Stage chosen files for this window's chat; they are sent with the next message. */
   stage: (blobs: Array<{ name: string; mimeType?: string; data: string }>) => Promise<MessageAttachment[]>;
   /** Add a waiting message to this chat's running turn. Resolves false when the turn cannot take it. */
-  steer: (id: string, text: string) => Promise<boolean>;
+  steer: (id: string, text: string, attachments?: MessageAttachment[]) => Promise<boolean>;
   /** Take back a message added to the running turn that the agent has not taken yet. */
   withdrawSteer: (id: string) => Promise<boolean>;
   interrupt: () => Promise<void>;

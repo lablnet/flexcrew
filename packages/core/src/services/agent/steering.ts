@@ -9,18 +9,27 @@
  *
  * The waiting messages live on the agent itself (`pendingSteering`), so they belong to exactly one
  * chat's agent and go when it does. The list is empty outside a turn.
+ *
+ * A steered message may carry files the host already staged and checked for this chat. Images go
+ * to the model as pictures, like in any other user message; other files are named with their
+ * stored path so the agent reads them with its tools.
  */
+import type { MessageAttachment } from '../../types/attachment.js';
 
 export interface SteeringMessage {
   /** The host's id for the message; it becomes the id of the user message in the conversation. */
   id: string;
   text: string;
+  /** Files staged for this chat (validated by the host before they get here). */
+  attachments?: MessageAttachment[];
 }
 
 export const STEERING_LIMITS = {
   /** Messages that can wait for the agent's next step at once. */
   waiting: 5,
   textChars: 20_000,
+  /** Files on one steered message. */
+  attachments: 10,
 } as const;
 
 /** What steering needs of an agent: the place its waiting messages are kept. */
@@ -33,14 +42,16 @@ export interface SteeringTarget {
  *
  * @param agent The chat's agent
  * @param message The message
- * @returns False when it cannot be taken (empty, too long, too many waiting, or already waiting)
+ * @returns False when it cannot be taken (no text and no files, too long, too many files, too many waiting, or already waiting)
  */
 export function addSteering(agent: SteeringTarget, message: SteeringMessage): boolean {
   const text = message.text.trim();
+  const attachments = message.attachments ?? [];
   const current = agent.pendingSteering ?? [];
-  if (!message.id || !text || text.length > STEERING_LIMITS.textChars) return false;
+  if (!message.id || (!text && attachments.length === 0) || text.length > STEERING_LIMITS.textChars) return false;
+  if (attachments.length > STEERING_LIMITS.attachments) return false;
   if (current.length >= STEERING_LIMITS.waiting || current.some((item) => item.id === message.id)) return false;
-  agent.pendingSteering = [...current, { id: message.id, text }];
+  agent.pendingSteering = [...current, { id: message.id, text, ...(attachments.length ? { attachments: [...attachments] } : {}) }];
   return true;
 }
 
@@ -65,6 +76,24 @@ export function hasSteering(agent: SteeringTarget): boolean {
   return (agent.pendingSteering?.length ?? 0) > 0;
 }
 
-/** The note the model gets with a steered message, so it reads it as a change of course and not as a new task. */
+/**
+ * The note the model gets with a steered message, so it reads it as part of the running task and
+ * not as a new one. It must also make sure the user is not left unanswered: Claude-style, the next
+ * thing the model writes says it saw the message, and a question is answered before the turn ends.
+ */
 export const STEERING_NOTE =
-  'The user sent this while you were working. Take it into account from here on: adjust what you are doing if it changes the task, and otherwise finish what you were doing. Do not start over.';
+  'The user sent this while you were working. Do not start over. ' +
+  'In the next text you write, briefly acknowledge it in one short sentence (for example, say that you will answer the question at the end, or that you are changing course). ' +
+  'If it changes the task, adjust what you are doing from here on; otherwise finish what you were doing. ' +
+  'If it asks a question or asks for something extra, answer it or do it before you finish, and address it explicitly in your final reply. Never ignore it.';
+
+/**
+ * Text that tells the model which non-image files came with a steered message, so it can read them
+ * with its tools. Images need no note: they are part of the message as pictures. Empty without files.
+ */
+export function steeredFilesNote(attachments: readonly MessageAttachment[] | undefined, isImage: (attachment: MessageAttachment) => boolean): string {
+  const files = (attachments ?? []).filter((attachment) => !isImage(attachment));
+  if (files.length === 0) return '';
+  const lines = files.map((file) => `- ${file.kind === 'directory' ? '[folder] ' : ''}${file.name} → ${file.storedPath}`);
+  return ['Files attached to this message (read them with your tools):', ...lines].join('\n');
+}

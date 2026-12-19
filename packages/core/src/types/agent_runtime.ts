@@ -62,7 +62,7 @@ export interface AgentRuntime {
   /** Messages the user sent while this agent's turn runs, waiting for its next model call (`services/agent/steering.ts`). */
   pendingSteering?: Array<{ id: string; text: string }>;
   /** Messages the user sent mid-turn were just handed to the model (`services/agent/steering.ts`). */
-  onSteered?: (messages: Array<{ id: string; text: string }>) => void;
+  onSteered?: (messages: Array<{ id: string; text: string; attachments?: import('./attachment.js').MessageAttachment[] }>) => void;
   onSupervisorDelegate?: (event: { fromRole: AgentRole; toRole: AgentRole }) => void;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];

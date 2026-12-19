@@ -35,7 +35,7 @@ export function registerParallelChatIpcHandlers(
   handle('beside:state', (_e, name: unknown) => getBesideState(name));
   handle('beside:send', async (_e, name: unknown, text: unknown, attachments?: unknown) => ({ started: await sendBesideMessage(name, text, attachments), state: getBesideState(name) }));
   // "Add to this turn" for the chat beside the open one: the call names the chat, and any other is refused.
-  handle('beside:steer', (_e, name: unknown, id: unknown, text: unknown) => steerBesideChat(name, id, text));
+  handle('beside:steer', (_e, name: unknown, id: unknown, text: unknown, attachments?: unknown) => steerBesideChat(name, id, text, attachments));
   handle('beside:withdraw-steer', (_e, name: unknown, id: unknown) => withdrawBesideSteer(name, id));
   handle('beside:interrupt', (_e, name: unknown) => interruptBesideChat(name));
   handle('beside:approve', (_e, name: unknown, id: unknown, choice: unknown) => resolveBesideApproval(name, id, choice));
@@ -47,7 +47,7 @@ export function registerParallelChatIpcHandlers(
   handle('chat-window:send', (e, text: unknown, attachments?: unknown) => sendChatWindowMessage(e.sender, text, attachments));
   handle('chat-window:stage', (e, blobs: unknown) => stageChatWindowFiles(e.sender, blobs));
   // The same for a chat window: the host knows the window's chat, so the page names none.
-  handle('chat-window:steer', (e, id: unknown, text: unknown) => steerChatWindow(e.sender, id, text));
+  handle('chat-window:steer', (e, id: unknown, text: unknown, attachments?: unknown) => steerChatWindow(e.sender, id, text, attachments));
   handle('chat-window:withdraw-steer', (e, id: unknown) => withdrawChatWindowSteer(e.sender, id));
   handle('chat-window:interrupt', e => interruptChatWindow(e.sender));
   handle('chat-window:approve', (e, id: unknown, choice: unknown) => resolveChatWindowApproval(e.sender, id, choice));

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 /**
@@ -42,6 +42,58 @@ export default async function chatList(t) {
   assert.equal(await evaluate(`document.querySelector('section[aria-label=${JSON.stringify(basename(second))}]').querySelectorAll('li').length`), 1, 'The second folder lists its one chat');
   await shot('chat-list-code');
   step('chat list: every folder is listed with its chats under it');
+
+  // ---- Several pull requests per chat: one icon with how many, each in the row menu ----------------
+  // The folder becomes a repository whose origin is on GitHub, but `gh` is a stand-in script put first
+  // on the PATH (this test runs inside the app, so the app sees it too): nothing reaches the network.
+  // Pull requests are linked from what the commands printed, and only once the host knows them (7 and 8).
+  const fakeBin = mkdtempSync(join(home, 'fake-gh-'));
+  const fakeGh = join(fakeBin, 'gh');
+  writeFileSync(fakeGh, `#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "pr view")
+    case "$3" in
+      7|8) printf '{"number":%s,"url":"https://github.com/example/project/pull/%s","title":"Change %s","state":"OPEN","isDraft":false,"headRefName":"feat/%s","baseRefName":"main"}' "$3" "$3" "$3" "$3"; exit 0 ;;
+      *) echo "no pull requests found" >&2; exit 1 ;;
+    esac ;;
+esac
+exit 1
+`);
+  chmodSync(fakeGh, 0o755);
+  const pathBefore = process.env.PATH;
+  process.env.PATH = `${fakeBin}:${pathBefore}`;
+  t.gitRun(second, 'init', '-q');
+  t.gitRun(second, 'remote', 'add', 'origin', 'https://github.com/example/project.git');
+  const modeBefore = (await state()).permissionMode ?? 'ask';
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  S.script = [
+    { tool: 'run_shell', args: { command: 'git push -h >/dev/null 2>&1; echo "Created https://github.com/example/project/pull/7"' } },
+    { tool: 'run_shell', args: { command: 'git push -h >/dev/null 2>&1; echo "Created https://github.com/example/project/pull/8 and https://github.com/someone/else/pull/9"' } },
+    { tool: 'run_shell', args: { command: 'echo "see https://github.com/example/project/pull/10"' } },
+    'Opened two pull requests: https://github.com/example/project/pull/7 and https://github.com/example/project/pull/8',
+  ];
+  await evaluate(`window.agentApi.sendMessage('open the two pull requests')`);
+  await idle();
+  S.script = [];
+  await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
+  await waitFor(async () => ((await api('chatPullRequestsAll'))[secondChat] ?? []).length >= 2, 'Both pull requests the commands opened must be linked to the chat');
+  const linked = (await api('chatPullRequestsAll'))[secondChat];
+  assert.deepEqual(linked.map(entry => entry.number), [7, 8], 'Only this repository\'s pull requests, and only from commands that open one, are linked');
+  const badge = `document.querySelector('section[aria-label=${JSON.stringify(basename(second))}] [data-pr-count]')`;
+  await waitFor(() => evaluate(`${badge}?.getAttribute('data-pr-count') === '2'`), 'The chat row must show one pull request icon with the count 2');
+  assert.equal(await evaluate(`${badge}.textContent.trim()`), '2', 'The count must be visible beside the icon');
+  assert.ok((await evaluate(`${badge}.getAttribute('aria-label')`)).includes('example/project#7'), 'The icon must name every pull request');
+  // The reply's links are chips that name the pull request.
+  await waitFor(() => evaluate(`!!document.querySelector('[data-pull-request-chip="example/project#8"]')`), 'A pull request link in a reply must be drawn as a chip');
+  // A pull request of another repository cannot be linked by hand; one of this repository is checked with the host first.
+  assert.match(await t.refused('linkChatPullRequest', secondChat, 'https://github.com/someone/else/pull/9'), /not in this chat's repository/);
+  assert.match(await t.refused('linkChatPullRequest', secondChat, 'hello'), /address/);
+  assert.deepEqual((await api('unlinkChatPullRequest', secondChat, 'https://github.com/example/project/pull/7')).map(entry => entry.number), [8]);
+  await waitFor(() => evaluate(`${badge}?.getAttribute('data-pr-count') === '1'`), 'Unlinking must update the row');
+  process.env.PATH = pathBefore;
+  await shot('chat-list-pull-requests');
+  step('chat pull requests: a chat keeps every pull request its commands opened (only its own repository), the row shows the count, replies show chips, and unlinking updates the row');
 
   // The switcher lists both projects; "All chats" lists everything.
   await openSwitcher();

@@ -108,11 +108,12 @@ export function promote<M extends QueuedMessage>(state: MessageQueueState<M>, id
 }
 
 /**
- * Whether a waiting message can be added to the running turn: plain text only, since files are
- * staged for a turn of their own, and never a command, which is an action and not something to say.
+ * Whether a waiting message can be added to the running turn: text, files or both (files are
+ * already staged for the chat; the host checks them again), and never a command, which is an
+ * action and not something to say.
  */
 export function canSteer(message: Pick<QueuedMessage, 'text' | 'attachments' | 'steering'>, isCommand: boolean): boolean {
-  return !message.steering && !isCommand && message.attachments.length === 0 && message.text.trim().length > 0;
+  return !message.steering && !isCommand && (message.text.trim().length > 0 || message.attachments.length > 0);
 }
 
 /** Mark a message as handed to the running turn, or take the mark off again. */

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +10,12 @@ const platform = process.platform;
 if (platform === 'darwin') {
   const outDir = resolve(repoRoot, 'native/desktop-control/bin/darwin');
   const outFile = resolve(outDir, 'flexcrew-desktop-helper');
-  const srcFile = resolve(repoRoot, 'native/desktop-control/mac/Sources/main.swift');
+  const srcDir = resolve(repoRoot, 'native/desktop-control/mac/Sources');
+  // Every Swift file of the helper, in a stable order (main.swift holds the entry point).
+  const srcFiles = readdirSync(srcDir)
+    .filter((name) => name.endsWith('.swift'))
+    .sort()
+    .map((name) => resolve(srcDir, name));
   mkdirSync(outDir, { recursive: true });
   execFileSync(
     'swiftc',
@@ -26,7 +31,7 @@ if (platform === 'darwin') {
       'CoreGraphics',
       '-framework',
       'ScreenCaptureKit',
-      srcFile,
+      ...srcFiles,
       '-o',
       outFile,
     ],

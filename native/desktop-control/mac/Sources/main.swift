@@ -257,6 +257,17 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
         if let b = windowMeta?["bounds"] as? [String: Int] {
             logicalBounds = CGRect(x: b["x"] ?? 0, y: b["y"] ?? 0, width: b["width"] ?? 800, height: b["height"] ?? 600)
         }
+        // A zoom inside the window: only the part of this window under `region`, never the screen there.
+        var zoom: CGRect? = nil
+        if let reg = params["region"] as? [String: Any] {
+            let wanted = CGRect(x: reg["x"] as? Double ?? 0, y: reg["y"] as? Double ?? 0,
+                                width: reg["width"] as? Double ?? 0, height: reg["height"] as? Double ?? 0)
+            let inside = wanted.intersection(logicalBounds)
+            guard !inside.isNull, inside.width >= 4, inside.height >= 4 else {
+                return (nil, "The zoom is outside the window.")
+            }
+            zoom = inside
+        }
         if #available(macOS 14.0, *) {
             let sem = DispatchSemaphore(value: 0)
             SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, _ in
@@ -266,8 +277,14 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
                 let cfg = SCStreamConfiguration()
                 let scale = Double(filter.pointPixelScale)
                 scaleFactor = scale > 0 ? scale : 2.0
-                cfg.width = Int(scWin.frame.width * scaleFactor)
-                cfg.height = Int(scWin.frame.height * scaleFactor)
+                if let z = zoom {
+                    cfg.sourceRect = CGRect(x: z.minX - scWin.frame.minX, y: z.minY - scWin.frame.minY, width: z.width, height: z.height)
+                    cfg.width = Int(z.width * scaleFactor)
+                    cfg.height = Int(z.height * scaleFactor)
+                } else {
+                    cfg.width = Int(scWin.frame.width * scaleFactor)
+                    cfg.height = Int(scWin.frame.height * scaleFactor)
+                }
                 cfg.showsCursor = (params["includeCursor"] as? Bool) ?? false
                 let imgSem = DispatchSemaphore(value: 0)
                 SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { img, _ in
@@ -278,7 +295,10 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
             }
             _ = sem.wait(timeout: .now() + 6.0)
         }
-        if capturedImage == nil {
+        if capturedImage != nil, let z = zoom {
+            logicalBounds = z
+        } else if capturedImage == nil {
+            // The command-line fallback can only take the whole window; the bounds stay the window's.
             capturedImage = captureViaScreencaptureCli(windowId: widStr, region: nil)
         }
     } else {
@@ -332,8 +352,20 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
         }
     }
 
-    guard let raw = capturedImage else {
+    guard let captured = capturedImage else {
         return (nil, "Screen capture failed or timed out.")
+    }
+    // Password fields go before the image leaves the helper; when that cannot be done, nothing goes.
+    let maskPid = (windowMeta?["pid"] as? Int).map { pid_t($0) }
+    let raw: CGImage
+    switch secureFieldVerdict(pid: maskPid) {
+    case .hold(let reason):
+        return (nil, reason)
+    case .mask(let rects):
+        guard let masked = applySecureMask(captured, rects: rects, logical: logicalBounds) else {
+            return (nil, "Screenshot held: password fields could not be hidden.")
+        }
+        raw = masked
     }
     let resized = resizeCGImage(raw, maxWidth: maxW, maxHeight: maxH)
     guard let b64 = pngBase64(from: resized) else {
@@ -404,7 +436,7 @@ func inspectAxTree(pid: pid_t, maxDepth: Int, maxNodes: Int, filterRole: String?
         if depth > maxDepth { return }
         let role = axStringAttr(el, kAXRoleAttribute) ?? "Unknown"
         let title = axStringAttr(el, kAXTitleAttribute) ?? axStringAttr(el, kAXDescriptionAttribute) ?? axStringAttr(el, kAXPlaceholderValueAttribute)
-        let isSecure = role == "AXSecureTextField"
+        let isSecure = isSecureElement(el)
         let valuePreview = isSecure ? nil : axStringAttr(el, kAXValueAttribute).map { String($0.prefix(80)) }
         let actions = axActions(el)
         let focused = axBoolAttr(el, kAXFocusedAttribute) ?? false
@@ -450,9 +482,8 @@ func isFocusedElementSecure() -> Bool {
     let sys = AXUIElementCreateSystemWide()
     var focused: CFTypeRef?
     guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-          let el = focused else { return false }
-    let role = axStringAttr(el as! AXUIElement, kAXRoleAttribute)
-    return role == "AXSecureTextField"
+          let el = focused, CFGetTypeID(el) == AXUIElementGetTypeID() else { return false }
+    return isSecureElement(el as! AXUIElement)
 }
 
 func keyCodeFor(_ key: String) -> CGKeyCode? {
@@ -741,8 +772,7 @@ func handleRequest(_ req: RpcRequest) {
         }
         let action = params["action"] as? String ?? "press"
         if action == "set_value", let val = params["value"] as? String {
-            let role = axStringAttr(el, kAXRoleAttribute)
-            if role == "AXSecureTextField" {
+            if isSecureElement(el) {
                 respond(id: req.id, result: ["ok": false, "error": "Cannot type into secure password field"])
                 return
             }

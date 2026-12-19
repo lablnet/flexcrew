@@ -153,7 +153,7 @@ export default async function steering(t) {
     // Most groups run with it off (the harness turns it off at startup), so a message waits as before.
     await t.setLimits({ addToRunningTurn: true });
     await evaluate(`window.agentApi.setPermissionMode('act')`);
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo enter-step' } }, 'Done. Your Resend key question is answered at the end.'];
+    S.script = [SLOW_STEP, 'Done. Your Resend key question is answered at the end.'];
     from = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('set up the mailer')`);
     await waitFor(async () => (await state()).processing, 'The seventh turn did not start');
@@ -167,7 +167,7 @@ export default async function steering(t) {
     assert.ok(joined[0].includes('acknowledge it') && joined[0].includes('address it explicitly in your final reply'), 'The agent must be told to acknowledge the message and answer it before finishing');
     assert.equal(await countOf('how should I add the resend key?'), 1, 'It must be in the conversation once');
     // Alt+Enter is now the way to queue for later.
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo queue-step' } }, 'First done.', 'Second done.'];
+    S.script = [SLOW_STEP, 'First done.', 'Second done.'];
     void evaluate(`window.agentApi.sendMessage('first job')`);
     await waitFor(async () => (await state()).processing, 'The eighth turn did not start');
     await setComposer('second job, later');

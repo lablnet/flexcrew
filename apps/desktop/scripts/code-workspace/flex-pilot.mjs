@@ -10,17 +10,13 @@ import { join } from 'node:path';
  * core tests with a fake desktop bridge.
  */
 export default async function flexPilot(t) {
-  const { S, BrowserWindow, api, evaluate, ipcMain, sleep, step, waitFor } = t;
+  const { S, BrowserWindow, api, evaluate, ipcMain, runFromPalette, sleep, step, waitFor } = t;
   const barWindow = () => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes('flexPilotBar.html'));
   const inBar = (js) => barWindow().webContents.executeJavaScript(js);
   const bar = (method, ...args) => inBar(`window.flexPilotBarApi.${method}(...${JSON.stringify(args)})`);
 
   // The palette opens the bar: its own window, over the app.
-  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
-  await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
-  await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'Flex Pilot'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  await sleep(300);
-  assert.ok(await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"], button')].find(e => e.textContent.includes('Flex Pilot: do a task')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
+  assert.ok(await runFromPalette('Flex Pilot: do a task', 'Flex Pilot'), 'The palette lists Flex Pilot');
   await waitFor(async () => !!barWindow()?.isVisible(), 'The Flex Pilot bar did not open');
   await waitFor(async () => inBar(`!!document.querySelector('[aria-label="What should Flex Pilot do?"]')`), 'The bar did not draw');
 

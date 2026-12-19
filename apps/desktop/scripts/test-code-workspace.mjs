@@ -101,7 +101,9 @@ if (!process.versions.electron) {
   // would make what is on screen depend on where the test window happens to be.
   const steady = ['disable-renderer-backgrounding', 'disable-background-timer-throttling', 'disable-backgrounding-occluded-windows'];
   writeFileSync(entry, `const {app}=require('electron');${JSON.stringify(steady)}.forEach(s=>app.commandLine.appendSwitch(s));app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
-  const env = { ...process.env, FLEXCREW_HOME: home, FLEXCREW_TEST_ONLY: SELECTED.join(',') };
+  // The screen helper is a stand-in the skill-recorder group writes into this throwaway home (and
+  // nothing else, so no group reads the real screen); the app honours it only inside FLEXCREW_HOME.
+  const env = { ...process.env, FLEXCREW_HOME: home, FLEXCREW_TEST_ONLY: SELECTED.join(','), FLEXCREW_TEST_DESKTOP_HELPER: join(home, 'test-desktop-helper') };
   delete env.ELECTRON_RUN_AS_NODE;
   const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 900000 });
   rmSync(home, { recursive: true, force: true });
@@ -334,6 +336,14 @@ try {
     app.emit('open-url', { preventDefault() {} }, url);
     await sleep(150);
   };
+  /** Open the command palette (⌘K), type `query` and choose the entry whose text includes `label`, as a user does. */
+  const runFromPalette = async (label, query = label) => {
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
+    await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
+    await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ${JSON.stringify(query)}); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(300);
+    return evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"], button')].find(e => e.textContent.includes(${JSON.stringify(label)})); el?.click(); return !!el; })()`);
+  };
   const clickButton = text => evaluate(`(() => { const b = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
   const modeOf = async () => (await evaluate('window.agentApi.getState()')).permissionMode;
   const idle = () => waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end');
@@ -518,7 +528,7 @@ try {
   const t = {
     S, BrowserWindow, activity, api, captureScale, clickButton, clipboard, composer, desktop,
     desktopCapturer, dialogs, dockExists, openInPanel, dockKey, docked, endpoint, evaluate, gitRun,
-    hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
+    hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink, runFromPalette,
     planned, project, refused, requestHistories, requestModels, requestTools, say, setComposer, setDock, setLimits,
     shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,
     userPrompts, waitFor,

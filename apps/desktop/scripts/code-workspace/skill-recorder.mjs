@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The `skill-recorder` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function skillRecorder(t) {
-  const { BrowserWindow, api, clickButton, desktop, evaluate, home, nativeImage, shot, sideReplies, sleep, step, waitFor } = t;
-  // ---- Record a skill. The screen helper is replaced by a fake program (a script that speaks the helper's
-  // JSON-RPC), so what is "on screen" is under the test's control and no real screen is read. ---------
-  const helperDir = resolve(desktop, '../../native/desktop-control/bin', process.platform);
-  const helperPath = join(helperDir, process.platform === 'win32' ? 'flexcrew-desktop-helper.exe' : 'flexcrew-desktop-helper');
-  if (existsSync(helperPath)) { step('skill-recorder: skipped, a real screen helper is built here and is not replaced'); return; }
+  const { BrowserWindow, api, evaluate, home, runFromPalette, nativeImage, shot, sideReplies, sleep, step, waitFor } = t;
+  // ---- Record a skill. The screen helper is a stand-in (a script that speaks the helper's JSON-RPC),
+  // written into the test's own home where the harness points the app at it, so what is "on screen" is
+  // under the test's control, no real screen is read and nothing is written into the source tree.
+  const helperPath = process.env.FLEXCREW_TEST_DESKTOP_HELPER;
+  assert.ok(helperPath?.startsWith(home), 'The harness names a stand-in helper inside the test home');
   const focusFile = join(home, 'fake-focus.json');
   const png = nativeImage.createFromBitmap(Buffer.alloc(8 * 8 * 4, 200), { width: 8, height: 8 }).toPNG().toString('base64');
-  mkdirSync(helperDir, { recursive: true });
   writeFileSync(helperPath, `#!/usr/bin/env node
 const fs = require('fs');
 require('readline').createInterface({ input: process.stdin }).on('line', line => {
@@ -75,7 +74,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
     await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'Record a skill'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     await sleep(300);
-    assert.ok(await clickButton('Record a skill…') || await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"]')].find(e => e.textContent.includes('Record a skill')); el?.click(); return !!el; })()`), 'The palette lists Record a skill');
+    assert.ok(await runFromPalette('Record a skill'), 'The palette lists Record a skill');
     await waitFor(async () => evaluate(`!!document.querySelector('[aria-label="Record a skill"]')`), 'The Record a skill dialog did not open');
     await waitFor(async () => evaluate(`document.body.innerText.includes('Start recording')`), 'The dialog offers Start recording');
     await shot('skill-recorder-dialog');

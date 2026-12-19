@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app } from 'electron';
+import { nativeHelperPath } from './helperPath.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -13,11 +14,13 @@ interface PendingRpc {
 }
 
 export function resolveNativeHelperPath(): string {
-  const exe = process.platform === 'win32' ? 'flexcrew-desktop-helper.exe' : 'flexcrew-desktop-helper';
-  if (app.isPackaged) {
-    return join(process.resourcesPath, 'native-bin', process.platform, exe);
-  }
-  return join(__dirname, '../../../../native/desktop-control/bin', process.platform, exe);
+  return nativeHelperPath({
+    packaged: app.isPackaged,
+    platform: process.platform,
+    resourcesPath: process.resourcesPath,
+    devBinDir: join(__dirname, '../../../../native/desktop-control/bin'),
+    env: process.env,
+  });
 }
 
 export class NativeHelperClient {

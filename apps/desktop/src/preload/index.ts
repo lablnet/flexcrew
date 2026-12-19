@@ -589,7 +589,7 @@ const agentApi = {
   },
   besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
   besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
-  besideSteer: (name: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text),
+  besideSteer: (name: string, id: string, text: string, attachments?: MessageAttachment[]): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text, attachments),
   besideWithdrawSteer: (name: string, id: string): Promise<boolean> => ipcRenderer.invoke('beside:withdraw-steer', name, id),
   besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
@@ -627,7 +627,17 @@ const agentApi = {
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
   mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
   setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
-  steerMessage: (sessionName: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text),
+  chatPullRequestsAll: () => ipcRenderer.invoke('chat-pull-requests:all'),
+  linkChatPullRequest: (sessionName: string, text: string) => ipcRenderer.invoke('chat-pull-requests:link', sessionName, text),
+  unlinkChatPullRequest: (sessionName: string, url: string) => ipcRenderer.invoke('chat-pull-requests:unlink', sessionName, url),
+  openChatPullRequest: (sessionName: string, url: string) => ipcRenderer.invoke('chat-pull-requests:open', sessionName, url),
+  refreshChatPullRequests: (sessionName: string) => ipcRenderer.invoke('chat-pull-requests:refresh', sessionName),
+  onChatPullRequestsChanged: (cb: (event: { sessionName: string; pullRequests: unknown[] }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; pullRequests: unknown[] }) => cb(event);
+    ipcRenderer.on('chat-list:pull-requests', sub);
+    return () => ipcRenderer.removeListener('chat-list:pull-requests', sub);
+  },
+  steerMessage: (sessionName: string, id: string, text: string, attachments?: MessageAttachment[]): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text, attachments),
   withdrawSteer: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('agent:withdraw-steer', sessionName, id),
   onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => {
     const sub = (_: unknown, event: { sessionName: string; ids: string[] }) => cb(event);

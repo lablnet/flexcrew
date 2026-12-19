@@ -41,25 +41,51 @@ function fakeController(opts: { refuse?: string } = {}) {
 }
 
 describe('the Flex Pilot host', () => {
-  it('passes on only the known fields of a start request', () => {
+  it('passes on only the known fields of a start request', async () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never);
-    host.start({ task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast', owner: 'chat-1', limits: { maxTurns: 999 } });
+    await host.start({ task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast', owner: 'chat-1', limits: { maxTurns: 999 } });
     expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast' }]]);
   });
 
-  it('uses the speed from Settings when the request names none', () => {
+  it('uses the speed from Settings when the request names none', async () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never, { pace: () => 'deliberate' });
-    host.start({ task: 'open mail', mode: 'background', app: null });
+    await host.start({ task: 'open mail', mode: 'background', app: null });
     expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: null, driveConsent: undefined, pace: 'deliberate' }]]);
   });
 
-  it('refuses a request that is not an object', () => {
+  it('refuses a request that is not an object', async () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never);
-    for (const bad of [null, 'open mail', 7, ['open mail']]) expect(host.start(bad)).toEqual({ started: false, reason: 'invalid request' });
+    for (const bad of [null, 'open mail', 7, ['open mail']]) expect(await host.start(bad)).toEqual({ started: false, reason: 'invalid request' });
     expect(fake.calls).toEqual([]);
+  });
+
+  it('asks whether spoken words were meant for Flex Pilot before starting them, and never about typed ones', async () => {
+    const fake = fakeController();
+    const asked: string[] = [];
+    const host = createFlexPilotHost(fake.controller as never, {
+      spokenProblem: async (text) => (asked.push(text), text.includes('call you') ? 'not meant for Flex Pilot' : null),
+    });
+    expect(await host.start({ task: 'I will call you back', mode: 'background', spoken: true })).toEqual({ started: false, reason: 'not meant for Flex Pilot' });
+    expect(fake.calls).toEqual([]);
+    expect(await host.start({ task: ' open mail ', mode: 'background', spoken: true })).toMatchObject({ started: true });
+    // Typed, or `spoken` anything but true: no question.
+    await host.stop();
+    await host.start({ task: 'I will call you back', mode: 'background' });
+    await host.stop();
+    await host.start({ task: 'I will call you back', mode: 'background', spoken: 'yes' });
+    expect(asked).toEqual(['I will call you back', 'open mail']);
+    expect(fake.calls.filter((c) => c[0] === 'start')).toHaveLength(3);
+  });
+
+  it('asks nothing about a request that cannot start anyway', async () => {
+    const asked: string[] = [];
+    const host = createFlexPilotHost(fakeController().controller as never, { spokenProblem: async (text) => (asked.push(text), null) });
+    expect(await host.start({ task: ' ', mode: 'background', spoken: true })).toMatchObject({ started: false });
+    expect(await host.start({ task: 'go', mode: 'drive', spoken: true })).toMatchObject({ started: false });
+    expect(asked).toEqual([]);
   });
 
   it('passes on added words only with a host-sized string id', () => {
@@ -130,7 +156,7 @@ describe('the Flex Pilot host', () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never);
     // A run started in the app goes on when a call ends.
-    host.start({ task: 'from the app', mode: 'background' });
+    await host.start({ task: 'from the app', mode: 'background' });
     await host.callEnded();
     expect(fake.calls.filter((c) => c[0] === 'stop')).toEqual([]);
     await host.stop();

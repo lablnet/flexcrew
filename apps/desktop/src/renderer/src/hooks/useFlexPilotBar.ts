@@ -58,12 +58,12 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
 
   const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (spoken = false) => {
     const problem = formProblem(form);
     if (problem) return setError(problem);
     setError(null);
     try {
-      const result = await api.start(requestFromForm(form));
+      const result = await api.start({ ...requestFromForm(form), ...(spoken ? { spoken: true } : {}) });
       if (!result.started) {
         // A refused spoken task leaves nothing to answer aloud.
         speakNext.current = false;
@@ -172,7 +172,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     if (!spokenTaskReady({ heard: heard.current, listening: dictation.listening, transcribing: dictation.strip.transcribing, running, problem })) return;
     heard.current = false;
     speakNext.current = true;
-    void start();
+    void start(true);
   }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
 
   return {

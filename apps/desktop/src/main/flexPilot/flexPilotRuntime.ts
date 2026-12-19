@@ -7,6 +7,8 @@ import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilot
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
+import { StructuredDecider } from '@flexcrew/core/services/flexPilot/decide/structuredDecider.js';
 import { lumaGrid, type LumaGrid } from '@flexcrew/core/services/desktopControl/frameChange.js';
 import type { DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
@@ -154,6 +156,11 @@ export const flexPilot = createFlexPilotHost(controller, {
   notes: pilotNotes,
   probe: probeReadiness,
   pace: () => desktopSettings.store.read().preferences.flexPilotPace,
+  // A text question to Flex Pilot's own model; without a model the run is refused anyway.
+  spokenProblem: async (text) => {
+    const model = pilotChecker();
+    return model ? spokenRequestProblem(new StructuredDecider(model), text) : null;
+  },
 });
 
 /** Reading the app in front, for a bar opened from another app. */

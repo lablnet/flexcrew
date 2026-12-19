@@ -20,7 +20,8 @@ export type FlexPilotWindowRequest = { action: 'open-settings' } | { action: 'co
  */
 export interface FlexPilotBarApi {
   state: () => Promise<PilotView | null>;
-  start: (request: { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean }) => Promise<PilotStartResult>;
+  /** `spoken`: the user said the task; it is checked as meant for Flex Pilot before it starts. */
+  start: (request: { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean; spoken?: boolean }) => Promise<PilotStartResult>;
   stop: () => Promise<void>;
   /** `early`: a yes the moment the question appeared, ignored; the question stays open. */
   answer: (id: string, approved: boolean) => Promise<'accepted' | 'early' | 'stale' | 'unknown' | 'invalid'>;

@@ -8,6 +8,7 @@
 
 import type { PilotController, PilotStartRequest, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { pilotReadiness, type PilotReadiness, type PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
+import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
@@ -45,11 +46,14 @@ export interface FlexPilotHostParts {
   probe?: () => Promise<PilotReadinessInput>;
   /** The speed chosen in Settings, for a run that names none. */
   pace?: () => PilotPace;
+  /** Why spoken words should not start a task (not meant for Flex Pilot), or null; absent: never asked. */
+  spokenProblem?: (text: string) => Promise<string | null>;
 }
 
 export interface FlexPilotHost {
   state(): PilotView | null;
-  start(request: unknown): PilotStartResult;
+  /** A task from the bar; `spoken: true` when the user said it, so it is first checked as meant for Flex Pilot. */
+  start(request: unknown): Promise<PilotStartResult>;
   stop(): Promise<void>;
   answer(id: unknown, approved: unknown): FlexPilotAnswerResult;
   /** The user's pointer or focus is on question `id` (true) or left it (false): its countdown stands still meanwhile. */
@@ -100,11 +104,19 @@ export function createFlexPilotHost(
   let callRun: string | null = null;
   return {
     state: () => controller.view(),
-    start(request) {
+    async start(request) {
       if (typeof request !== 'object' || request === null || Array.isArray(request)) return { started: false, reason: 'invalid request' };
       // Only the known fields travel on: nothing else from the window reaches the run.
-      const { task, mode, app, driveConsent, pace } = request as Record<string, unknown>;
-      return controller.start({ task, mode, app, driveConsent, pace: pace ?? parts.pace?.() } as PilotStartRequest);
+      const { task, mode, app, driveConsent, pace, spoken } = request as Record<string, unknown>;
+      const start = { task, mode, app, driveConsent, pace: pace ?? parts.pace?.() } as PilotStartRequest;
+      // Checked first, so a refused request costs no model call; only a real `true` counts as spoken.
+      const problem = startRequestProblem(start);
+      if (problem) return { started: false, reason: problem };
+      if (spoken === true && parts.spokenProblem) {
+        const unmeant = await parts.spokenProblem(start.task.trim());
+        if (unmeant) return { started: false, reason: unmeant };
+      }
+      return controller.start(start);
     },
     stop: () => controller.stop(),
     answer(id, approved) {

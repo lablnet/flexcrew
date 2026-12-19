@@ -30,6 +30,7 @@ export * from './safety/safetyGate.js';
 export * from './safety/confirmations.js';
 export * from './session/pilotSession.js';
 export * from './session/startRequest.js';
+export * from './session/spokenRequest.js';
 export * from './session/pilotPresence.js';
 export * from './planner/planRunner.js';
 export * from './grammar/draw.js';

@@ -1,5 +1,6 @@
 import type { DesktopPreferences } from '../../settings/preferences.js';
 import type { ProviderId } from '../../settings/types.js';
+import type { OfflineWhisperModelId } from '../offlineModels.js';
 
 /**
  * Ports the host-side voice services depend on. A host (the Electron main process today, a web
@@ -46,7 +47,7 @@ export interface VoiceSettingsPort {
 export interface OfflineSpeechEngine {
   isKokoroInstalled(): boolean;
   synthesize(text: string, voice: string | undefined, speed: number): Promise<{ audioBase64?: string; mimeType?: string }>;
-  transcribe(wavBytes: Buffer, modelId: 'whisper-tiny' | 'whisper-base', language?: string): Promise<string>;
+  transcribe(wavBytes: Buffer, modelId: OfflineWhisperModelId, language?: string): Promise<string>;
 }
 
 /** What every host-side voice service is given. */

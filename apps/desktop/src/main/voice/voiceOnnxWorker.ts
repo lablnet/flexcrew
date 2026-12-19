@@ -1,7 +1,7 @@
 import { env, pipeline } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
 import { mapVoicePresetToKokoro } from '@flexcrew/core/services/voice/kokoroVoices.js';
-import { getOfflineVoiceModelSpec, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
+import { getOfflineVoiceModelSpec, type OfflineVoiceModelId, type OfflineWhisperModelId } from '@flexcrew/core/services/voice/offlineModels.js';
 // Imported by file, not the server barrel, so the worker bundle stays limited to the codec.
 import { decodeWavToMono16k, encodeFloat32ToWav } from '@flexcrew/core/services/voice/server/offline/wavCodec.js';
 import { VOICE_MODELS_DIR_ENV } from './voiceWorkerEnv.js';
@@ -24,7 +24,7 @@ installPrivateNodeBoundary();
 interface WorkerTranscribeMsg {
   id: string;
   type: 'transcribe';
-  modelId: 'whisper-tiny' | 'whisper-base';
+  modelId: OfflineWhisperModelId;
   wavBase64: string;
   language?: string;
 }
@@ -65,7 +65,7 @@ function post(payload: Record<string, unknown>): void {
   port?.postMessage(payload);
 }
 
-async function ensureAsrPipeline(modelId: 'whisper-tiny' | 'whisper-base'): Promise<AsrPipeline> {
+async function ensureAsrPipeline(modelId: OfflineWhisperModelId): Promise<AsrPipeline> {
   const cached = asrCache.get(modelId);
   if (cached) return cached;
   const spec = getOfflineVoiceModelSpec(modelId);

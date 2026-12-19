@@ -5,6 +5,7 @@ import { privacyPreferencesSchema } from '../privacy/policy.js';
 import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
 import { loopbackUrlProblem } from '../voice/loopbackUrl.js';
+import { OFFLINE_WHISPER_MODEL_IDS } from '../voice/offlineModels.js';
 import { CONFIRM_COUNTDOWN_SECONDS } from '../flexPilot/safety/countdown.js';
 import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
 import { vmProviderSchema, vmImageSchema, vmInstanceSchema, vmEnvironmentSchema } from '../../execution/vmConfiguration.js';
@@ -134,7 +135,7 @@ export const preferencesSchema = z.object({
   voicePinnedProvider: z.enum(['openai', 'google']).default('openai'),
   voiceRealtimeModel: z.string().trim().refine(value => value === '' || REALTIME_MODEL_PATTERN.test(value), { message: 'Enter a model ID using letters, digits, dot, dash, underscore or colon.' }).default(''),
   voiceTtsBackend: z.enum(['auto', 'local', 'openai', 'compatible', 'system']).default('auto'),
-  voiceOfflineSttModel: z.enum(['whisper-tiny', 'whisper-base']).default('whisper-tiny'),
+  voiceOfflineSttModel: z.enum(OFFLINE_WHISPER_MODEL_IDS).default('whisper-tiny'),
   voicePreset: z.string().max(64).default('alloy'),
   voicePushToTalkKey: acceleratorSchema('Alt+Space', true),
   voiceInputDeviceId: z.string().max(256).default(''),

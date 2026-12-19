@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { getFlexCrewHome } from '../../../../paths/flexcrewPaths.js';
 import {
   getOfflineVoiceModelSpec,
+  OFFLINE_WHISPER_MODEL_IDS,
   type OfflineVoiceModelId,
+  type OfflineWhisperModelId,
   type OfflineVoiceModelSpec,
 } from '../../offlineModels.js';
 
@@ -95,13 +97,10 @@ export function writeInstalledMarker(spec: OfflineVoiceModelSpec): void {
   }
 }
 
-export function getInstalledWhisperModel(
-  preferred?: 'whisper-tiny' | 'whisper-base'
-): 'whisper-tiny' | 'whisper-base' | null {
+/** The chosen offline Whisper model when installed, else the most accurate one installed, else null. */
+export function getInstalledWhisperModel(preferred?: OfflineWhisperModelId): OfflineWhisperModelId | null {
   if (preferred && isOfflineModelInstalled(preferred)) return preferred;
-  if (isOfflineModelInstalled('whisper-base')) return 'whisper-base';
-  if (isOfflineModelInstalled('whisper-tiny')) return 'whisper-tiny';
-  return null;
+  return [...OFFLINE_WHISPER_MODEL_IDS].reverse().find((id) => isOfflineModelInstalled(id)) ?? null;
 }
 
 export function isKokoroModelInstalled(): boolean {

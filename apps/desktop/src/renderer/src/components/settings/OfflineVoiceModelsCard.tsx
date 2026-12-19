@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
 import { formatByteSize } from '@flexcrew/core/utils/byteSize.js';
-import { type OfflineModelsSnapshot, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
+import { isOfflineWhisperModelId, type OfflineModelsSnapshot, type OfflineVoiceModelId, type OfflineWhisperModelId } from '@flexcrew/core/services/voice/offlineModels.js';
 
 interface OfflineVoiceModelsCardProps {
   snapshot: OfflineModelsSnapshot | null;
-  selectedOfflineStt: 'whisper-tiny' | 'whisper-base';
+  selectedOfflineStt: OfflineWhisperModelId;
   disabled?: boolean;
-  onSelectOfflineStt: (id: 'whisper-tiny' | 'whisper-base') => void;
+  onSelectOfflineStt: (id: OfflineWhisperModelId) => void;
   onDownload: (id: OfflineVoiceModelId) => void;
   onCancel: (id: OfflineVoiceModelId) => void;
   onDelete: (id: OfflineVoiceModelId) => void;
@@ -133,7 +133,7 @@ export function OfflineVoiceModelsCard({
                         <button
                           type="button"
                           disabled={disabled}
-                          onClick={() => onSelectOfflineStt(spec.id as 'whisper-tiny' | 'whisper-base')}
+                          onClick={() => isOfflineWhisperModelId(spec.id) && onSelectOfflineStt(spec.id)}
                           className={cn(
                             'rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition',
                             isActiveStt

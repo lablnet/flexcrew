@@ -10,6 +10,7 @@ import {
   type OfflineModelDownloadStatus,
   type OfflineModelsSnapshot,
   type OfflineVoiceModelId,
+  type OfflineWhisperModelId,
   type OfflineVoiceModelState,
 } from '@flexcrew/core/services/voice/offlineModels.js';
 import {
@@ -74,7 +75,7 @@ class VoiceOnnxManager {
     return isOfflineModelInstalled(modelId);
   }
 
-  getInstalledWhisperModel(preferred?: 'whisper-tiny' | 'whisper-base'): 'whisper-tiny' | 'whisper-base' | null {
+  getInstalledWhisperModel(preferred?: OfflineWhisperModelId): OfflineWhisperModelId | null {
     return getInstalledWhisperModel(preferred);
   }
 
@@ -259,7 +260,7 @@ class VoiceOnnxManager {
   }
 
   /** Run offline Whisper ONNX transcription inside the isolated utilityProcess worker. */
-  async transcribe(wavBytes: Buffer, modelId: 'whisper-tiny' | 'whisper-base', language?: string): Promise<string> {
+  async transcribe(wavBytes: Buffer, modelId: OfflineWhisperModelId, language?: string): Promise<string> {
     if (!this.isInstalled(modelId)) throw new Error(`Offline Whisper model (${modelId}) is not downloaded yet.`);
     const res = await this.callWorker<{ text: string }>(
       { type: 'transcribe', modelId, wavBase64: wavBytes.toString('base64'), language },

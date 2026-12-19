@@ -5,7 +5,14 @@ import { formatByteSize } from '../../utils/byteSize.js';
  * `$FLEXCREW_HOME/models/voice/`.
  */
 
-export type OfflineVoiceModelId = 'whisper-tiny' | 'whisper-base' | 'kokoro-tts';
+/** The offline speech-to-text models, smallest first. */
+export const OFFLINE_WHISPER_MODEL_IDS = ['whisper-tiny', 'whisper-base', 'whisper-small', 'whisper-large-v3-turbo'] as const;
+export type OfflineWhisperModelId = (typeof OFFLINE_WHISPER_MODEL_IDS)[number];
+export type OfflineVoiceModelId = OfflineWhisperModelId | 'kokoro-tts';
+
+export function isOfflineWhisperModelId(id: unknown): id is OfflineWhisperModelId {
+  return typeof id === 'string' && (OFFLINE_WHISPER_MODEL_IDS as readonly string[]).includes(id);
+}
 
 /** One file the runtime loads from a pinned model revision, with its expected digest. */
 export interface OfflineModelFile {
@@ -182,6 +189,50 @@ export const OFFLINE_VOICE_MODELS: readonly OfflineVoiceModelSpec[] = Object.fre
     ],
   }),
   defineModel({
+    id: 'whisper-small',
+    kind: 'stt',
+    name: 'Whisper Small (Accurate Offline STT)',
+    taglineBase: 'Clearly better on accents and other languages, still quick on most computers',
+    whatItDownloads:
+      'Quantized OpenAI Whisper Small ONNX encoder, decoder, and tokenizer weights. More accurate than Base for accents, names and languages other than English; transcription takes a little longer.',
+    repoId: 'onnx-community/whisper-small',
+    revision: '36050c46d777d46dc4b5f43f6d90574fc38f8732',
+    sourceUrl: 'https://huggingface.co/onnx-community/whisper-small',
+    license: 'MIT',
+    dtype: 'q8',
+    files: [
+      { path: 'config.json', bytes: 2227, sha256: '457854d452f17661e197d74aee12b8e74fb75ba30ebfaa7426d0d61ea1e08a18' },
+      { path: 'generation_config.json', bytes: 3893, sha256: 'f538b28220c6a6d6f1af1458d4141cacb4ef4963df3de98a19490440c412ddf0' },
+      { path: 'preprocessor_config.json', bytes: 339, sha256: 'a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d' },
+      { path: 'tokenizer.json', bytes: 2480466, sha256: '27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566' },
+      { path: 'tokenizer_config.json', bytes: 282683, sha256: '2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce' },
+      { path: 'onnx/encoder_model_quantized.onnx', bytes: 92326160, sha256: 'a43a83f3c5361cd591cfa7c36f14b43cf7cb22f47a415cc14a8d557be800fa92' },
+      { path: 'onnx/decoder_model_merged_quantized.onnx', bytes: 156750845, sha256: 'ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9' },
+    ],
+  }),
+  defineModel({
+    id: 'whisper-large-v3-turbo',
+    kind: 'stt',
+    name: 'Whisper Large v3 Turbo (Most Accurate Offline STT)',
+    taglineBase: 'Close to cloud accuracy; needs a fast computer and about 2 GB of memory',
+    whatItDownloads:
+      'Quantized OpenAI Whisper Large v3 Turbo ONNX encoder, decoder, and tokenizer weights. The most accurate offline option, in many languages; it is a large download and noticeably slower on older computers.',
+    repoId: 'onnx-community/whisper-large-v3-turbo',
+    revision: '360ebcde2559d60bb474678be3c1de9ef347d01a',
+    sourceUrl: 'https://huggingface.co/onnx-community/whisper-large-v3-turbo',
+    license: 'MIT',
+    dtype: 'q8',
+    files: [
+      { path: 'config.json', bytes: 1332, sha256: '35cd83669f75bc2867f3b3a4461850392d5e308cd6ea951c3700539883c28df1' },
+      { path: 'generation_config.json', bytes: 3897, sha256: '16f95291d2f47c944d3c2b19390bba7965666555c1ea2a0bdc850d1fab45612f' },
+      { path: 'preprocessor_config.json', bytes: 340, sha256: '7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711' },
+      { path: 'tokenizer.json', bytes: 2480617, sha256: '6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca' },
+      { path: 'tokenizer_config.json', bytes: 282843, sha256: '844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389' },
+      { path: 'onnx/encoder_model_quantized.onnx', bytes: 644822195, sha256: 'd2f853dc3254fdc0079f55dd4433ea716ac98ec5574d3b475f288f2a77cebba9' },
+      { path: 'onnx/decoder_model_merged_quantized.onnx', bytes: 439936716, sha256: '61481bd3be3a445d5a4b9070e8f8b2c6cc4fbbbbdc9f0e7ed048a132b8b84e0d' },
+    ],
+  }),
+  defineModel({
     id: 'kokoro-tts',
     kind: 'tts',
     name: 'Kokoro 82M (Natural Offline Voice)',
@@ -204,4 +255,9 @@ export const OFFLINE_VOICE_MODELS: readonly OfflineVoiceModelSpec[] = Object.fre
 
 export function getOfflineVoiceModelSpec(id: string): OfflineVoiceModelSpec | undefined {
   return OFFLINE_VOICE_MODELS.find((m) => m.id === id);
+}
+
+/** A model's name without its explanation in brackets ("Whisper Small"). */
+export function offlineModelShortName(spec: Pick<OfflineVoiceModelSpec, 'name'>): string {
+  return spec.name.replace(/\s*\(.*\)\s*$/, '');
 }

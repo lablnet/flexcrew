@@ -16,6 +16,11 @@ export default async function voiceSettingsGroup(t) {
   await waitFor(async () => evaluate(`!!document.getElementById('setting-voiceDictationBackend')`), 'Voice settings did not open');
   const before = await evaluate('window.agentApi.getSettings()');
 
+  // The offline models: all four Whisper sizes are offered, pinned like the others.
+  await waitFor(async () => evaluate(`['Whisper Tiny', 'Whisper Base', 'Whisper Small', 'Whisper Large v3 Turbo'].every((name) => document.body.textContent.includes(name))`), 'Settings lists the four offline Whisper models');
+  const offline = await evaluate('window.agentApi.getOfflineVoiceModels ? window.agentApi.getOfflineVoiceModels() : null');
+  if (offline) assert.deepEqual(offline.models.filter((m) => m.spec.kind === 'stt').map((m) => m.spec.id), ['whisper-tiny', 'whisper-base', 'whisper-small', 'whisper-large-v3-turbo']);
+
   // A Whisper server on this computer: only a loopback address is accepted.
   await choose('whisper-server');
   await waitFor(async () => evaluate(`!!document.getElementById('setting-voiceWhisperServerUrl')`), 'The address field shows for the speech server');
@@ -48,5 +53,5 @@ export default async function voiceSettingsGroup(t) {
   await evaluate(`(async () => { const s = await window.agentApi.getSettings(); await window.agentApi.savePreferences({ ...s.preferences, voiceDictationBackend: ${JSON.stringify(before.preferences.voiceDictationBackend)}, voiceWhisperServerUrl: ${JSON.stringify(before.preferences.voiceWhisperServerUrl ?? '')}, removeGroqSpeechKey: true, revision: s.revision }); return true; })()`);
   assert.equal((await evaluate('window.agentApi.getSettings()')).hasGroqSpeechKey, false, 'The key is removed again');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  step('voice-settings: a speech server on this computer takes only a loopback address (in the page and in the host); Groq needs a key, which is saved by the host, emptied from the field and never returned to the window');
+  step('voice-settings: the four offline Whisper models are listed; a speech server on this computer takes only a loopback address (in the page and in the host); Groq needs a key, which is saved by the host, emptied from the field and never returned to the window');
 }

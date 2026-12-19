@@ -50,7 +50,7 @@ On speakers, the microphone **pauses while FlexCrew talks**, so it can't hear it
 
 Optional downloads in **Settings → Voice → Offline voice**:
 
-- **Whisper Tiny / Base**: speech-to-text (Tiny is faster, Base more accurate).
+- **Whisper Tiny, Base, Small and Large v3 Turbo**: speech-to-text, from fastest to most accurate. Tiny (about 45 MB) and Base (about 80 MB) suit any computer; Small (about 250 MB) is clearly better with accents and other languages; Large v3 Turbo (about 1.1 GB, needs roughly 2 GB of memory) comes closest to the cloud services but is slower on older computers. Choose the one in use with **Use this one**; if it is not downloaded, the most accurate downloaded model is used.
 - **Kokoro**: a natural-sounding voice for replies.
 
 After the one-time download, speech is processed on your computer and never uploaded. Models are pinned to a fixed revision and every file is checked (SHA-256 and size) before it is used; they are stored under `$FLEXCREW_HOME/models/voice/` (default `~/.flexcrew/models/voice/`). Models downloaded by builds before this check show as **not installed** and need to be downloaded once more.

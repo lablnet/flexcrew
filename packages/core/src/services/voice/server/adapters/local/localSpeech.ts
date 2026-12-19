@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { getFlexCrewHome } from '../../../../../paths/flexcrewPaths.js';
 import type { LocalSttStatus, LocalTtsStatus } from '../../../types.js';
+import { getOfflineVoiceModelSpec, offlineModelShortName, type OfflineWhisperModelId } from '../../../offlineModels.js';
 import {
   getInstalledWhisperModel,
   getOfflineModelInstallDir,
@@ -159,13 +160,13 @@ function findNativeSpeechHelper(): string | null {
  * Inspect available offline speech-to-text backends without making any network requests.
  * Priority: downloaded ONNX Whisper worker -> local whisper-cli -> OS native helper (macOS/Windows/Linux) -> whisper CLI.
  */
-export function getLocalSttStatus(preferredOnnx?: 'whisper-tiny' | 'whisper-base'): LocalSttStatus {
+export function getLocalSttStatus(preferredOnnx?: OfflineWhisperModelId): LocalSttStatus {
   const installedOnnx = getInstalledWhisperModel(preferredOnnx);
   if (installedOnnx) {
     return {
       available: true,
       engine: 'onnx-whisper',
-      label: installedOnnx === 'whisper-base' ? 'Offline Whisper Base (ONNX)' : 'Offline Whisper Tiny (ONNX)',
+      label: `Offline ${offlineModelShortName(getOfflineVoiceModelSpec(installedOnnx)!)} (ONNX)`,
       detail: `Running locally in background ONNX worker (${getOfflineModelInstallDir(installedOnnx)})`,
     };
   }
@@ -253,7 +254,7 @@ export async function transcribeLocally(
   offline: OfflineSpeechEngine | null,
   wavBytes: Buffer,
   language?: string,
-  preferredOnnx?: 'whisper-tiny' | 'whisper-base'
+  preferredOnnx?: OfflineWhisperModelId
 ): Promise<string> {
   const status = getLocalSttStatus(preferredOnnx);
   if (!status.available) {

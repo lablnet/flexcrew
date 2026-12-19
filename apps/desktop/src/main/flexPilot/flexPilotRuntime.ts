@@ -16,6 +16,7 @@ import { FlaggedStepsFile } from '@flexcrew/core/services/flexPilot/desktop/flag
 import type { PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
+import { isFixTarget, MAC_PRIVACY_PAGES } from '@flexcrew/core/services/flexPilot/session/welcome.js';
 import { StructuredDecider } from '@flexcrew/core/services/flexPilot/decide/structuredDecider.js';
 import { lumaGrid, type LumaGrid } from '@flexcrew/core/services/desktopControl/frameChange.js';
 import type { DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.js';
@@ -215,6 +216,18 @@ export function toggleFlexPilotBar(anchor: Rect | null): Promise<void> {
 /** Open the bar from inside FlexCrew (the palette, the Crew): it works on the whole screen. */
 export function showFlexPilotBar(options: { aimAtScreen?: boolean } = {}): Promise<void> {
   return flexPilotBar.show(options.aimAtScreen ? { summon: { app: null, listen: false } } : {});
+}
+
+/** What the bar's first-run introduction needs to say. */
+export function flexPilotWelcomeFacts(): { platform: string; memoryOn: boolean } {
+  return { platform: process.platform, memoryOn: memoryOn() };
+}
+
+/** Open the macOS privacy page for a permission Flex Pilot needs; only the fixed pages, only on macOS. */
+export function openFlexPilotPrivacyPage(target: unknown): boolean {
+  if (process.platform !== 'darwin' || !isFixTarget(target) || target === 'flex-pilot-settings') return false;
+  void shell.openExternal(MAC_PRIVACY_PAGES[target]);
+  return true;
 }
 
 /** Longest text the bar may put on the clipboard. */

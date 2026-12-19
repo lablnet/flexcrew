@@ -30,17 +30,21 @@ export interface ReadinessItem {
 export interface PilotReadiness {
   ready: boolean;
   items: ReadinessItem[];
+  /** The model screenshots and tasks are sent to, when one that can see is set up. */
+  recipient: string | null;
 }
 
 function permissionItem(id: 'screen' | 'accessibility', state: Permission | undefined, platform: PilotReadinessInput['platform']): ReadinessItem {
   const name = id === 'screen' ? 'Screen Recording' : 'Accessibility';
   const ok = state === 'granted' || state === 'unsupported';
   const where = platform === 'darwin' ? ` in System Settings › Privacy & Security › ${name}` : '';
+  // macOS applies a new Screen Recording permission only to an app started after it was given.
+  const then = id === 'screen' && platform === 'darwin' ? 'then quit and reopen FlexCrew' : 'then check again';
   return {
     id,
     ok,
     label: ok ? `${name} is allowed` : `${name} is not allowed yet`,
-    ...(ok ? {} : { fix: `Allow FlexCrew${where}, then check again.` }),
+    ...(ok ? {} : { fix: `Allow FlexCrew${where}, ${then}.` }),
   };
 }
 
@@ -60,5 +64,5 @@ export function pilotReadiness(input: PilotReadinessInput): PilotReadiness {
   if (!input.model) items.push({ id: 'model', ok: false, label: 'No model yet', fix: 'Set up a model provider in Settings, or choose one in Settings › Flex Pilot.' });
   else if (!input.model.vision) items.push({ id: 'model', ok: false, label: `${input.model.name} cannot see the screen`, fix: 'Choose a model that can see images in Settings › Flex Pilot.' });
   else items.push({ id: 'model', ok: true, label: `Plans with ${input.model.name}` });
-  return { ready: items.every((item) => item.ok), items };
+  return { ready: items.every((item) => item.ok), items, recipient: input.model?.vision ? input.model.name : null };
 }

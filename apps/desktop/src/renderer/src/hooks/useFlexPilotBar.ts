@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
+import { PRACTICE_TASK, welcomeView } from '@flexcrew/core/services/flexPilot/session/welcome.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import type { PilotRoutine } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
@@ -16,6 +17,8 @@ import { isMacPlatform } from '../lib/shortcuts/accelerator.js';
 const SUMMON_LISTEN_DELAY_MS = 250;
 /** The bar's microphone mute, kept between openings: muted, the bar never listens. */
 const micMuted = createPersistedFlag('flexcrew.flexPilot.micMuted.v1', false);
+/** The first-run introduction was dismissed; it can be shown again from the footer. */
+const welcomed = createPersistedFlag('flexcrew.flexPilot.welcomed.v1', false);
 const MAC = isMacPlatform();
 
 /**
@@ -38,6 +41,16 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     void api.readiness().then(setReadiness).catch(() => undefined);
   }, [api]);
   useEffect(checkReadiness, [checkReadiness]);
+
+  // The first-run introduction: what it does, where screenshots go, what is missing, and practice.
+  const introduced = useSyncExternalStore(welcomed.subscribe, welcomed.get);
+  const [facts, setFacts] = useState<{ platform: string; memoryOn: boolean }>({ platform: 'darwin', memoryOn: false });
+  useEffect(() => {
+    void api.welcomeFacts().then(setFacts).catch(() => undefined);
+  }, [api]);
+  const openFix = useCallback((target: string) => {
+    void api.openFix(target).catch(() => undefined);
+  }, [api]);
 
   // Past runs: read when the bar starts and again when a run ends.
   const [records, setRecords] = useState<PilotRunRecord[]>([]);
@@ -105,6 +118,16 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     }
   }, [api, form, change, checkReadiness]);
   const start = useCallback((spoken = false) => begin(spoken), [begin]);
+  // Practice only plans (Plan only), on the whole screen: nothing is clicked or typed.
+  const practice = useCallback(async () => {
+    setError(null);
+    try {
+      const result = await api.start({ task: PRACTICE_TASK, mode: 'dry-run', app: null });
+      if (!result.started) setError(result.reason);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'Flex Pilot could not start.'));
+    }
+  }, [api]);
   const runRoutine = useCallback((name: string) => begin(false, routineTask(name)), [begin]);
 
   // Saving the finished run as a routine: the host saves its own record of the steps, by the run's id.
@@ -275,6 +298,8 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     start, stop, answer, hold, taskRef, dictation, muted, toggleMute, voiceKey, voiceHint: voiceSwitchHint(MAC), steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
     routineOffer: offer && savedRun !== panel.view?.id ? { steps: routineSteps(offer) } : null, routineSaved: savedRun !== null && savedRun === panel.view?.id,
+    welcome: introduced ? null : welcomeView(readiness, facts.platform, facts.memoryOn), openFix, practice,
+    dismissWelcome: () => welcomed.set(true), showWelcome: () => welcomed.set(false),
     usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id), answerText: panel.answer, copyAnswer, copied,
     routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,

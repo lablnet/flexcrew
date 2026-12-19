@@ -8,6 +8,10 @@ export interface FlexPilotBarPort {
   show(): Promise<void>;
   hide(): void;
   resize(height: unknown, pixelRatio?: unknown): void;
+  /** What the first-run introduction needs: the platform and whether memory is on. */
+  welcomeFacts(): { platform: string; memoryOn: boolean };
+  /** Open an OS privacy page by its fixed name; false for anything else. */
+  openPrivacyPage(target: unknown): boolean;
   /** Put text on the clipboard (an answer the user chose to copy). */
   copy(text: unknown): boolean;
   /** Bring the app window forward and ask it to do something for the bar. */
@@ -49,6 +53,14 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot-bar:hide', () => bar.hide());
   handle('flex-pilot-bar:resize', (_event, height: unknown, pixelRatio: unknown) => bar.resize(height, pixelRatio));
   handle('flex-pilot-bar:copy', (_event, text: unknown) => bar.copy(text));
+  handle('flex-pilot-bar:welcome-facts', () => bar.welcomeFacts());
+  handle('flex-pilot-bar:open-fix', (_event, target: unknown) => {
+    if (target === 'flex-pilot-settings') {
+      bar.toWindow({ action: 'open-settings' });
+      return true;
+    }
+    return bar.openPrivacyPage(target);
+  });
   handle('flex-pilot-bar:open-settings', () => bar.toWindow({ action: 'open-settings' }));
   handle('flex-pilot-bar:continue-in-chat', (_event, prompt: unknown) => {
     const text = parseHandoffPrompt(prompt);

@@ -30,6 +30,20 @@ export default async function flexPilot(t) {
   await waitFor(async () => !!barWindow()?.isVisible(), 'The Flex Pilot bar did not open');
   await waitFor(async () => inBar(`!!document.querySelector('[aria-label="What should Flex Pilot do?"]')`), 'The bar did not draw');
 
+  // The first-run introduction: where screenshots go before any leave, what is missing with the place
+  // to fix it, a practice run that cannot start without a model that sees, and a way to see it again.
+  const welcome = `document.querySelector('[aria-label="Welcome to Flex Pilot"]')`;
+  await waitFor(async () => inBar(`(() => { const w = ${welcome}; return !!w && w.innerText.includes('Nothing is sent until you start a task.') && w.innerText.includes('Open Settings'); })()`), 'The bar opens with the introduction');
+  assert.equal(await inBar(`[...${welcome}.querySelectorAll('button')].find(b => b.textContent === 'Practice safely').disabled`), true, 'Practice needs a model that can see');
+  assert.equal(await bar('openFix', 'x-apple.systempreferences:anything'), false, 'Only the fixed privacy pages open');
+  assert.deepEqual(Object.keys(await bar('welcomeFacts')).sort(), ['memoryOn', 'platform']);
+  await inBar(`[...${welcome}.querySelectorAll('button')].find(b => b.textContent === 'Got it').click()`);
+  await waitFor(async () => inBar(`!${welcome} && !!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), 'Got it closes the introduction');
+  await inBar(`[...document.querySelectorAll('footer button')].find(b => b.textContent === 'Introduction').click()`);
+  await waitFor(async () => inBar(`!!${welcome}`), 'The introduction can be shown again');
+  await inBar(`[...${welcome}.querySelectorAll('button')].find(b => b.textContent === 'Got it').click()`);
+  await waitFor(async () => inBar(`!${welcome}`), 'Got it closes it again');
+
   // The bar's page can reach only its own scoped API: not the app's, and no notes or settings.
   assert.equal(await inBar('typeof window.agentApi'), 'undefined', 'The bar has no app API');
   assert.equal(await inBar(`['notes', 'setInstructions', 'callTask', 'showBar'].some(k => k in window.flexPilotBarApi)`), false, 'The bar cannot change notes or start a call');
@@ -261,5 +275,5 @@ export default async function flexPilot(t) {
   await setRemote(false);
   await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).then(() => false, (e) => e instanceof RemotePilotUnavailableError)), 'The connection closes when turned off');
 
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; the record of flagged steps is redacted, shown in Settings and deletable; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API and a first-run introduction that names where screenshots go, links the fixes, offers a practice run and can be shown again; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; the record of flagged steps is redacted, shown in Settings and deletable; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

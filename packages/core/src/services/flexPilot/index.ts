@@ -49,5 +49,6 @@ export * from './notes/pilotNotes.js';
 export * from './memory/pilotMemory.js';
 export * from './routines/pilotRoutines.js';
 export * from './safety/flaggedSteps.js';
+export * from './session/welcome.js';
 export * from './models/pilotModelChoice.js';
 export * from './session/readiness.js';

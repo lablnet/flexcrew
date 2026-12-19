@@ -43,7 +43,8 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
       {/* Scrolls once the bar reaches its tallest; header and footer stay. */}
       <div ref={body.ref} onScroll={body.onScroll} className="min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-col gap-2.5 px-3.5 pb-3">
-        {pilot.problems.length > 0 && (
+        {/* The introduction lists the same problems with their fixes while it is shown. */}
+        {!pilot.welcome && pilot.problems.length > 0 && (
           <div role="status" aria-label="Before Flex Pilot can work" className="flex flex-col gap-1 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-2.5">
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {pilot.problems.map((item) => (
@@ -84,6 +85,28 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             </section>
           )}
         </div>
+
+        {!running && pilot.welcome && (
+          <section aria-label="Welcome to Flex Pilot" className="flex flex-col gap-2 rounded-lg border border-brand/30 bg-brand/[0.06] p-2.5">
+            <h2 className="m-0 text-xs font-semibold">Welcome to Flex Pilot</h2>
+            <p className="m-0 break-words text-[11px] text-white">Tell it a task and it does it on this computer: it looks at the screen and clicks and types in apps. Choose how much it may do below each time: plan only, show you, work in the background, or take over. It asks before anything risky, and Stop always works.</p>
+            <p className="m-0 break-words text-[11px] text-subtle">{pilot.welcome.destination}</p>
+            {pilot.welcome.missing.length > 0 && (
+              <ul aria-label="Still to set up" className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {pilot.welcome.missing.map((item) => (
+                  <li key={item.id} className="flex min-w-0 flex-col gap-1 text-[11px]">
+                    <span className="min-w-0 break-words text-white">{item.label}{item.fix && <span className="text-subtle"> · {item.fix}</span>}</span>
+                    {item.target && <button type="button" onClick={() => pilot.openFix(item.target!)} className={`${button} self-start`}>{item.target === 'flex-pilot-settings' ? 'Open Settings' : 'Open the privacy setting'}</button>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <button type="button" onClick={() => void pilot.practice()} disabled={!pilot.welcome.canPractice} title="Flex Pilot plans a small task without touching anything" className={button}>Practice safely</button>
+              <button type="button" onClick={pilot.dismissWelcome} className={primary}>Got it</button>
+            </div>
+          </section>
+        )}
 
         {!running && (
           <>
@@ -222,6 +245,7 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
 
       <footer className="flex shrink-0 items-center gap-3 border-t border-white/[0.06] px-3.5 py-2">
         <button type="button" onClick={pilot.openSettings} className={link}>Settings</button>
+        {!pilot.welcome && <button type="button" onClick={pilot.showWelcome} className={link}>Introduction</button>}
         {pilot.usage && <span aria-label="Spent today" className="shrink-0 text-[10px] text-subtle" title="Estimated spend today in all of FlexCrew; today's limit applies to it">{pilot.usage}</span>}
         <span className="ml-auto min-w-0 truncate text-[10px] text-subtle" title="Asks before anything risky · Stop anytime">Asks before anything risky · Stop anytime</span>
       </footer>

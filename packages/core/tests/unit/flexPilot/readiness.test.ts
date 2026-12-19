@@ -20,7 +20,7 @@ describe('Flex Pilot readiness', () => {
     const result = pilotReadiness({ ...ready, permissions: { screenRecording: 'denied', accessibility: 'not_determined' }, model: { name: 'ollama:llama3', vision: false } });
     expect(result.ready).toBe(false);
     expect(result.items.filter((i) => !i.ok).map((i) => [i.id, i.fix])).toEqual([
-      ['screen', 'Allow FlexCrew in System Settings › Privacy & Security › Screen Recording, then check again.'],
+      ['screen', 'Allow FlexCrew in System Settings › Privacy & Security › Screen Recording, then quit and reopen FlexCrew.'],
       ['accessibility', 'Allow FlexCrew in System Settings › Privacy & Security › Accessibility, then check again.'],
       ['model', expect.stringContaining('can see images')],
     ]);

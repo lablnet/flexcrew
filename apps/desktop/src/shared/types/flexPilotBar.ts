@@ -43,6 +43,10 @@ export interface FlexPilotBarApi {
   clearHistory: () => Promise<void>;
   replay: (id: string) => Promise<PilotStartResult>;
   usage: () => Promise<FlexPilotUsage>;
+  /** What the first-run introduction needs to say. */
+  welcomeFacts: () => Promise<{ platform: string; memoryOn: boolean }>;
+  /** Open the place a readiness problem is fixed (an OS privacy page or Flex Pilot's Settings). */
+  openFix: (target: string) => Promise<boolean>;
   /** Saved routines; a routine runs by starting the task `run <name>`. */
   routines: () => Promise<PilotRoutine[]>;
   /** Save what finished run `id` did; the host uses its own record of the steps, never the window's. */

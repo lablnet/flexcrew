@@ -18,6 +18,8 @@ export interface UseComposerDictationOptions {
   autoResizeMaxPx?: number;
   /** Allow the Push-to-Talk shortcut for this composer (default true). */
   pushToTalk?: boolean;
+  /** Stop by itself after one spoken request, transcribed early in the pause at its end (the Flex Pilot bar). */
+  oneRequest?: boolean;
 }
 
 /** Props for `VoiceInputButton`. */
@@ -53,9 +55,10 @@ export function useComposerDictation({
   disabled = false,
   autoResizeMaxPx,
   pushToTalk = true,
+  oneRequest = false,
 }: UseComposerDictationOptions) {
   const { callOpen, pushToTalkKey, inputDeviceId } = useVoiceCallLauncher();
-  const adapter = useDesktopDictation(inputDeviceId || undefined);
+  const adapter = useDesktopDictation(inputDeviceId || undefined, oneRequest);
 
   // Latest composed value, ahead of React when several phrases land before a render.
   const valueRef = useRef(value);

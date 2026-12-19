@@ -7,6 +7,7 @@ import { startAudioCapture, type AudioCaptureHandle } from '../lib/voice/audioCa
 import { createPatchThrottle, type PatchThrottle } from '../lib/voice/trailingThrottle.js';
 import { MIN_VOICED_SAMPLES_16K, VadSegmenter } from '../lib/voice/vadSegmenter.js';
 import { isCancelledError } from '../lib/voice/engines/cancel.js';
+import { EarlyPause } from '../lib/voice/earlyPause.js';
 
 const SAMPLE_RATE = 16_000;
 const MIN_CHUNK_SAMPLES = SAMPLE_RATE * 0.35; // Ignore sub-350ms clicks/pops
@@ -16,6 +17,17 @@ export interface DictationTransport {
   transcribeAudio: (input: TranscribeAudioInput) => Promise<TranscribeAudioOutput>;
   updatePresence?: (patch: Pick<VoicePresencePatch, 'dictating' | 'inputLevel'>) => void;
   deviceId?: string;
+  /**
+   * One spoken request, then stop by itself (the Flex Pilot bar): the first phrase ends the
+   * dictation, and it is transcribed early, in the pause at its end, when nothing follows.
+   */
+  oneRequest?: boolean;
+}
+
+/** An early transcription of the request so far; dropped when the speaker went on. */
+interface EarlyTranscript {
+  text: Promise<string | null>;
+  valid: boolean;
 }
 
 /** State of one start() → stop()/abort() cycle; segments capture it so late results land correctly. */
@@ -30,6 +42,9 @@ interface DictationSession {
   closed: boolean;
   /** Results must be discarded. */
   aborted: boolean;
+  /** One-request sessions: when the pause after speech began, and its early transcript. */
+  pause: EarlyPause | null;
+  early: EarlyTranscript | null;
 }
 
 function micErrorMessage(e: unknown): string {
@@ -67,6 +82,44 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
     presence?.flush({ dictating: false, inputLevel: 0 });
   };
 
+  const transcribe = async (pcm16: Int16Array): Promise<string> =>
+    (await transport.transcribeAudio({ audioBase64: encodeWavBase64(pcm16, SAMPLE_RATE), mimeType: 'audio/wav' })).text.trim();
+
+  /** The early transcript when it covers everything said and is not empty; null otherwise (or when it failed). */
+  const earlyText = async (early: EarlyTranscript | null): Promise<string | null> => {
+    if (!early?.valid) return null;
+    const text = await early.text;
+    return text && early.valid ? text : null;
+  };
+
+  /** A one-request session's request is complete: release the microphone, transcribe, and end. */
+  const finishRequest = (session: DictationSession, pcm16: Int16Array) => {
+    const early = session.early;
+    session.early = null;
+    closeAudio(session);
+    const { callbacks } = session;
+    const job = (async () => {
+      try {
+        if (pcm16.length >= MIN_CHUNK_SAMPLES) {
+          callbacks.onTranscribing?.(true);
+          callbacks.onTranscript('Transcribing…', false);
+          const text = (await earlyText(early)) ?? (await transcribe(pcm16));
+          if (session.aborted) return;
+          callbacks.onTranscript(text, Boolean(text));
+        }
+      } catch (e: unknown) {
+        if (session.aborted) return;
+        callbacks.onError?.(ipcErrorMessage(e, 'Speech transcription failed.'));
+        return;
+      }
+      if (session.aborted) return;
+      callbacks.onTranscribing?.(false);
+      callbacks.onEnd?.();
+    })();
+    session.inFlight.add(job);
+    void job.finally(() => session.inFlight.delete(job));
+  };
+
   const transcribeSegment = (session: DictationSession, pcm16: Int16Array) => {
     if (pcm16.length < MIN_CHUNK_SAMPLES || session.aborted) return;
     const { callbacks } = session;
@@ -75,12 +128,8 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
 
     const job = (async () => {
       try {
-        const result = await transport.transcribeAudio({
-          audioBase64: encodeWavBase64(pcm16, SAMPLE_RATE),
-          mimeType: 'audio/wav',
-        });
+        const text = await transcribe(pcm16);
         if (session.aborted) return;
-        const text = result.text.trim();
         callbacks.onTranscript(text, Boolean(text));
       } catch (e: unknown) {
         if (session.aborted) return;
@@ -103,9 +152,23 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
     session.callbacks.onLevel?.(level);
     presence?.push({ dictating: true, inputLevel: level });
 
-    const { transition, segment } = session.segmenter.process(downsampleTo16k(input, sampleRate), level, Date.now());
-    if (transition === 'speech-start') session.callbacks.onTranscript('Listening…', false);
-    if (segment) transcribeSegment(session, segment);
+    const now = Date.now();
+    const { transition, segment } = session.segmenter.process(downsampleTo16k(input, sampleRate), level, now);
+    if (transition === 'speech-start') {
+      session.callbacks.onTranscript('Listening…', false);
+      session.pause?.reset();
+      session.early = null;
+    }
+    if (segment && session.pause) return finishRequest(session, segment);
+    if (segment) return transcribeSegment(session, segment);
+    if (!session.pause || !session.segmenter.isSpeaking) return;
+    const event = session.pause.feed(level, now, session.segmenter.quietBelow);
+    if (event === 'resumed' && session.early) session.early.valid = false;
+    if (event !== 'start') return;
+    const sofar = session.segmenter.peek();
+    if (!sofar || sofar.length < MIN_CHUNK_SAMPLES) return;
+    // A failed early run is not an error: the whole request is transcribed at the end instead.
+    session.early = { text: transcribe(sofar).catch(() => null), valid: true };
   };
 
   return {
@@ -125,6 +188,8 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
         capture: null,
         closed: false,
         aborted: false,
+        pause: transport.oneRequest ? new EarlyPause() : null,
+        early: null,
       };
       current = session;
 
@@ -195,7 +260,7 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
  * Desktop dictation adapter for the current window: the main window's agent API, or the scoped
  * API of the Desktop Crew or the Flex Pilot bar (which have no presence channel of their own).
  */
-export function useDesktopDictation(deviceId?: string): DictationAdapter | null {
+export function useDesktopDictation(deviceId?: string, oneRequest = false): DictationAdapter | null {
   return useMemo(() => {
     if (typeof window === 'undefined') return null;
     if (window.agentApi?.transcribeAudio) {
@@ -205,12 +270,13 @@ export function useDesktopDictation(deviceId?: string): DictationAdapter | null 
           void window.agentApi.updateVoicePresence?.(patch)?.catch(() => {});
         },
         deviceId,
+        oneRequest,
       });
     }
     const scoped = window.crewApi ?? window.flexPilotBarApi;
     if (scoped?.transcribeAudio) {
-      return createElectronDictationAdapter({ transcribeAudio: (input) => scoped.transcribeAudio(input), deviceId });
+      return createElectronDictationAdapter({ transcribeAudio: (input) => scoped.transcribeAudio(input), deviceId, oneRequest });
     }
     return null;
-  }, [deviceId]);
+  }, [deviceId, oneRequest]);
 }

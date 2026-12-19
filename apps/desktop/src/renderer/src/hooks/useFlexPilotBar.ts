@@ -143,12 +143,12 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     if (handoff) void api.continueInChat(handoff).then(() => api.hide());
   }, [api, handoff]);
 
-  // Speaking the task: the same dictation as every composer, into the task field. Flex Pilot
-  // starts when the user stops talking.
+  // Speaking the task: the same dictation as every composer, into the task field. It stops by
+  // itself at the end of one request (transcribed early, in the pause), and Flex Pilot starts.
   const taskRef = useRef<HTMLTextAreaElement>(null);
   const running = isRunning(panel);
   const setTask = useCallback((task: string) => change({ task }), [change]);
-  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, disabled: running });
+  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, oneRequest: true, disabled: running });
 
   // Opened from another app: aim at it and, from the shortcut, listen. A running task is left alone.
   const startListening = useRef<() => void>(() => undefined);

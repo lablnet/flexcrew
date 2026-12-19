@@ -43,6 +43,15 @@ export class AdaptiveVad {
     return this.speaking;
   }
 
+  /**
+   * Below this level the room counts as quiet: halfway from its noise floor to where speech
+   * starts. The floor only follows the room between utterances, so a soft word mid-request
+   * cannot lift it over itself.
+   */
+  get quietBelow(): number {
+    return this.noiseFloor + this.speechMargin / 2;
+  }
+
   /** Process one normalized audio frame level (0..1) at timestamp `nowMs`. */
   process(level: number, nowMs: number): VadTransition {
     const threshold = Math.max(this.minSpeechLevel, this.noiseFloor + this.speechMargin);

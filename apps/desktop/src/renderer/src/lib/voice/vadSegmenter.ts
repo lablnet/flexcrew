@@ -67,6 +67,11 @@ export class VadSegmenter {
     return this.vad.isSpeaking;
   }
 
+  /** Below this level the room counts as quiet (see `AdaptiveVad.quietBelow`). */
+  get quietBelow(): number {
+    return this.vad.quietBelow;
+  }
+
   /** True when speech audio is buffered and not yet emitted as a segment. */
   get hasSpeech(): boolean {
     return this.speech.length > 0;
@@ -105,6 +110,15 @@ export class VadSegmenter {
       this.pushPreRoll(pcm16);
     }
     return { transition, segment: null };
+  }
+
+  /**
+   * A copy of the speech buffered so far, without emitting it (an early transcription while the
+   * detector still waits for silence). Null when there is none or too little voice in it.
+   */
+  peek(): Int16Array | null {
+    if (this.speech.length === 0 || this.voicedSamples < this.minVoicedSamples) return null;
+    return concatInt16(this.speech);
   }
 
   /**

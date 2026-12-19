@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/** Core's built client for the local connection, as the command line and the MCP server use it. */
+const remoteClient = () => import(pathToFileURL(resolve(dirname(fileURLToPath(import.meta.url)), '../../../../packages/core/dist/services/flexPilot/remote/remoteClient.js')).href);
 
 /**
  * The `flex-pilot` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
@@ -224,5 +228,19 @@ export default async function flexPilot(t) {
   assert.deepEqual(await api('flexPilotMemory'), { tasks: [], preferences: [] });
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.body.innerText.includes('Your instructions and app notes')`), 'Settings did not close');
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  // The local connection for the command line and AI agents: closed until Settings allows it, it
+  // checks every request like the bar does (never Take over), and closes again when turned off.
+  const { callRemotePilot, RemotePilotUnavailableError } = await remoteClient();
+  const remoteHome = { home: process.env.FLEXCREW_HOME };
+  const setRemote = (on) => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,flexPilotRemote:${on},revision:s.revision});return true;})()`);
+  await assert.rejects(callRemotePilot({ op: 'status', id: null }, remoteHome), RemotePilotUnavailableError, 'Closed until Settings allows it');
+  await setRemote(true);
+  await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).catch(() => null))?.state === 'idle', 'The connection opens when allowed');
+  assert.match((await callRemotePilot({ op: 'run', task: 'open the menu', mode: 'guide', app: null }, remoteHome)).reason, /cannot see the screen/, 'A task from another program is checked like any other');
+  await assert.rejects(callRemotePilot({ op: 'run', task: 'x', mode: 'drive', app: 'Notes' }, remoteHome), /mode must be one of background, guide, dry-run/, 'Another program never gets Take over');
+  assert.deepEqual(await callRemotePilot({ op: 'stop' }, remoteHome), { stopped: true });
+  await setRemote(false);
+  await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).then(() => false, (e) => e instanceof RemotePilotUnavailableError)), 'The connection closes when turned off');
+
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

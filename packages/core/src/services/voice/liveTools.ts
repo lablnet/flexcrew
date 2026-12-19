@@ -5,6 +5,7 @@
  */
 
 import { FLEX_PILOT_STOP_TOOL, FLEX_PILOT_TOOL, RUN_FLEXCREW_TASK_TOOL } from '../../prompts/tools/voice/index.js';
+import { EXTERNAL_PILOT_MODES, externalPilotRequest, type ExternalPilotMode } from '../flexPilot/session/externalRequest.js';
 
 export interface LiveToolParam {
   type: 'string' | 'boolean';
@@ -20,12 +21,8 @@ export interface LiveToolSpec {
 }
 
 /** Modes a call may ask Flex Pilot for. Drive is never one: its consent is a click in the app. */
-export const CALL_PILOT_MODES = ['background', 'guide', 'dry-run'] as const;
-export type CallPilotMode = (typeof CALL_PILOT_MODES)[number];
-
-/** Longest task or app name a call may send; the host checks again. */
-const MAX_TASK_CHARS = 4000;
-const MAX_APP_CHARS = 200;
+export const CALL_PILOT_MODES = EXTERNAL_PILOT_MODES;
+export type CallPilotMode = ExternalPilotMode;
 
 export const LIVE_TOOLS: readonly LiveToolSpec[] = [
   {
@@ -108,13 +105,8 @@ export function parseLiveToolCall(name: string, rawArgs: unknown): LiveToolCall 
       if (!task) return { tool: 'invalid', error: 'empty task' };
       return { tool: 'workspace', task, newSession: args.new_session === true };
     case FLEX_PILOT_TOOL.name: {
-      if (!task) return { tool: 'invalid', error: 'empty task' };
-      if (task.length > MAX_TASK_CHARS) return { tool: 'invalid', error: `the task is longer than ${MAX_TASK_CHARS} characters` };
-      const mode = args.mode === undefined || args.mode === null || args.mode === '' ? 'background' : args.mode;
-      if (!(CALL_PILOT_MODES as readonly unknown[]).includes(mode)) return { tool: 'invalid', error: `mode must be one of ${CALL_PILOT_MODES.join(', ')}` };
-      const app = typeof args.app === 'string' && args.app.trim() ? args.app.trim() : null;
-      if (app && app.length > MAX_APP_CHARS) return { tool: 'invalid', error: 'the app name is too long' };
-      return { tool: 'pilot', task, mode: mode as CallPilotMode, app };
+      const request = externalPilotRequest(args);
+      return request.ok ? { tool: 'pilot', task: request.task, mode: request.mode, app: request.app } : { tool: 'invalid', error: request.error };
     }
     case FLEX_PILOT_STOP_TOOL.name:
       return { tool: 'pilot-stop' };

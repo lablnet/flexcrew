@@ -1,4 +1,5 @@
 import { registerDataHubCommand } from './commands/datahub.js';
+import { registerPilotCommand } from './commands/pilot.js';
 import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@flexcrew/core/config/loader.js';
 import { createConfiguredVmBridge } from '@flexcrew/core/execution/createVmBridge.js';
@@ -305,6 +306,7 @@ export function main(): void {
     });
 
   registerDataHubCommand(program);
+  registerPilotCommand(program);
 
   program.parse(process.argv);
 }

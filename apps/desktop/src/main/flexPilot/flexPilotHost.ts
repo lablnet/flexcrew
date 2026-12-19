@@ -14,6 +14,10 @@ import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/r
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, sameApp, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { EMPTY_PILOT_MEMORY, forgetEntry, memoryIsEmpty, rememberTask, type MemoryChange, type PilotMemory } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { removeRoutine, routineToRun, saveRoutine, type PilotRoutine, type PilotRoutinePlan, type RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
+import { externalPilotRequest } from '@flexcrew/core/services/flexPilot/session/externalRequest.js';
+import { remoteStatusOf } from '@flexcrew/core/services/flexPilot/remote/remoteProtocol.js';
+import type { RemotePilotPort } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
+import { abortableDelay } from '@flexcrew/core/utils/async/abortableDelay.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
@@ -99,6 +103,11 @@ export interface FlexPilotHost {
   removeAppNote(app: unknown, index: unknown): FlexPilotNotesResult;
   /** Clear the instructions and every app note; says what was cleared. */
   resetNotes(): { notes: PilotNotes; summary: string };
+  /**
+   * What programs on this computer may ask over the local connection: like a live call's tasks,
+   * never Take over, never remembered, and questions are answered in the bar.
+   */
+  remote: RemotePilotPort;
   /** Saved routines, newest first. */
   routines(): PilotRoutine[];
   /** Save what finished run `id` did as routine `name`; the steps are the host's own, never the window's. */
@@ -242,6 +251,28 @@ export function createFlexPilotHost(
       const summary = resetSummary(kept.read());
       kept.write(EMPTY_PILOT_NOTES);
       return { notes: EMPTY_PILOT_NOTES, summary };
+    },
+    remote: {
+      async run(task, mode, app) {
+        // Checked again with the same rules as every request from outside the bar.
+        const request = externalPilotRequest({ task, mode, app });
+        if (!request.ok) return { started: false, reason: request.error };
+        return controller.start({ task: request.task, mode: request.mode, app: request.app, pace: parts.pace?.() });
+      },
+      status: (id) => remoteStatusOf(id, controller.view(), id ? runs.find(id) : null),
+      async wait(id, timeoutMs, signal) {
+        const done = controller.finished(id);
+        if (done) {
+          const stop = new AbortController();
+          const cancel = () => stop.abort();
+          signal.addEventListener('abort', cancel, { once: true });
+          await Promise.race([done.catch(() => undefined), abortableDelay(timeoutMs, stop.signal)]);
+          stop.abort();
+          signal.removeEventListener('abort', cancel);
+        }
+        return remoteStatusOf(id, controller.view(), runs.find(id));
+      },
+      stop: () => controller.stop(),
     },
     routines: () => saved.list(),
     saveRoutine(id, name) {

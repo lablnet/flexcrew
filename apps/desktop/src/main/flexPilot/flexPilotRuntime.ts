@@ -9,6 +9,7 @@ import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotN
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { PilotMemoryFile } from '@flexcrew/core/services/flexPilot/desktop/pilotMemoryFile.js';
 import { PilotRoutinesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotRoutinesFile.js';
+import { RemotePilotServer } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
 import type { PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
@@ -203,6 +204,24 @@ export const flexPilotShortcut = createShortcutBinding(
   globalShortcut,
   createFlexPilotSummon({ ...summonDeps, open: (summon) => flexPilotBar.show({ summon }) }),
 );
+
+/** The local connection for the command line and AI agents; open only while Settings allows it. */
+const remoteServer = new RemotePilotServer(flexPilot.remote);
+
+/** Open or close the local connection to match Settings (at startup and after preferences are saved). */
+export async function syncFlexPilotRemote(): Promise<void> {
+  try {
+    if (desktopSettings.store.read().preferences.flexPilotRemote === true) await remoteServer.start();
+    else await remoteServer.stop();
+  } catch (error) {
+    console.error('The Flex Pilot connection for other programs could not be opened:', error);
+  }
+}
+
+/** Close the local connection (quit). */
+export function closeFlexPilotRemote(): Promise<void> {
+  return remoteServer.stop();
+}
 
 /** Apply the shortcut from Settings (at startup and after preferences are saved). */
 export function syncFlexPilotShortcut(): void {

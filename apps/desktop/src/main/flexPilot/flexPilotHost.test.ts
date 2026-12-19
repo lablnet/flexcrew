@@ -301,6 +301,43 @@ describe('the Flex Pilot host', () => {
     });
   });
 
+  describe('the local connection for other programs', () => {
+    it('starts a task like a call does: never Take over, never remembered', async () => {
+      const fake = fakeController();
+      let remembered = 0;
+      const host = createFlexPilotHost(fake.controller as never, { memory: { read: () => ({ tasks: [], preferences: [] }), write: () => void remembered++ }, memoryOn: () => true, pace: () => 'fast' });
+      expect(await host.remote.run('open Notes', 'drive' as never, 'Notes')).toEqual({ started: false, reason: 'mode must be one of background, guide, dry-run' });
+      expect(await host.remote.run('  open Notes ', 'guide', 'Notes')).toEqual({ started: true, id: 'run-1' });
+      expect(fake.calls).toEqual([['start', { task: 'open Notes', mode: 'guide', app: 'Notes', pace: 'fast' }]]);
+      expect(remembered).toBe(0);
+    });
+
+    it('says how a task is going, waits for it, and reads a finished one from the history', async () => {
+      const fake = fakeController();
+      const record = { id: 'run-1', task: 'open Notes', status: 'done', summary: 'opened', actions: 2 };
+      let ended = false;
+      const host = createFlexPilotHost(fake.controller as never, { history: { list: () => [], find: (id) => (ended && id === 'run-1' ? record : null) as never, clear: () => undefined } });
+      await host.remote.run('open Notes', 'background', null);
+      expect(host.remote.status('run-9')).toEqual({ state: 'unknown', id: 'run-9' });
+      const waiting = host.remote.wait('run-1', 60_000, new AbortController().signal);
+      ended = true;
+      fake.end('opened');
+      await fake.controller.stop();
+      expect(await waiting).toEqual({ state: 'finished', id: 'run-1', task: 'open Notes', status: 'done', summary: 'opened', steps: 2 });
+    });
+
+    it('stops waiting at the time limit or when the program goes away', async () => {
+      const fake = fakeController();
+      const host = createFlexPilotHost(fake.controller as never);
+      await host.remote.run('open Notes', 'background', null);
+      expect(await host.remote.wait('run-1', 5, new AbortController().signal)).toMatchObject({ state: 'running', id: 'run-1' });
+      const gone = new AbortController();
+      const waiting = host.remote.wait('run-1', 60_000, gone.signal);
+      gone.abort();
+      await expect(waiting).resolves.toBeDefined();
+    });
+  });
+
   it('decides readiness from what the probe found', async () => {
     const host = createFlexPilotHost(fakeController().controller as never, {
       probe: async () => ({ platform: 'darwin', privateMode: false, helper: true, permissions: { screenRecording: 'denied', accessibility: 'granted' }, model: { name: 'openai:gpt-5', vision: true } }),

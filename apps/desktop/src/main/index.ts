@@ -25,7 +25,7 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
-import { flexPilot, flexPilotBar, flexPilotShortcut, pilotOverlay, showFlexPilotBar, syncFlexPilotShortcut, toggleFlexPilotBar, watchFlexPilotPresence } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotBar, flexPilotShortcut, pilotOverlay, showFlexPilotBar, syncFlexPilotRemote, closeFlexPilotRemote, syncFlexPilotShortcut, toggleFlexPilotBar, watchFlexPilotPresence } from './flexPilot/flexPilotRuntime.js';
 import { createTrayStatus } from './flexPilot/trayStatus.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
@@ -277,6 +277,7 @@ app.whenReady().then(async () => {
   }
   syncScreenshotShortcut();
   syncFlexPilotShortcut();
+  void syncFlexPilotRemote();
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -325,6 +326,7 @@ function runShutdowns(): void {
   pilotOverlay.dispose();
   flexPilotBar.dispose();
   flexPilotShortcut.dispose();
+  void closeFlexPilotRemote();
   desktopControlService.dispose();
   shutdownAppControl();
   shutdownDevServers();

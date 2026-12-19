@@ -186,11 +186,26 @@ export default async function flexPilot(t) {
   assert.ok(await evaluate(`(() => { const b = document.querySelector('aside[aria-label="Workspaces"] [aria-label="Flex Pilot"]'); b?.click(); return !!b; })()`), 'The rail has a Flex Pilot button');
   await waitFor(async () => !!barWindow()?.isVisible(), 'The rail button opens the bar');
 
+  // Memory: the bar cannot reach it; Settings lists what is kept and forgets it; the host checks every argument.
+  assert.equal(await inBar(`['memory', 'forgetMemory', 'clearMemory'].some(k => k in window.flexPilotBarApi)`), false, 'The bar cannot read or change memory');
+  writeFileSync(join(process.env.FLEXCREW_HOME, 'flex-pilot-memory.json'), JSON.stringify({
+    tasks: [{ text: 'Remember that I use Arc', at: 2 }, { text: 'my password is hunter22', at: 1 }],
+    preferences: [{ text: 'I use Arc', at: 2 }],
+  }));
+  assert.deepEqual((await api('flexPilotMemory')).tasks.map((e) => e.text), ['Remember that I use Arc'], 'A kept secret is dropped when memory is read');
+  assert.equal((await api('flexPilotForgetMemory', 'other', 0)).ok, false);
+
   // The bar's Settings opens the app's Flex Pilot settings, with the notes editor.
   await inBar(`document.querySelector('[aria-label="Flex Pilot settings"]').click()`);
   await waitFor(async () => evaluate(`document.body.innerText.includes('Your instructions and app notes') && document.body.innerText.includes('How fast Flex Pilot acts')`), 'Settings did not open at Flex Pilot');
   await waitFor(async () => !barWindow()?.isVisible(), 'The bar closes when Settings opens');
+  await waitFor(async () => evaluate(`document.body.innerText.includes('Remember my recent tasks') && !!document.querySelector('ul[aria-label="Preferences you stated"] li')`), 'Settings shows the memory switch and what is remembered');
+  await evaluate(`document.querySelector('[aria-label="Forget: I use Arc"]').click()`);
+  await waitFor(async () => evaluate(`!document.querySelector('ul[aria-label="Preferences you stated"] li')`), 'A preference can be forgotten');
+  await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Forget all').click()`);
+  await waitFor(async () => evaluate(`document.body.innerText.includes('Flex Pilot forgot your recent tasks and preferences.') && document.body.innerText.includes('No tasks remembered yet.')`), 'Forget all clears the memory');
+  assert.deepEqual(await api('flexPilotMemory'), { tasks: [], preferences: [] });
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.body.innerText.includes('Your instructions and app notes')`), 'Settings did not close');
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

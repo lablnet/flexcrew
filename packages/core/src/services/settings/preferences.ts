@@ -172,6 +172,7 @@ export const preferencesSchema = z.object({
   flexPilotShortcut: acceleratorSchema('', true),
   flexPilotMenuBar: z.boolean().default(true),
   flexPilotPace: z.enum(['deliberate', 'balanced', 'fast']).default('balanced'),
+  flexPilotMemory: z.boolean().default(true),
   flexPilotCountdown: z.number().int().min(CONFIRM_COUNTDOWN_SECONDS.min).max(CONFIRM_COUNTDOWN_SECONDS.max).default(CONFIRM_COUNTDOWN_SECONDS.default),
   /** Finance live market data. Off until the user opts in, so no symbol or currency leaves the machine before that. */
   marketDataEnabled: z.boolean().default(false),
@@ -226,6 +227,7 @@ export const preferenceGroups = [
     { key: 'flexPilotMenuBar', label: 'Show Flex Pilot in the menu bar', description: 'An icon in the menu bar (the system tray on Windows and Linux) opens the Flex Pilot bar.', kind: 'switch' },
     { key: 'flexPilotPace', label: 'How fast Flex Pilot acts', description: 'The pause after each click or keystroke. Slower is easier to follow; the safety checks are the same at every speed.', kind: 'select', choices: ['deliberate', 'balanced', 'fast'], choiceLabels: { deliberate: 'Slow', balanced: 'Normal', fast: 'Fast' } },
     { key: 'flexPilotCountdown', label: 'Seconds to review a risky step', description: 'Before Flex Pilot sends, deletes, pays or does anything else that is hard to undo, it shows the step and waits this long for you to say yes. If you do nothing, the step is cancelled. Pointing at the question pauses the countdown.', kind: 'number', min: CONFIRM_COUNTDOWN_SECONDS.min, max: CONFIRM_COUNTDOWN_SECONDS.max, step: 1 },
+    { key: 'flexPilotMemory', label: 'Remember my recent tasks', description: 'Flex Pilot keeps a short list of the tasks you gave it and the preferences you stated in them ("remember that I use Arc", "I prefer dark mode") on this computer, and sends that list to its model with each task. Passwords and keys are never kept. See and clear it below.', kind: 'switch' },
     { key: 'flexPilotModel', label: 'Model for Flex Pilot', description: 'Flex Pilot uses your default model to look at your screen and plan, whichever chat is open. Name another of your enabled models as provider:model (it must be able to see images), or leave empty. Screenshots of the app Flex Pilot works in are sent to that model, and its use counts toward today\'s limits.', kind: 'text' },
   ] },
   { id: 'agent', title: 'Agent & generation', description: 'Control response generation, context, and task limits.', fields: [

@@ -24,6 +24,9 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:notes-add', (_event, app: unknown, text: unknown) => pilot.addAppNote(app, text));
   handle('flex-pilot:notes-remove', (_event, app: unknown, index: unknown) => pilot.removeAppNote(app, index));
   handle('flex-pilot:notes-reset', () => pilot.resetNotes());
+  handle('flex-pilot:memory', () => pilot.memory());
+  handle('flex-pilot:memory-forget', (_event, kind: unknown, index: unknown) => pilot.forgetMemory(kind, index));
+  handle('flex-pilot:memory-clear', () => pilot.clearMemory());
   handle('flex-pilot:history', () => pilot.history());
   handle('flex-pilot:history-clear', () => pilot.clearHistory());
   handle('flex-pilot:replay', (_event, id: unknown) => pilot.replay(id));

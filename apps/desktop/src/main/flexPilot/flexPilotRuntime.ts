@@ -7,6 +7,8 @@ import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilot
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { PilotMemoryFile } from '@flexcrew/core/services/flexPilot/desktop/pilotMemoryFile.js';
+import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
 import { StructuredDecider } from '@flexcrew/core/services/flexPilot/decide/structuredDecider.js';
 import { lumaGrid, type LumaGrid } from '@flexcrew/core/services/desktopControl/frameChange.js';
@@ -73,6 +75,9 @@ const runHistory = new RunHistoryFile();
 const recorder = new RunRecorder();
 /** The user's instructions and app notes, read fresh when each run starts. */
 const pilotNotes = new PilotNotesFile();
+/** What Flex Pilot remembers of the user's recent tasks, while memory is on in Settings. */
+const pilotMemory = new PilotMemoryFile();
+const memoryOn = (): boolean => desktopSettings.store.read().preferences.flexPilotMemory === true;
 
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
@@ -122,7 +127,8 @@ const controller = new PilotController({
   newId: randomUUID,
   guidance: (target) => {
     try {
-      return guidanceFor(pilotNotes.read(), target);
+      const guidance = guidanceFor(pilotNotes.read(), target);
+      return memoryOn() ? { ...guidance, memory: memoryContext(pilotMemory.read()) } : guidance;
     } catch {
       return {};
     }
@@ -154,6 +160,8 @@ async function probeReadiness(): Promise<PilotReadinessInput> {
 export const flexPilot = createFlexPilotHost(controller, {
   history: runHistory,
   notes: pilotNotes,
+  memory: pilotMemory,
+  memoryOn,
   probe: probeReadiness,
   pace: () => desktopSettings.store.read().preferences.flexPilotPace,
   // A text question to Flex Pilot's own model; without a model the run is refused anyway.

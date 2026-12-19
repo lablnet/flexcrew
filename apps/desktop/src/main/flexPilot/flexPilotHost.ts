@@ -12,6 +12,7 @@ import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/s
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { EMPTY_PILOT_MEMORY, forgetEntry, memoryIsEmpty, rememberTask, type MemoryChange, type PilotMemory } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
@@ -38,6 +39,12 @@ export interface PilotNotesPort {
 
 export type FlexPilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
+/** Where the memory of the user's recent tasks is kept. */
+export interface PilotMemoryPort {
+  read(): PilotMemory;
+  write(memory: PilotMemory): void;
+}
+
 /** What the host is given besides the controller; each part is optional, for tests and other hosts. */
 export interface FlexPilotHostParts {
   history?: PilotHistoryPort;
@@ -48,6 +55,11 @@ export interface FlexPilotHostParts {
   pace?: () => PilotPace;
   /** Why spoken words should not start a task (not meant for Flex Pilot), or null; absent: never asked. */
   spokenProblem?: (text: string) => Promise<string | null>;
+  memory?: PilotMemoryPort;
+  /** Whether memory is on in Settings; absent: off. */
+  memoryOn?: () => boolean;
+  /** The clock memory entries are stamped with. */
+  now?: () => number;
 }
 
 export interface FlexPilotHost {
@@ -77,6 +89,11 @@ export interface FlexPilotHost {
   removeAppNote(app: unknown, index: unknown): FlexPilotNotesResult;
   /** Clear the instructions and every app note; says what was cleared. */
   resetNotes(): { notes: PilotNotes; summary: string };
+  /** What Flex Pilot remembers of the user's recent tasks. */
+  memory(): PilotMemory;
+  forgetMemory(kind: unknown, index: unknown): MemoryChange;
+  /** Forget everything; says whether there was anything. */
+  clearMemory(): { memory: PilotMemory; summary: string };
   /** Plan a past run's task again in Dry-run: it never acts, whatever mode the run had. */
   replay(id: unknown): PilotStartResult;
   dispose(): Promise<void>;
@@ -87,6 +104,7 @@ const MAX_CALL_SUMMARY_CHARS = 500;
 
 const NO_HISTORY: PilotHistoryPort = { list: () => [], find: () => null, clear: () => undefined };
 const NO_NOTES: PilotNotesPort = { read: () => EMPTY_PILOT_NOTES, write: () => undefined };
+const NO_MEMORY: PilotMemoryPort = { read: () => EMPTY_PILOT_MEMORY, write: () => undefined };
 
 export function createFlexPilotHost(
   controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'hold' | 'steer' | 'dispose' | 'finished'>,
@@ -94,6 +112,19 @@ export function createFlexPilotHost(
 ): FlexPilotHost {
   const runs = parts.history ?? NO_HISTORY;
   const kept = parts.notes ?? NO_NOTES;
+  const remembered = parts.memory ?? NO_MEMORY;
+  /**
+   * A task the user started in the bar (typed or spoken) is remembered when memory is on. Never a
+   * live call's task (the model wrote it) or a replay (it was remembered when first given).
+   */
+  const remember = (task: string): void => {
+    if (parts.memoryOn?.() !== true) return;
+    try {
+      remembered.write(rememberTask(remembered.read(), task, (parts.now ?? Date.now)()));
+    } catch {
+      // A memory that cannot be written must not get in the way of the run.
+    }
+  };
   /** Apply one change to the notes on disk; every argument is checked by the core rules. */
   const change = (apply: (notes: PilotNotes) => NotesChange): FlexPilotNotesResult => {
     const result = apply(kept.read());
@@ -116,7 +147,9 @@ export function createFlexPilotHost(
         const unmeant = await parts.spokenProblem(start.task.trim());
         if (unmeant) return { started: false, reason: unmeant };
       }
-      return controller.start(start);
+      const started = controller.start(start);
+      if (started.started) remember(start.task);
+      return started;
     },
     stop: () => controller.stop(),
     answer(id, approved) {
@@ -166,6 +199,17 @@ export function createFlexPilotHost(
       const summary = resetSummary(kept.read());
       kept.write(EMPTY_PILOT_NOTES);
       return { notes: EMPTY_PILOT_NOTES, summary };
+    },
+    memory: () => remembered.read(),
+    forgetMemory(kind, index) {
+      const result = forgetEntry(remembered.read(), kind, index);
+      if (result.ok) remembered.write(result.memory);
+      return result;
+    },
+    clearMemory() {
+      const summary = memoryIsEmpty(remembered.read()) ? 'There was nothing to forget.' : 'Flex Pilot forgot your recent tasks and preferences.';
+      remembered.write(EMPTY_PILOT_MEMORY);
+      return { memory: EMPTY_PILOT_MEMORY, summary };
     },
     history: () => runs.list(),
     clearHistory: () => runs.clear(),

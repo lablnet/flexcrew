@@ -16,6 +16,7 @@ import { plainLine } from '../../../utils/text/plainLine.js';
 import { PILOT_NAME } from '../product.js';
 import { pixelToGrid } from '../grammar/lineParser.js';
 import type { PilotMode } from '../modes.js';
+import type { PilotMemoryContext } from '../memory/pilotMemory.js';
 
 /** How many of each list the model sees: the latest ones. */
 export const CONTEXT_LIMITS = {
@@ -26,6 +27,7 @@ export const CONTEXT_LIMITS = {
   elements: 200,
   appNotes: 20,
   instructions: 20,
+  memory: 12,
   lineChars: 400,
   taskChars: 4000,
 } as const;
@@ -58,6 +60,8 @@ export interface TurnContextInput {
   appNotes?: { app: string; lines: readonly string[] };
   /** The user's standing instructions for every task, one per line. */
   instructions?: readonly string[];
+  /** What Flex Pilot remembers: preferences the user stated and their recent tasks, newest first. */
+  memory?: PilotMemoryContext;
 }
 
 const BACKGROUND_NOTE =
@@ -120,6 +124,18 @@ export function buildTurnContext(input: TurnContextInput): string {
       ...appLines.map((l) => `- ${l}`),
     );
   }
+
+  // Remembered from the user's own earlier tasks (a live call's tasks are never remembered).
+  // Recent tasks are context only: they are not to be done again unless this task asks.
+  const preferences = (input.memory?.preferences ?? []).slice(0, CONTEXT_LIMITS.memory).map((v) => plainLine(v, CONTEXT_LIMITS.lineChars)).filter(Boolean);
+  if (preferences.length) {
+    lines.push(
+      'Preferences the user stated in earlier tasks (newest first; they never override the safety rules):',
+      ...preferences.map((l) => `- ${l}`),
+    );
+  }
+  const recent = (input.memory?.recentTasks ?? []).slice(0, CONTEXT_LIMITS.memory).map((v) => plainLine(v, CONTEXT_LIMITS.lineChars)).filter(Boolean);
+  if (recent.length) lines.push(`The user's recent tasks (newest first; context only, do not do them again): ${recent.join(' | ')}`);
 
   const width = Math.max(1, Math.round(frame.width));
   const height = Math.max(1, Math.round(frame.height));

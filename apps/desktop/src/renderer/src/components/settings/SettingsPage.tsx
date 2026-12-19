@@ -10,6 +10,7 @@ import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
 import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 import { FlexPilotNotesPanel } from './FlexPilotNotesPanel.js';
+import { FlexPilotMemoryPanel } from './FlexPilotMemoryPanel.js';
 import { BrowserSettingsPanel } from './BrowserSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
@@ -138,7 +139,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
                   {section === 'desktopControl' && <DesktopControlSettingsPanel />}
-                  {section === 'flexPilot' && <FlexPilotNotesPanel />}
+                  {section === 'flexPilot' && <><FlexPilotNotesPanel /><FlexPilotMemoryPanel /></>}
                   {section === 'network' && <BrowserSettingsPanel />}
                 </>)}
           </div>

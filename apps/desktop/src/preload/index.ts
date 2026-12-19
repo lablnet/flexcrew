@@ -571,6 +571,9 @@ const agentApi = {
   flexPilotAddAppNote: (app: string, text: string) => ipcRenderer.invoke('flex-pilot:notes-add', app, text),
   flexPilotRemoveAppNote: (app: string, index: number) => ipcRenderer.invoke('flex-pilot:notes-remove', app, index),
   flexPilotResetNotes: () => ipcRenderer.invoke('flex-pilot:notes-reset'),
+  flexPilotMemory: () => ipcRenderer.invoke('flex-pilot:memory'),
+  flexPilotForgetMemory: (kind: string, index: number) => ipcRenderer.invoke('flex-pilot:memory-forget', kind, index),
+  flexPilotClearMemory: () => ipcRenderer.invoke('flex-pilot:memory-clear'),
   onFlexPilotWindowRequest: (cb: (request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => void) => {
     const sub = (_: unknown, request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => cb(request);
     ipcRenderer.on('flex-pilot:to-window', sub);

@@ -7,6 +7,7 @@
  */
 
 import { looksLikeSecret } from '../../../utils/text/looksLikeSecret.js';
+import type { PilotMemoryContext } from '../memory/pilotMemory.js';
 
 export const NOTE_LIMITS = {
   instructionChars: 2000,
@@ -33,6 +34,8 @@ export const EMPTY_PILOT_NOTES: PilotNotes = { instructions: '', apps: [] };
 export interface PilotGuidance {
   instructions?: readonly string[];
   appNotes?: { app: string; lines: readonly string[] };
+  /** The user's stated preferences and recent tasks, when memory is on. */
+  memory?: PilotMemoryContext;
 }
 
 export type NotesChange = { ok: true; notes: PilotNotes } | { ok: false; reason: string };

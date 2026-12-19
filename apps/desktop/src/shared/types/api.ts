@@ -15,6 +15,8 @@ export type { ApprovalChoice };
 
 type PilotNotes = import('@flexcrew/core/services/flexPilot/notes/pilotNotes.js').PilotNotes;
 type PilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
+type PilotMemory = import('@flexcrew/core/services/flexPilot/memory/pilotMemory.js').PilotMemory;
+type PilotMemoryChange = import('@flexcrew/core/services/flexPilot/memory/pilotMemory.js').MemoryChange;
 
 /** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
 /**
@@ -537,6 +539,9 @@ export interface AgentApi {
   flexPilotAddAppNote: (app: string, text: string) => Promise<PilotNotesResult>;
   flexPilotRemoveAppNote: (app: string, index: number) => Promise<PilotNotesResult>;
   flexPilotResetNotes: () => Promise<{ notes: PilotNotes; summary: string }>;
+  flexPilotMemory: () => Promise<PilotMemory>;
+  flexPilotForgetMemory: (kind: 'tasks' | 'preferences', index: number) => Promise<PilotMemoryChange>;
+  flexPilotClearMemory: () => Promise<{ memory: PilotMemory; summary: string }>;
   /** The Flex Pilot bar asks the app window to open Settings or a chat with a draft. */
   onFlexPilotWindowRequest: (cb: (request: import('./flexPilotBar.js').FlexPilotWindowRequest) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */

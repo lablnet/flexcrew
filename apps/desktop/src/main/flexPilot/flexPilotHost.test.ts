@@ -195,6 +195,56 @@ describe('the Flex Pilot host', () => {
     expect(host.notes()).toEqual({ instructions: '', apps: [] });
   });
 
+  describe('memory', () => {
+    const memoryHost = (opts: { on: boolean; refuse?: string }) => {
+      let stored = { tasks: [] as { text: string; at: number }[], preferences: [] as { text: string; at: number }[] };
+      const fake = fakeController({ refuse: opts.refuse });
+      const host = createFlexPilotHost(fake.controller as never, {
+        memory: { read: () => stored, write: (m) => { stored = m; } },
+        memoryOn: () => opts.on,
+        now: () => 42,
+        history: { list: () => [], find: () => ({ task: 'old task', app: null }) as never, clear: () => undefined },
+      });
+      return { host, fake, stored: () => stored };
+    };
+
+    it('remembers a task the user started, and the preference it states', async () => {
+      const { host, stored } = memoryHost({ on: true });
+      await host.start({ task: 'Remember that I use Arc', mode: 'background', app: null });
+      expect(stored()).toEqual({ tasks: [{ text: 'Remember that I use Arc', at: 42 }], preferences: [{ text: 'I use Arc', at: 42 }] });
+      expect(host.memory()).toEqual(stored());
+    });
+
+    it('remembers nothing while memory is off, or for a task that did not start', async () => {
+      const off = memoryHost({ on: false });
+      await off.host.start({ task: 'Open Notes', mode: 'background', app: null });
+      expect(off.stored().tasks).toEqual([]);
+      const refused = memoryHost({ on: true, refuse: 'busy' });
+      await refused.host.start({ task: 'Open Notes', mode: 'background', app: null });
+      expect(refused.stored().tasks).toEqual([]);
+    });
+
+    it('never remembers a live call\'s task or a replay', async () => {
+      const { host, fake, stored } = memoryHost({ on: true });
+      const call = host.callTask('always use Safari', 'background', null);
+      fake.end('ok');
+      await call;
+      host.replay('run-1');
+      expect(stored()).toEqual({ tasks: [], preferences: [] });
+    });
+
+    it('forgets one entry or everything, through the core rules', async () => {
+      const { host } = memoryHost({ on: true });
+      await host.start({ task: 'Open Notes', mode: 'background', app: null });
+      await host.start({ task: 'Open Mail', mode: 'background', app: null });
+      expect(host.forgetMemory('tasks', 9)).toEqual({ ok: false, reason: 'that entry is gone' });
+      expect(host.forgetMemory('tasks', 0)).toMatchObject({ ok: true });
+      expect(host.memory().tasks.map((e) => e.text)).toEqual(['Open Notes']);
+      expect(host.clearMemory().summary).toBe('Flex Pilot forgot your recent tasks and preferences.');
+      expect(host.clearMemory().summary).toBe('There was nothing to forget.');
+    });
+  });
+
   it('decides readiness from what the probe found', async () => {
     const host = createFlexPilotHost(fakeController().controller as never, {
       probe: async () => ({ platform: 'darwin', privateMode: false, helper: true, permissions: { screenRecording: 'denied', accessibility: 'granted' }, model: { name: 'openai:gpt-5', vision: true } }),

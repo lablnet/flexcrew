@@ -100,6 +100,7 @@ export class ModelPlanner implements PlannerPort {
       notes: request.notes,
       instructions: this.deps.guidance?.instructions,
       appNotes: this.deps.guidance?.appNotes,
+      memory: this.deps.guidance?.memory,
       elements: view.elements ? { lines: elementLines(view.elements, view, grid), truncated: view.elements.truncated } : undefined,
     });
     yield* model.stream({ system, text, images: view.images }, signal);

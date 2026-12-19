@@ -6,9 +6,11 @@ const native = vi.hoisted(() => {
   const calls: string[] = [];
   const params: Array<{ method: string; params: unknown }> = [];
   const holds = new Map<string, { release: () => void; promise: Promise<void> }>();
-  return {
+  const api = {
     calls,
     params,
+    /** False plays a helper older than app captures: it never says what it captured. */
+    helperKnowsApps: true,
     hold(method: string) {
       let release!: () => void;
       const promise = new Promise<void>((resolve) => (release = resolve));
@@ -26,16 +28,27 @@ const native = vi.hoisted(() => {
         return [{ windowId: 'w1', pid: 42, appName: 'Notes', appId: 'com.apple.Notes', title: 'Notes', isFocused: true, bounds: { x: 0, y: 0, width: 100, height: 100 } }];
       }
       if (method === 'capture') {
-        return { mimeType: 'image/png', dataBase64: '', imageWidth: 100, imageHeight: 100, logicalBounds: { x: 0, y: 0, width: 100, height: 100 }, scaleFactor: 1 };
+        const target = (args as { target?: string } | undefined)?.target;
+        return {
+          mimeType: 'image/png',
+          dataBase64: '',
+          imageWidth: 100,
+          imageHeight: 100,
+          logicalBounds: { x: 0, y: 0, width: 100, height: 100 },
+          scaleFactor: 1,
+          ...(api.helperKnowsApps ? { capturedAs: target } : {}),
+        };
       }
       return { ok: true };
     },
     reset() {
       calls.length = 0;
       params.length = 0;
+      api.helperKnowsApps = true;
       holds.clear();
     },
   };
+  return api;
 });
 
 vi.mock('./nativeHelperClient.js', () => ({
@@ -162,10 +175,29 @@ describe('DesktopControlService aimed at one app', () => {
     service = new DesktopControlService();
   });
 
-  it('captures only the named app window, even when the whole screen was asked for', async () => {
-    await service.observe('chat-a', { action: 'capture', target: 'display', appName: 'notes' });
+  it('captures every window of the named app, menus included, even when the whole screen was asked for', async () => {
+    const shot = (await service.observe('chat-a', { action: 'capture', target: 'display', appName: 'notes' })) as DesktopCaptureResult;
     const capture = native.params.find((c) => c.method === 'capture');
-    expect(capture?.params).toMatchObject({ target: 'window', windowId: 'w1' });
+    expect(capture?.params).toMatchObject({ target: 'app', pid: 42, windowId: 'w1' });
+    expect(shot.targetType).toBe('app');
+  });
+
+  it('keeps one window when that is what was asked', async () => {
+    await service.observe('chat-a', { action: 'capture', target: 'window', appName: 'Notes' });
+    expect(native.params.find((c) => c.method === 'capture')?.params).toMatchObject({ target: 'window', windowId: 'w1' });
+  });
+
+  it('captures the app front window where the helper cannot take a whole app', async () => {
+    const linux = new DesktopControlService({ platform: 'linux' });
+    await linux.observe('chat-a', { action: 'capture', appName: 'Notes' });
+    expect(native.params.filter((c) => c.method === 'capture').map((c) => (c.params as { target: string }).target)).toEqual(['window']);
+  });
+
+  it('drops the picture of an older helper that does not know app captures, and takes the window', async () => {
+    native.helperKnowsApps = false;
+    const shot = (await service.observe('chat-a', { action: 'capture', appName: 'Notes' })) as DesktopCaptureResult;
+    expect(native.params.filter((c) => c.method === 'capture').map((c) => (c.params as { target: string }).target)).toEqual(['app', 'window']);
+    expect(shot.targetType).toBe('window');
   });
 
   it('captures nothing for an app that is not on screen, never the screen or the focused app', async () => {

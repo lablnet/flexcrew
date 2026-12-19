@@ -251,7 +251,27 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
     var windowMeta: [String: Any]? = nil
     var capturedImage: CGImage? = nil
 
-    if target == "window", let widStr = windowIdStr, let wid = CGWindowID(widStr) {
+    if target == "app" {
+        // Every window of one app (menus and panels too) and nothing of any other app.
+        guard let pidNum = params["pid"] as? Int, pidNum > 0 else {
+            return (nil, "An app capture needs the app's process.")
+        }
+        var zoom: CGRect? = nil
+        if let reg = params["region"] as? [String: Any] {
+            zoom = CGRect(x: reg["x"] as? Double ?? 0, y: reg["y"] as? Double ?? 0,
+                          width: reg["width"] as? Double ?? 0, height: reg["height"] as? Double ?? 0)
+        }
+        // The app's front normal window describes the capture: its process, app and title.
+        windowMeta = listWindows(includeMinimized: false).first { ($0["pid"] as? Int) == pidNum }
+        guard windowMeta != nil else { return (nil, "The app has no window on screen.") }
+        guard #available(macOS 14.0, *) else { return (nil, "Capturing all of an app's windows needs macOS 14 or later.") }
+        guard let shot = captureAppWindows(pid: pid_t(pidNum), region: zoom) else {
+            return (nil, "The app's windows could not be captured.")
+        }
+        capturedImage = shot.image
+        logicalBounds = shot.logical
+        scaleFactor = shot.scale
+    } else if target == "window", let widStr = windowIdStr, let wid = CGWindowID(widStr) {
         let windows = listWindows(includeMinimized: true)
         windowMeta = windows.first { ($0["windowId"] as? String) == widStr }
         if let b = windowMeta?["bounds"] as? [String: Int] {
@@ -386,6 +406,8 @@ func captureSync(params: [String: Any]) -> (result: [String: Any]?, error: Strin
         "scaleFactor": scaleFactor
     ]
     if let wm = windowMeta { out["windowMeta"] = wm }
+    // What was really captured, so the caller can refuse a picture an older helper took of something else.
+    out["capturedAs"] = target
     return (out, nil)
 }
 

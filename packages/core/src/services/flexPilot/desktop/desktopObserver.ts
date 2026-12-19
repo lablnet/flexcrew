@@ -110,8 +110,8 @@ export class DesktopObserver implements ObservationPort {
 
   /**
    * The zoom an `inspect` asked for; a zoom that cannot be taken is left out, not an error.
-   * A run aimed at an app zooms inside that app's window only, never into a slice of the screen
-   * where another app's window may lie on top.
+   * A run aimed at an app zooms inside that app's windows only (the service decides how much of
+   * the app a picture can show), never into a slice of the screen where another app may lie.
    */
   private async zoom(capture: DesktopCaptureResult, signal: AbortSignal): Promise<DesktopCaptureResult | undefined> {
     const region = this.deps.screen.takeZoom();
@@ -124,7 +124,7 @@ export class DesktopObserver implements ObservationPort {
       const zoom = await this.deps.bridge.observe(
         this.deps.owner,
         aimed
-          ? { action: 'capture', target: 'window', windowId, pid: target?.pid, appName: target?.appName, region: rectToLogical(region, capture) }
+          ? { action: 'capture', windowId, pid: target?.pid, appName: target?.appName, region: rectToLogical(region, capture) }
           : { action: 'capture', target: 'region', region: rectToLogical(region, capture), displayId: capture.displayId },
         signal,
       );

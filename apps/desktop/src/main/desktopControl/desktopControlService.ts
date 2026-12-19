@@ -36,6 +36,19 @@ function chatOwner(sessionName: string): LeaseOwner {
   return { id: sessionName, kind: isPilotOwnerId(sessionName) ? 'pilot' : 'chat' };
 }
 
+/** What the native helper answers for a capture. */
+interface HelperCapture {
+  mimeType: 'image/png';
+  dataBase64: string;
+  imageWidth: number;
+  imageHeight: number;
+  logicalBounds: DesktopBounds;
+  scaleFactor: number;
+  windowMeta?: DesktopWindowInfo;
+  /** What the helper really captured; absent in helpers older than app captures. */
+  capturedAs?: string;
+}
+
 export class DesktopControlService implements DesktopControlBridge {
   /**
    * The one device-wide lease on mouse and keyboard. Chats acquire it through
@@ -55,7 +68,11 @@ export class DesktopControlService implements DesktopControlBridge {
     paused: false,
   };
 
-  constructor() {
+  /** Every window of an app in one picture needs the macOS helper; elsewhere an app is its front window. */
+  private readonly capturesWholeApps: boolean;
+
+  constructor(options: { platform?: NodeJS.Platform } = {}) {
+    this.capturesWholeApps = (options.platform ?? process.platform) === 'darwin';
     this.hud = new DesktopControlHud({
       onPause: () => {
         if (this.state.sessionName) void this.pause(this.state.sessionName, 'manual');
@@ -180,8 +197,9 @@ export class DesktopControlService implements DesktopControlBridge {
   }
 
   private async captureInternal(req: DesktopObserveRequest, owner: string): Promise<DesktopCaptureResult> {
-    let target = req.target;
+    let target: DesktopCaptureResult['targetType'] | undefined = req.target;
     let windowId = req.windowId;
+    let pid: number | undefined;
     const query: AppWindowQuery = { windowId: req.windowId, pid: req.pid, appName: req.appName };
     // A capture that names an app shows only that app, or nothing: never the focused app or the screen.
     if (namesAnApp(query)) {
@@ -189,31 +207,34 @@ export class DesktopControlService implements DesktopControlBridge {
       const found = resolveAppWindows(windows, query);
       if (!found) throw new AppWindowMissingError(query);
       windowId ??= found.windows[0].windowId;
-      if (target === 'display' || target === 'region') target = 'window';
+      pid = found.pid;
+      // One window only when that is what was asked; otherwise the whole app, menus and panels included.
+      target = req.target === 'window' || !this.capturesWholeApps ? 'window' : 'app';
     }
     if (!target) {
       target = req.region ? 'region' : windowId ? 'window' : 'display';
     }
 
-    const raw = await this.helper.call<{
-      mimeType: 'image/png';
-      dataBase64: string;
-      imageWidth: number;
-      imageHeight: number;
-      logicalBounds: DesktopBounds;
-      scaleFactor: number;
-      windowMeta?: DesktopWindowInfo;
-    }>('capture', {
-      target,
-      displayId: req.displayId,
-      windowId,
-      region: req.region,
-      includeCursor: req.includeCursor ?? false,
-      maxWidth: 1600,
-      maxHeight: 1000,
-    });
+    const capture = (as: DesktopCaptureResult['targetType']) =>
+      this.helper.call<HelperCapture>('capture', {
+        target: as,
+        displayId: req.displayId,
+        windowId,
+        pid,
+        region: req.region,
+        includeCursor: req.includeCursor ?? false,
+        maxWidth: 1600,
+        maxHeight: 1000,
+      });
+    let raw = await capture(target);
+    if (target === 'app' && raw.capturedAs !== 'app') {
+      // An older helper does not know app captures and may have taken the whole screen instead:
+      // that picture is dropped here, never kept or returned, and the app's front window is used.
+      target = 'window';
+      raw = await capture(target);
+    }
 
-    const capture: DesktopCaptureResult = {
+    const result: DesktopCaptureResult = {
       kind: 'desktop_screenshot',
       screenshot_id: randomUUID(),
       mimeType: 'image/png',
@@ -228,8 +249,8 @@ export class DesktopControlService implements DesktopControlBridge {
       capturedAt: Date.now(),
     };
 
-    this.captures.record(capture, owner);
-    return capture;
+    this.captures.record(result, owner);
+    return result;
   }
 
   async accessibility(

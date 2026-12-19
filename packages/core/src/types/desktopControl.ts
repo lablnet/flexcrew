@@ -52,7 +52,8 @@ export interface DesktopCaptureResult {
   imageHeight: number;
   logicalBounds: DesktopBounds;
   scaleFactor: number;
-  targetType: 'display' | 'window' | 'region';
+  /** What the picture shows: a display, one window, a region, or every window of one app (menus included). */
+  targetType: 'display' | 'window' | 'region' | 'app';
   displayId?: string;
   window?: DesktopWindowInfo;
   capturedAt: number;
@@ -83,6 +84,7 @@ export interface AccessibilityTreeResult {
 
 export interface DesktopObserveRequest {
   action: 'list_displays' | 'list_windows' | 'capture' | 'zoom';
+  /** Left out for a named app, the service picks: every window of the app where the platform can, else its front window. */
   target?: 'display' | 'window' | 'region';
   displayId?: string;
   windowId?: string;

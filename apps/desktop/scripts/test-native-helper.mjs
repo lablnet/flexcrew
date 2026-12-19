@@ -14,7 +14,10 @@ if (process.platform !== 'darwin') {
 }
 
 const sources = resolve(repoRoot, 'native/desktop-control/mac/Sources');
-const checks = [{ check: 'SecureFieldMaskCheck.swift', uses: ['SecureFieldMask.swift'] }];
+const checks = [
+  { check: 'SecureFieldMaskCheck.swift', uses: ['SecureFieldMask.swift'] },
+  { check: 'AppCaptureCheck.swift', uses: ['AppCapture.swift'] },
+];
 const out = mkdtempSync(join(tmpdir(), 'flexcrew-native-check-'));
 try {
   for (const { check, uses } of checks) {
@@ -35,6 +38,8 @@ try {
         'ApplicationServices',
         '-framework',
         'CoreGraphics',
+        '-framework',
+        'ScreenCaptureKit',
         entry,
         ...uses.map((name) => resolve(sources, name)),
         '-o',

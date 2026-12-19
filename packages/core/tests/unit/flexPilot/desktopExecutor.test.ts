@@ -416,7 +416,8 @@ describe('Flex Pilot desktop observer', () => {
     });
     screen.requestZoom({ x: 400, y: 300, w: 200, h: 100 });
     expect((await observer.observe(signal))?.frame.zoom?.screenshot_id).toBe('zoom');
-    expect(requests[1]).toMatchObject({ target: 'window', windowId: 'w-7', pid: 7, appName: 'Notes', region: { x: 300, y: 200, width: 100, height: 50 } });
+    expect(requests[1]).toMatchObject({ windowId: 'w-7', pid: 7, appName: 'Notes', region: { x: 300, y: 200, width: 100, height: 50 } });
+    expect(requests[1].target).toBeUndefined();
   });
 
   it('takes no zoom for an app run whose screenshot names no window', async () => {

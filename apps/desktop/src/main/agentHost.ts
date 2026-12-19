@@ -31,6 +31,7 @@ import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
@@ -74,6 +75,10 @@ import { createPullRequestHost } from './git/pullRequestHost.js';
 import type { PullRequestDeps } from '@flexcrew/core/services/git/pullRequestService.js';
 import type { GitHostKind } from '@flexcrew/core/services/git/gitHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
+import { createChatPullRequestsHost } from './git/chatPullRequestsHost.js';
+import { createChatRepositoryResolver } from './git/chatRepository.js';
+import { ChatPullRequestStore } from '@flexcrew/core/services/git/chatPullRequestStore.js';
+import { setChatPullRequestsPort } from '@flexcrew/core/services/git/chatPullRequestsPort.js';
 import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
 import { createVoiceTaskHost } from './voice/voiceTaskHost.js';
@@ -262,6 +267,8 @@ function createHost(): DesktopHost {
     isReloadingSettings: () => settingsReloading,
     isSecondary: () => hosts.isBeside(host) || hosts.isDetached(host),
     trackTurn: work => externalTurns.track(work),
+    // A command or connector tool that opened a pull request links it to the chat (never blocks the turn).
+    onToolResult: call => { void chatPullRequests.noteToolResult(call); },
   });
   return host;
 }
@@ -644,8 +651,46 @@ export const pullRequests = createPullRequestHost({
     if (!agent) throw new Error('The chat is not ready.');
     return agent.askSideQuestion(prompt);
   },
+  onStatus: (sessionName, status) => chatPullRequests.rememberBranchStatus(sessionName, status),
+  onCreated: (sessionName, pullRequest) => chatPullRequests.rememberCreated(sessionName, pullRequest),
 });
 startPullRequestMonitor(pullRequests);
+
+const chatRepositoryOf = createChatRepositoryResolver({
+  remote: sessionName => {
+    const remote = remoteChats.get(sessionName);
+    return remote ? { folder: remote.folder, git: remoteGitDeps(remote.connection) } : null;
+  },
+  openCodeFolder: sessionName => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    return config && agent && (config.sessionName || 'default') === sessionName && (config.agentMode ?? 'build') === 'build' ? agent.workspace.root : null;
+  },
+  worktreePath: sessionName => worktreeIndex.get(sessionName)?.path ?? null,
+  lastFolder: sessionName => chatPlaces.folderToRestore(sessionName) ?? null,
+  local: gitHostDeps,
+});
+
+/**
+ * Every pull request each chat opened or works on, several per chat (`docs/code-workspace.md`,
+ * "Pull requests of a chat"): the chat list count, the bar's picker and the agent's
+ * `pull_request_feedback`. Only reads; push, create and merge stay the user's clicks.
+ */
+export const chatPullRequests = createChatPullRequestsHost({
+  store: new ChatPullRequestStore(join(getFlexCrewHome(), 'chat-pull-requests.json')),
+  repositoryOf: chatRepositoryOf,
+  openChat: () => {
+    const config = agentSession.config;
+    return config && (config.agentMode ?? 'build') === 'build' ? config.sessionName || 'default' : null;
+  },
+  changed: sessionName => emit('chat-list:pull-requests', { sessionName, pullRequests: chatPullRequests.list(sessionName) }),
+  openExternal: url => { void openExternalSafe(url).catch(() => false); },
+});
+setChatPullRequestsPort({
+  list: sessionName => chatPullRequests.list(sessionName),
+  feedback: (sessionName, url) => chatPullRequests.feedback(sessionName, url),
+});
+startPullRequestMonitor(chatPullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
 const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
@@ -1111,7 +1156,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
   if (removed) {
-    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
+    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatPullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
     takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); automaticChatTitles.forget(name); clearAutoDecisions(name);
     forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name);
@@ -1121,10 +1166,10 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.interruptAgent(...args);
 /** Add a message to the open chat's running turn ("Add to this turn"). `sessionName` is the chat the message was written in. */
-export function steerOpenChat(sessionName: unknown, id: string, text: string): boolean {
+export function steerOpenChat(sessionName: unknown, id: string, text: string, attachments?: MessageAttachment[]): boolean {
   // A message is only ever delivered to the chat it was written in.
   assertOpenChat(sessionName, hosts.active.sessionName());
-  return turns.steer(id, text);
+  return turns.steer(id, text, attachments);
 }
 /** Take back a message added to the open chat's running turn. */
 export function withdrawOpenChatSteer(sessionName: unknown, id: string): boolean {

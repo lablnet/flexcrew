@@ -10,6 +10,8 @@ import {
 } from '@flexcrew/core/services/git/pullRequestService.js';
 import { parseHostKindAnswer, type GitHostKind } from '@flexcrew/core/services/git/gitHost.js';
 import { parsePrDraft, prDraftPrompt } from '@flexcrew/core/services/git/prDraft.js';
+import type { PullRequestStatus } from '@flexcrew/core/services/git/pullRequestService.js';
+import type { PullRequest } from '@flexcrew/core/services/git/pullRequests.js';
 import type { CreatePullRequestOutcome, PullRequestView } from '../../shared/types/pullRequest.js';
 
 export interface OpenCodeChat {
@@ -37,13 +39,27 @@ export interface PullRequestHostDeps {
   archive?(sessionName: string): Promise<void>;
   /** Ask the open chat's model one question without tools (used to draft the text). */
   ask?(prompt: string): Promise<string>;
+  /** The status of a chat's branch was read (its pull request belongs to the chat: `chatPullRequestsHost`). */
+  onStatus?(sessionName: string, status: PullRequestStatus): void;
+  /** The user created a pull request with the bar. */
+  onCreated?(sessionName: string, pullRequest: PullRequest): void;
 }
 
 interface AutoFixEntry { on: boolean; state: AutoFixState; note?: string }
 
+/**
+ * Auto-fix belongs to one pull request of one chat: a chat can have several (one per branch), and
+ * switching the branch must not carry the switch over to another pull request.
+ */
+const autoFixKey = (sessionName: string, url: string | undefined) => `${sessionName}\n${url ?? ''}`;
+
 export function createPullRequestHost(deps: PullRequestHostDeps) {
   const autoFix = new Map<string, AutoFixEntry>();
+  /** The pull request each chat's branch had when it was last read (the one the bar shows). */
+  const shown = new Map<string, string | undefined>();
   let polling = false;
+
+  const entryOf = (sessionName: string) => autoFix.get(autoFixKey(sessionName, shown.get(sessionName)));
 
   /** Git and the host CLI for this chat: this computer's, or its machine's. */
   function gitOf(open: OpenCodeChat): PullRequestDeps {
@@ -56,9 +72,18 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
     return open;
   }
 
+  /** Read the branch's status: remembers which pull request the chat's bar shows and tells the chat's pull request list. */
+  async function statusOf(open: OpenCodeChat): Promise<PullRequestStatus> {
+    const status = await pullRequestStatus(open.folder, gitOf(open));
+    shown.set(open.sessionName, status.pullRequest?.url);
+    try { deps.onStatus?.(open.sessionName, status); } catch { /* the list is a side record; the bar must still show */ }
+    return status;
+  }
+
   async function view(open: OpenCodeChat): Promise<PullRequestView> {
-    const entry = autoFix.get(open.sessionName);
-    return { ...(await pullRequestStatus(open.folder, gitOf(open))), autoFix: entry?.on === true, autoFixNote: entry?.note };
+    const status = await statusOf(open);
+    const entry = entryOf(open.sessionName);
+    return { ...status, autoFix: entry?.on === true, autoFixNote: entry?.note };
   }
 
   return {
@@ -88,6 +113,9 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
       if (open.processing) throw new Error('Wait for the current task to finish before opening a pull request.');
       const raw = (input && typeof input === 'object' ? input : {}) as { title?: unknown; body?: unknown; draft?: unknown };
       const result = await createPullRequest(open.folder, { title: raw.title, body: raw.body, draft: raw.draft }, gitOf(open));
+      if (result.status === 'created') {
+        try { deps.onCreated?.(open.sessionName, result.pullRequest); } catch { /* see statusOf */ }
+      }
       // Only https pages of the repository's own host are ever opened.
       if (result.status === 'open-page' && result.url.startsWith('https://')) deps.openExternal(result.url);
       return { result, view: await view(open) };
@@ -110,13 +138,16 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
     async setAutoFix(on: unknown): Promise<PullRequestView> {
       if (typeof on !== 'boolean') throw new Error('Invalid setting.');
       const open = chat();
+      const status = await statusOf(open);
+      const key = autoFixKey(open.sessionName, status.pullRequest?.url);
       // Turning it on again starts a fresh count of attempts.
-      autoFix.set(open.sessionName, { on, state: on ? emptyAutoFixState() : autoFix.get(open.sessionName)?.state ?? emptyAutoFixState() });
+      autoFix.set(key, { on, state: on ? emptyAutoFixState() : autoFix.get(key)?.state ?? emptyAutoFixState() });
       return view(open);
     },
 
     forget(sessionName: string): void {
-      autoFix.delete(sessionName);
+      for (const key of [...autoFix.keys()]) if (key.startsWith(`${sessionName}\n`)) autoFix.delete(key);
+      shown.delete(sessionName);
     },
 
     /**
@@ -125,15 +156,20 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
      */
     async poll(): Promise<'idle' | 'sent' | 'stopped'> {
       const open = deps.current();
-      const entry = open ? autoFix.get(open.sessionName) : undefined;
+      const entry = open ? entryOf(open.sessionName) : undefined;
       const archiveOnMerge = deps.archiveOnMerge?.() === true && !!deps.archive;
       if (!open || (!entry?.on && !archiveOnMerge) || open.processing || polling) return 'idle';
       polling = true;
       try {
         const evidence = entry?.on ? await pullRequestEvidence(open.folder, gitOf(open)) : null;
+        // The branch now has another pull request: this switch was for the one before, so nothing is sent.
+        if (evidence && evidence.pullRequest.url !== shown.get(open.sessionName)) {
+          shown.set(open.sessionName, evidence.pullRequest.url);
+          return 'idle';
+        }
         if (!entry?.on) {
           // Only "archive on merge" is on: look at the pull request and nothing else.
-          const found = (await pullRequestStatus(open.folder, gitOf(open))).pullRequest;
+          const found = (await statusOf(open)).pullRequest;
           if (found?.state === 'merged') {
             await deps.archive!(open.sessionName);
             deps.notify(open.sessionName, 'The pull request was merged, so this chat was archived. Its worktree is kept until you remove it.');
@@ -145,7 +181,7 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
           // Evidence exists only for an open pull request: a merged or closed one ends auto-fix and
           // tells the user (the chat is never archived for them; its worktree may hold work).
           const ended = (await pullRequestStatus(open.folder, gitOf(open))).pullRequest;
-          if (ended && ended.state !== 'open') {
+          if (ended && ended.state !== 'open' && ended.url === shown.get(open.sessionName)) {
             entry.on = false;
             if (ended.state === 'merged' && archiveOnMerge) {
               await deps.archive!(open.sessionName);

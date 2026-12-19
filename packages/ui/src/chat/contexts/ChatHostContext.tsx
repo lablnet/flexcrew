@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType, type ReactNode, type RefObject } from 'react';
+import type { PullRequestLinkInfo } from '../lib/pullRequestLinks.js';
 import type { ChatCard } from '@flexcrew/core/services/cards/chatCards.js';
 
 /**
@@ -23,6 +24,11 @@ export interface ChatHostApi {
    * comes from message text, so it is untrusted: validate it and never let a card grant anything.
    */
   renderCard?: (card: ChatCard) => ReactNode | null;
+  /**
+   * What the host knows about a pull request link (its state and title), so the chip can show
+   * them. Without it, or for a pull request the host does not know, the chip shows the name only.
+   */
+  pullRequestLink?: (href: string) => PullRequestLinkInfo | null;
   /** Friendly name for a `provider:model` id shown on assistant replies. */
   modelLabel?: (model: string) => string;
   /** Resolves a stored image attachment to a data URL for preview. */

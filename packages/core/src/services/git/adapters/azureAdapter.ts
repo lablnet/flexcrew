@@ -1,5 +1,5 @@
 import { type GitRemote } from '../gitHost.js';
-import { jsonParserFor, assertSafeBranch, cliFailureText } from './adapterUtils.js';
+import { jsonParserFor, assertPullRequestNumber, assertSafeBranch, cliFailureText } from './adapterUtils.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Azure CLI (az) is not installed. Install it from https://learn.microsoft.com/cli/azure/install-azure-cli, add its DevOps extension ("az extension add --name azure-devops") and run "az login".';
@@ -56,6 +56,11 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       assertSafeBranch(branch);
       const list = json(await az(cwd, ['repos', 'pr', 'list', '--repository', remote.repo, '--source-branch', branch, '--status', 'all', '--top', '1'], 'Could not look up the pull request'), 'pull requests');
       return Array.isArray(list) && list.length ? pullRequest(list[0]) : null;
+    },
+
+    async getPullRequest(cwd, number) {
+      assertPullRequestNumber(number);
+      return pullRequest(json(await az(cwd, ['repos', 'pr', 'show', '--id', String(number)], 'Could not look up the pull request'), 'a pull request'));
     },
 
     async createPullRequest(cwd, draft) {

@@ -1,4 +1,4 @@
-import { ChevronsLeft, ChevronsRight, Clock, Database, FileText, FolderKanban, GitBranch, Inbox, MessageSquare, Palette, PanelLeft, Settings, Sparkles, Wallet } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Clock, Database, FileText, FolderKanban, GitBranch, Inbox, MessageSquare, MousePointer2, Palette, PanelLeft, Settings, Sparkles, Wallet } from 'lucide-react';
 import { useFileViewer } from '../../contexts/FileViewerContext.js';
 import type { DeliverableFile } from '../../../../shared/types.js';
 import type { MainView } from '../../../../shared/types/workspace.js';
@@ -25,6 +25,8 @@ interface ShellRailProps {
   onOpenSettings?: () => void;
   crewVisible?: boolean;
   onToggleCrew?: () => void;
+  /** Opens the Flex Pilot bar: a task done on this computer. */
+  onOpenFlexPilot?: () => void;
   /** Background chats waiting for the user; the inbox button shows only when there are any. */
   waitingCount?: number;
   onOpenInbox?: () => void;
@@ -60,6 +62,7 @@ export function ShellRail(props: ShellRailProps) {
       {!!props.waitingCount && (
         <RailButton {...rb} icon={Inbox} label="Waiting for you" badge={props.waitingCount} onClick={props.onOpenInbox} />
       )}
+      <RailButton {...rb} icon={MousePointer2} label="Flex Pilot" onClick={props.onOpenFlexPilot} />
       <RailButton {...rb} icon={Sparkles} label={props.crewVisible ? 'Hide Desktop Crew' : 'Desktop Crew'} active={props.crewVisible} onClick={props.onToggleCrew} />
       <RailButton {...rb} icon={wide ? ChevronsLeft : ChevronsRight} label={wide ? 'Collapse' : 'Expand'} onClick={() => setWide(!wide)} />
       <RailButton {...rb} icon={Settings} label="Settings" onClick={props.onOpenSettings} />

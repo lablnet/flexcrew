@@ -98,6 +98,28 @@ export default async function flexPilot(t) {
   const folder = process.env.FLEXCREW_TEST_SHOTS;
   if (folder) writeFileSync(join(folder, 'flex-pilot-bar.png'), (await barWindow().webContents.capturePage()).toPNG());
 
+  // A long task with many steps: the bar grows to its limit, then scrolls and keeps the newest step
+  // (and why it failed) in view; the task is shown in full, not cut to one line.
+  const sendEvent = (event) => barWindow().webContents.send('flex-pilot:event', event);
+  const longTask = `Open Notes and make a note called Groceries ${'with milk, eggs and bread '.repeat(6)}`.trim();
+  sendEvent({ type: 'state', view: { id: 'test-run', phase: 'working', mode: 'background', app: 'Notes', task: longTask, steps: 0, note: '' } });
+  for (let i = 1; i <= 60; i++) sendEvent({ type: 'line', line: `click ${i} ${i}`, outcome: 'dispatched' });
+  sendEvent({ type: 'line', line: 'open "Notes"', outcome: 'failed', reason: 'Notes is not allowed yet' });
+  await waitFor(async () => inBar(`document.body.innerText.includes('Notes is not allowed yet')`), 'The bar shows the newest step and why it failed');
+  const scroller = `document.querySelector('[aria-label="What Flex Pilot did"]').closest('.overflow-y-auto')`;
+  try {
+    await waitFor(async () => barWindow().getBounds().height <= 641 && (await inBar(`(() => { const el = ${scroller}; return el.scrollHeight > el.clientHeight; })()`)), 'The bar stops growing at its limit and scrolls');
+    await waitFor(async () => inBar(`(() => { const el = ${scroller}; return el.scrollHeight - el.scrollTop - el.clientHeight <= 4; })()`), 'The newest step is in view');
+  } catch (error) {
+    throw new Error(`${error.message}: window ${JSON.stringify(barWindow().getBounds())} visible ${barWindow().isVisible()} focused ${barWindow().isFocused()}, page ${await inBar('document.visibilityState')}, list ${JSON.stringify(await inBar(`(() => { const el = ${scroller}; return [el.scrollHeight, el.clientHeight, el.scrollTop]; })()`))}`);
+  }
+  assert.ok(await inBar(`document.querySelector('[aria-label="Now"]').innerText.includes(${JSON.stringify(longTask)})`), 'The running task is shown in full');
+  assert.ok(await inBar(`(() => { const now = document.querySelector('[aria-label="Now"]').getBoundingClientRect(); return now.top >= 0 && now.bottom <= window.innerHeight; })()`), 'The running task and Stop stay in view while the list scrolls');
+  assert.ok(await inBar(`[...document.querySelectorAll('[aria-label="What Flex Pilot did"] li')].some(li => li.innerText.includes('click 1 1'))`), 'Every step is kept in the list');
+  if (folder) writeFileSync(join(folder, 'flex-pilot-bar-long.png'), (await barWindow().webContents.capturePage()).toPNG());
+  sendEvent({ type: 'finished', id: 'test-run', result: { status: 'stuck', summary: 'open "Notes" failed: Notes is not allowed yet (3 times in a row)', turns: 3, commands: 60 }, timing: null });
+  await waitFor(async () => inBar(`(() => { const last = document.querySelector('[aria-label="Last task"]'); return !!last && last.innerText.includes(${JSON.stringify(longTask)}) && last.innerText.includes('Ended: it got stuck: open "Notes" failed'); })()`), 'The ended task and its result are shown in full');
+
   // Esc closes the bar.
   await inBar(`document.querySelector('[aria-label="What should Flex Pilot do?"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => !barWindow()?.isVisible(), 'Esc did not close the bar');
@@ -122,11 +144,17 @@ export default async function flexPilot(t) {
   assert.equal(await crewAction(fromCrew, 'open-flex-pilot'), true);
   await waitFor(async () => !!barWindow()?.isVisible(), 'The Crew opens the bar');
 
+  // The Flex Pilot button on the app's left rail opens the bar too.
+  await inBar(`document.querySelector('[aria-label="What should Flex Pilot do?"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await waitFor(async () => !barWindow()?.isVisible(), 'Esc did not close the bar');
+  assert.ok(await evaluate(`(() => { const b = document.querySelector('aside[aria-label="Workspaces"] [aria-label="Flex Pilot"]'); b?.click(); return !!b; })()`), 'The rail has a Flex Pilot button');
+  await waitFor(async () => !!barWindow()?.isVisible(), 'The rail button opens the bar');
+
   // The bar's Settings opens the app's Flex Pilot settings, with the notes editor.
   await inBar(`document.querySelector('[aria-label="Flex Pilot settings"]').click()`);
   await waitFor(async () => evaluate(`document.body.innerText.includes('Your instructions and app notes') && document.body.innerText.includes('How fast Flex Pilot acts')`), 'Settings did not open at Flex Pilot');
   await waitFor(async () => !barWindow()?.isVisible(), 'The bar closes when Settings opens');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.body.innerText.includes('Your instructions and app notes')`), 'Settings did not close');
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

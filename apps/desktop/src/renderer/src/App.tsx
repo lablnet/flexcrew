@@ -443,6 +443,7 @@ export function App() {
               onOpenSettings={() => settings.show()}
               crewVisible={crewWindow.visible}
               onToggleCrew={crewWindow.toggle}
+              onOpenFlexPilot={() => dispatchAppCommand({ type: 'open-flex-pilot' })}
               waitingCount={activity.waiting.length}
               onOpenInbox={overlays.open.inbox}
             />

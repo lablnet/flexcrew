@@ -5,8 +5,10 @@ import { parseTokenKind } from '../git/gitHostTokens.js';
 import {
   getCurrentState,
   pullRequests,
+  chatPullRequests,
   issues,
 } from '../agentHost.js';
+import { parseChatName } from '../../shared/chatName.js';
 import { assertOpenChat as assertChat } from './openChatGuard.js';
 
 export function registerGitHostIpcHandlers(
@@ -26,6 +28,19 @@ export function registerGitHostIpcHandlers(
   handle('pr:token-forget', (_e, kind: unknown, host: unknown) => { gitHostTokens.forget(parseTokenKind(kind), host); return pullRequests.status(); });
   handle('pr:merge-when-ready', (_e, chat?: unknown) => { assertOpenChat(chat); return pullRequests.mergeWhenReady(); });
   handle('pr:set-auto-fix', (_e, on: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.setAutoFix(on); });
+
+  // Every pull request each chat has (several per chat). Reading and linking only: nothing is pushed or merged.
+  // These name their chat on purpose and are not limited to the open one: the chat list acts on any row
+  // (badge, row menu), and each call only touches the named chat's own list and folder.
+  handle('chat-pull-requests:all', () => chatPullRequests.all());
+  handle('chat-pull-requests:link', (_e, chat: unknown, text: unknown) => chatPullRequests.linkByUser(parseChatName(chat), text));
+  handle('chat-pull-requests:unlink', (_e, chat: unknown, url: unknown) => chatPullRequests.unlink(parseChatName(chat), url));
+  handle('chat-pull-requests:open', (_e, chat: unknown, url: unknown) => { chatPullRequests.open(parseChatName(chat), url); });
+  handle('chat-pull-requests:refresh', async (_e, chat: unknown) => {
+    const name = parseChatName(chat);
+    await chatPullRequests.refresh(name);
+    return chatPullRequests.list(name);
+  });
 
   // Start from an issue (open Code chat). The issue text is only placed in the composer.
   handle('issues:availability', () => issues.availability());

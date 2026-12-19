@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { CrewActionType } from '../../../shared/types/voice.js';
 
 /** Actions the host relays to this window; stopping Flex Pilot is handled by the host itself. */
-export type RelayedCrewAction = Exclude<CrewActionType, 'stop-flex-pilot'>;
+export type RelayedCrewAction = Exclude<CrewActionType, 'stop-flex-pilot' | 'open-flex-pilot'>;
 
 export type CrewActionHandlers = Record<RelayedCrewAction, () => void>;
 

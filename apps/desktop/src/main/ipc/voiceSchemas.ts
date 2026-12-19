@@ -41,6 +41,7 @@ const CREW_ACTIONS: ReadonlySet<CrewActionType> = new Set<CrewActionType>([
   'end-call',
   'open-settings',
   'stop-flex-pilot',
+  'open-flex-pilot',
 ]);
 
 function fail(message: string): never {

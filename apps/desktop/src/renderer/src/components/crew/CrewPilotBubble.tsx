@@ -3,15 +3,15 @@ import { ExternalLink, MousePointer2, Square } from 'lucide-react';
 interface CrewPilotBubbleProps {
   pilot: { status: string; waiting: boolean };
   onHover: () => void;
-  onOpenMain: () => void;
+  onOpen: () => void;
   onStop: () => void;
 }
 
 /**
  * What Flex Pilot is doing, above the Crew, with Stop always within reach. A Flex Pilot question is
- * never answered here: the bubble only points to the app, where the question is shown in full.
+ * never answered here: the bubble only opens the Flex Pilot bar, where the question is shown in full.
  */
-export function CrewPilotBubble({ pilot, onHover, onOpenMain, onStop }: CrewPilotBubbleProps) {
+export function CrewPilotBubble({ pilot, onHover, onOpen, onStop }: CrewPilotBubbleProps) {
   return (
     <div
       role="status"
@@ -22,7 +22,7 @@ export function CrewPilotBubble({ pilot, onHover, onOpenMain, onStop }: CrewPilo
       <MousePointer2 className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={pilot.status}>{pilot.status}</span>
       {pilot.waiting && (
-        <button type="button" onClick={onOpenMain} title="Answer in FlexCrew" aria-label="Answer in FlexCrew"
+        <button type="button" onClick={onOpen} title="Answer in the Flex Pilot bar" aria-label="Answer in the Flex Pilot bar"
           className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border-0 bg-white/[0.06] text-subtle hover:bg-white/[0.12] hover:text-white cursor-pointer">
           <ExternalLink className="h-3 w-3" />
         </button>

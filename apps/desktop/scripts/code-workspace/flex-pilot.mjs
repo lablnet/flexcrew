@@ -1,90 +1,119 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The `flex-pilot` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
- * The fixture's model cannot read images, so no run starts here: this checks the host's
- * refusals and argument checks over real IPC, and the dialog from the command palette.
- * Whole runs are covered by the core tests with a fake desktop bridge.
+ * The fixture's model cannot read images, so no run starts here: this checks the Flex Pilot bar
+ * (its own window, opened from the palette), the host's refusals and argument checks over the
+ * bar's scoped API, the notes in Settings and a live call's routes. Whole runs are covered by the
+ * core tests with a fake desktop bridge.
  */
 export default async function flexPilot(t) {
-  const { S, api, clickButton, evaluate, ipcMain, shot, sleep, step, waitFor } = t;
-  assert.equal(await api('flexPilotState'), null, 'No run before one is started');
+  const { S, BrowserWindow, api, evaluate, ipcMain, sleep, step, waitFor } = t;
+  const barWindow = () => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes('flexPilotBar.html'));
+  const inBar = (js) => barWindow().webContents.executeJavaScript(js);
+  const bar = (method, ...args) => inBar(`window.flexPilotBarApi.${method}(...${JSON.stringify(args)})`);
 
-  // The host checks everything the window sends.
-  assert.deepEqual(await api('flexPilotStart', null), { started: false, reason: 'invalid request' });
-  assert.deepEqual(await api('flexPilotStart', { task: '', mode: 'background' }), { started: false, reason: 'say what Flex Pilot should do' });
-  assert.deepEqual(await api('flexPilotStart', { task: 'x', mode: 'act' }), { started: false, reason: 'unknown mode' });
-  assert.match((await api('flexPilotStart', { task: 'x', mode: 'drive', app: 'Notes' })).reason, /allow it first/);
-  assert.deepEqual(await api('flexPilotStart', { task: 'x', mode: 'background', app: '1Password' }), {
+  // The palette opens the bar: its own window, over the app.
+  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
+  await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
+  await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'Flex Pilot'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(300);
+  assert.ok(await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"], button')].find(e => e.textContent.includes('Flex Pilot: do a task')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
+  await waitFor(async () => !!barWindow()?.isVisible(), 'The Flex Pilot bar did not open');
+  await waitFor(async () => inBar(`!!document.querySelector('[aria-label="What should Flex Pilot do?"]')`), 'The bar did not draw');
+
+  // The bar's page can reach only its own scoped API: not the app's, and no notes or settings.
+  assert.equal(await inBar('typeof window.agentApi'), 'undefined', 'The bar has no app API');
+  assert.equal(await inBar(`['notes', 'setInstructions', 'callTask', 'showBar'].some(k => k in window.flexPilotBarApi)`), false, 'The bar cannot change notes or start a call');
+  assert.equal(await bar('state'), null, 'No run before one is started');
+
+  // The host checks everything the bar sends.
+  assert.deepEqual(await bar('start', null), { started: false, reason: 'invalid request' });
+  assert.deepEqual(await bar('start', { task: '', mode: 'background', app: null }), { started: false, reason: 'say what Flex Pilot should do' });
+  assert.deepEqual(await bar('start', { task: 'x', mode: 'act', app: null }), { started: false, reason: 'unknown mode' });
+  assert.match((await bar('start', { task: 'x', mode: 'drive', app: 'Notes' })).reason, /allow it first/);
+  assert.deepEqual(await bar('start', { task: 'x', mode: 'background', app: '1Password' }), {
     started: false,
     reason: 'Control of protected security/settings app "1Password" is blocked for safety.',
   });
   // A model that cannot see is refused before anything touches the screen.
-  assert.match((await api('flexPilotStart', { task: 'open the menu', mode: 'background' })).reason, /cannot see the screen/);
-  assert.equal(await api('flexPilotState'), null);
-  assert.equal(await api('flexPilotAnswer', 'q-1', 'yes'), 'invalid', 'Only a real boolean answers');
-  assert.equal(await api('flexPilotAnswer', 'q-1', true), 'unknown', 'No question is open');
-  await api('flexPilotStop');
-
-  // Readiness names what is missing; the fixture's model cannot see.
-  const readiness = await api('flexPilotReadiness');
+  assert.match((await bar('start', { task: 'open the menu', mode: 'background', app: null })).reason, /cannot see the screen/);
+  assert.equal(await bar('answer', 'q-1', 'yes'), 'invalid', 'Only a real boolean answers');
+  assert.equal(await bar('answer', 'q-1', true), 'unknown', 'No question is open');
+  assert.deepEqual(await bar('replay', 'missing'), { started: false, reason: 'that task is no longer in the history' });
+  const readiness = await bar('readiness');
   assert.equal(readiness.ready, false);
   assert.match(readiness.items.find((item) => item.id === 'model')?.label ?? '', /cannot see the screen/);
-  // Notes are checked by the host: a secret is refused, a note is kept for its app only.
+
+  // The bar itself: the microphone, what is missing, the task, the modes and Drive's consent.
+  assert.equal(await inBar(`!!document.querySelector('[aria-label="Type while speaking"]')`), true, 'The task can be spoken');
+  assert.equal(await inBar(`!!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), true, 'The bar says what is missing');
+  const startDisabled = () => inBar(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
+  assert.equal(await startDisabled(), true, 'Start waits for a task');
+  await inBar(`(() => { const el = document.querySelector('[aria-label="What should Flex Pilot do?"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(el, 'Open the File menu'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await waitFor(async () => (await startDisabled()) === false, 'Start is offered once there is a task');
+  const chooseMode = (label) => inBar(`[...document.querySelectorAll('[role="radio"]')].find(b => b.textContent.trim() === ${JSON.stringify(label)})?.click() ?? false`);
+  assert.deepEqual(await inBar(`[...document.querySelectorAll('[role="radio"]')].map(b => b.textContent.trim())`), ['Show me', 'Plan only', 'Background', 'Take over']);
+  await chooseMode('Take over');
+  await waitFor(async () => inBar(`document.body.innerText.includes('Let Flex Pilot move my pointer')`), 'Take over asks for consent');
+  assert.equal(await startDisabled(), true, 'Take over waits for consent');
+  await chooseMode('Background');
+  await waitFor(async () => (await startDisabled()) === false, 'Leaving Take over offers Start again');
+  await inBar(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Start').click()`);
+  const alertText = () => inBar(`document.querySelector('[role="alert"]')?.textContent ?? ''`);
+  try {
+    await waitFor(async () => (await alertText()).includes('cannot see the screen'), 'The refusal is shown in the bar');
+  } catch (error) {
+    // Say what the bar showed instead, so a failure in a long run can be told apart.
+    throw new Error(`${error.message}; the bar showed: ${JSON.stringify(await alertText())}`);
+  }
+
+  // Opened from another app (the shortcut, the menu-bar icon): aimed at that app, which can be dropped.
+  barWindow().webContents.send('flex-pilot:summon', { app: 'Notes', listen: false });
+  await waitFor(async () => inBar(`document.body.innerText.includes('In: Notes')`), 'The bar is aimed at the app in front');
+  await inBar(`document.querySelector('[aria-label="Work on the whole screen instead"]').click()`);
+  await waitFor(async () => inBar(`document.body.innerText.includes('In: Whole screen')`), 'The bar can work on the whole screen instead');
+  // The window fits its content.
+  const contentHeight = () => inBar(`Math.ceil(document.querySelector('[aria-label="Flex Pilot"]').getBoundingClientRect().height)`);
+  try {
+    await waitFor(async () => Math.abs(barWindow().getBounds().height - await contentHeight()) <= 2, 'The bar window fits its content');
+  } catch (error) {
+    throw new Error(`${error.message}: window ${barWindow().getBounds().height}px, content ${await contentHeight()}px`);
+  }
+  const folder = process.env.FLEXCREW_TEST_SHOTS;
+  if (folder) writeFileSync(join(folder, 'flex-pilot-bar.png'), (await barWindow().webContents.capturePage()).toPNG());
+
+  // Esc closes the bar.
+  await inBar(`document.querySelector('[aria-label="What should Flex Pilot do?"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await waitFor(async () => !barWindow()?.isVisible(), 'Esc did not close the bar');
+
+  // Notes live in Settings, checked by the host: a secret is refused, a note is kept for its app only.
   assert.match((await api('flexPilotSetInstructions', 'password: hunter2hunter2')).reason, /password or key/);
   assert.deepEqual((await api('flexPilotAddAppNote', 'Notes', 'use the Work folder')).notes.apps, [{ app: 'Notes', notes: ['use the Work folder'] }]);
   assert.equal((await api('flexPilotResetNotes')).summary, 'Cleared 1 app note.');
-  // Nothing ran, so there is nothing to plan again.
-  assert.deepEqual(await api('flexPilotReplay', 'missing'), { started: false, reason: 'that task is no longer in the history' });
 
   // A live call's routes: a call never gets Drive, and a refusal comes back as JSON for the model.
   assert.deepEqual(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'drive', null)), { ok: false, error: 'mode must be one of background, guide, dry-run' });
   assert.match(JSON.parse(await api('flexPilotCallTask', 'open the menu', 'background', null)).error, /cannot see the screen/);
   assert.deepEqual(JSON.parse(await api('flexPilotCallStop')), { ok: true });
   await api('flexPilotCallEnded');
-  assert.equal(await api('flexPilotState'), null);
 
-  // The Crew's Stop goes through the Crew's own route and is handled by the host; with no run the
-  // presence shows none.
+  // The Crew's Stop and "answer" go through the Crew's own route and are handled by the host.
   const crewAction = ipcMain._invokeHandlers?.get('crew:trigger-action');
   assert.ok(crewAction, 'crew:trigger-action is registered');
-  assert.equal(await crewAction({ sender: S.win.webContents, senderFrame: S.win.webContents.mainFrame }, 'stop-flex-pilot'), true);
+  const fromCrew = { sender: S.win.webContents, senderFrame: S.win.webContents.mainFrame };
+  assert.equal(await crewAction(fromCrew, 'stop-flex-pilot'), true);
   assert.equal((await evaluate('window.agentApi.getVoicePresence()')).flexPilot, null);
+  assert.equal(await crewAction(fromCrew, 'open-flex-pilot'), true);
+  await waitFor(async () => !!barWindow()?.isVisible(), 'The Crew opens the bar');
 
-  // The dialog opens from the command palette and guides the form.
-  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }))`);
-  await waitFor(async () => evaluate(`!!document.querySelector('[cmdk-input], input[placeholder*="earch"]')`), 'The palette did not open');
-  await evaluate(`(() => { const input = document.querySelector('[cmdk-input], input[placeholder*="earch"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'Flex Pilot'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  await sleep(300);
-  assert.ok(await clickButton('Flex Pilot: do a task on this computer…') || await evaluate(`(() => { const el = [...document.querySelectorAll('[cmdk-item], [role="option"]')].find(e => e.textContent.includes('Flex Pilot')); el?.click(); return !!el; })()`), 'The palette lists Flex Pilot');
-  await waitFor(async () => evaluate(`!!document.querySelector('[aria-label="Flex Pilot"]')`), 'The Flex Pilot dialog did not open');
-  assert.equal(await evaluate(`!!document.querySelector('[aria-label="Flex Pilot"] [aria-label="Type while speaking"]')`), true, 'The task can be spoken');
-  assert.equal(await evaluate(`!!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), true, 'The dialog says what is missing');
-  const startDisabled = () => evaluate(`[...document.querySelectorAll('[aria-label="Flex Pilot"] button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
-  assert.equal(await startDisabled(), true, 'Start waits for a task');
-  const setField = (label, value, tag = 'HTMLTextAreaElement') => evaluate(`(() => { const el = document.querySelector('[aria-label=${JSON.stringify(label)}]'); const set = Object.getOwnPropertyDescriptor(window.${tag}.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event(${JSON.stringify(tag === 'HTMLSelectElement' ? 'change' : 'input')}, { bubbles: true })); return true; })()`);
-  await setField('What should Flex Pilot do?', 'Open the File menu');
-  await waitFor(async () => (await startDisabled()) === false, 'Start is offered once there is a task');
-  await setField('How Flex Pilot may act', 'drive', 'HTMLSelectElement');
-  await waitFor(async () => evaluate(`document.body.innerText.includes('Let Flex Pilot move my pointer')`), 'Drive asks for consent');
-  assert.equal(await startDisabled(), true, 'Drive waits for consent');
-  await setField('How Flex Pilot may act', 'background', 'HTMLSelectElement');
-  await waitFor(async () => (await startDisabled()) === false, 'Leaving Drive offers Start again');
-  assert.ok(await clickButton('Start'), 'Start can be pressed');
-  const alertText = () => evaluate(`document.querySelector('[aria-label="Flex Pilot"] [role="alert"]')?.textContent ?? ''`);
-  try {
-    await waitFor(async () => (await alertText()).includes('cannot see the screen'), 'The refusal is shown in the dialog');
-  } catch (error) {
-    // Say what the dialog showed instead, so a failure in a long run can be told apart.
-    throw new Error(`${error.message}; the dialog showed: ${JSON.stringify(await alertText())}`);
-  }
-  await shot('flex-pilot-dialog');
+  // The bar's Settings opens the app's Flex Pilot settings, with the notes editor.
+  await inBar(`document.querySelector('[aria-label="Flex Pilot settings"]').click()`);
+  await waitFor(async () => evaluate(`document.body.innerText.includes('Your instructions and app notes') && document.body.innerText.includes('How fast Flex Pilot acts')`), 'Settings did not open at Flex Pilot');
+  await waitFor(async () => !barWindow()?.isVisible(), 'The bar closes when Settings opens');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');
-  // The Flex Pilot shortcut opens the dialog aimed at the app that was in front.
-  S.win.webContents.send('flex-pilot:summon', { app: 'Notes', listen: false });
-  await waitFor(async () => evaluate(`document.querySelector('[aria-label="App to work in"]')?.value === 'Notes'`), 'The shortcut opens Flex Pilot aimed at the app in front');
-  await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close again');
-  step('flex-pilot: the host refuses bad requests, protected apps, Drive from a call and a model that cannot see; the dialog opens from the palette, offers the microphone, says what is missing, asks consent before Drive and shows refusals; the shortcut opens it aimed at the app in front; the Crew can stop it');
+  await waitFor(async () => evaluate(`!document.body.innerText.includes('Your instructions and app notes')`), 'Settings did not close');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot');
 }

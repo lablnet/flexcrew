@@ -12,6 +12,7 @@ import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
+import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
 /** Longest confirmation id the window may name; the host's own ids are far shorter. */
 const MAX_ID_CHARS = 128;
@@ -41,6 +42,8 @@ export interface FlexPilotHostParts {
   notes?: PilotNotesPort;
   /** The facts readiness is decided from. */
   probe?: () => Promise<PilotReadinessInput>;
+  /** The speed chosen in Settings, for a run that names none. */
+  pace?: () => PilotPace;
 }
 
 export interface FlexPilotHost {
@@ -98,7 +101,7 @@ export function createFlexPilotHost(
       if (typeof request !== 'object' || request === null || Array.isArray(request)) return { started: false, reason: 'invalid request' };
       // Only the known fields travel on: nothing else from the window reaches the run.
       const { task, mode, app, driveConsent, pace } = request as Record<string, unknown>;
-      return controller.start({ task, mode, app, driveConsent, pace } as PilotStartRequest);
+      return controller.start({ task, mode, app, driveConsent, pace: pace ?? parts.pace?.() } as PilotStartRequest);
     },
     stop: () => controller.stop(),
     answer(id, approved) {
@@ -113,7 +116,7 @@ export function createFlexPilotHost(
       // Checked again here with the same rules as the window: a call never asks for Drive or consent.
       const call = parseLiveToolCall('flex_pilot', { task, mode, app });
       if (call.tool !== 'pilot') return JSON.stringify({ ok: false, error: call.tool === 'invalid' ? call.error : 'invalid request' });
-      const started = controller.start({ task: call.task, mode: call.mode, app: call.app });
+      const started = controller.start({ task: call.task, mode: call.mode, app: call.app, pace: parts.pace?.() });
       if (!started.started) return JSON.stringify({ ok: false, error: started.reason });
       callRun = started.id;
       try {
@@ -152,7 +155,7 @@ export function createFlexPilotHost(
       const record = runs.find(id);
       if (!record) return { started: false, reason: 'that task is no longer in the history' };
       // A replay never inherits what the run was allowed to do: it only plans, and asks for nothing.
-      return controller.start({ task: record.task, mode: 'dry-run', app: record.app });
+      return controller.start({ task: record.task, mode: 'dry-run', app: record.app, pace: parts.pace?.() });
     },
     dispose: () => controller.dispose(),
   };

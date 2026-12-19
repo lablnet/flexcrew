@@ -165,6 +165,8 @@ export const preferencesSchema = z.object({
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
   flexPilotShortcut: acceleratorSchema('', true),
+  flexPilotMenuBar: z.boolean().default(true),
+  flexPilotPace: z.enum(['deliberate', 'balanced', 'fast']).default('balanced'),
   /** Finance live market data. Off until the user opts in, so no symbol or currency leaves the machine before that. */
   marketDataEnabled: z.boolean().default(false),
   /** Where prices come from. 'none' keeps exchange rates (no key needed) without price lookups. */
@@ -195,7 +197,6 @@ export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
-    { key: 'flexPilotShortcut', label: 'Flex Pilot shortcut', description: 'Press these keys in any app to open Flex Pilot aimed at that app and start listening for the task. Off until you choose keys.', kind: 'shortcut' },
     { key: 'agentMemory', label: 'Let the agent remember between chats', description: 'In Code and Cowork chats the agent can save small notes about how you like to work and about the project (a correction you made, a preference, where something lives) and sees their titles in later chats of the same project. Notes are kept on this computer, outside the project folder; passwords and keys are never saved. See and delete them with "Agent memory" in the command palette.', kind: 'switch' },
     { key: 'addToRunningTurn', label: 'Messages sent while the agent works join its task', description: 'Press Enter while the agent is working and your message is read at its next step, without stopping it: it answers your question or changes course and carries on. Alt+Enter keeps a message waiting until the agent is done instead. Turn this off to make Enter wait and Alt+Enter join.', kind: 'switch' },
     { key: 'finishCheck', label: 'Check the work before finishing', description: 'In a Code chat, when the agent stops with items left on its task list, or after changing files without running anything to check them, FlexCrew asks it once to finish and verify. This can add one extra turn after a message.', kind: 'switch' },
@@ -204,11 +205,16 @@ export const preferenceGroups = [
     { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },
     { key: 'suggestionModel', label: 'Model for suggestions', description: 'Leave empty to use the chat\'s own model, or name a smaller, cheaper one as provider:model. The last few messages of the chat are sent to that model.', kind: 'text' },
     { key: 'exploreModel', label: 'Model for search specialists', description: 'Specialists that only find and read (explore, research) can use a smaller, faster model while the chat keeps its own. Name one of your enabled models as provider:model, or leave empty to use the chat\'s model.', kind: 'text' },
-    { key: 'flexPilotModel', label: 'Model for Flex Pilot', description: 'Flex Pilot uses the open chat\'s model to look at your screen and plan. Name another of your enabled models as provider:model (it must be able to see images), or leave empty. Screenshots of the app Flex Pilot works in are sent to that model.', kind: 'text' },
     { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
     { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
     { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },
     { key: 'verbose', label: 'Detailed diagnostics', description: 'Write model timings and outcomes to this project’s runtime-diagnostics.jsonl. Message text and API keys are excluded.', kind: 'switch' },
+  ] },
+  { id: 'flexPilot', title: 'Flex Pilot', description: 'Flex Pilot does tasks on this computer from a small bar: open it from the menu bar, its shortcut or the command palette.', fields: [
+    { key: 'flexPilotShortcut', label: 'Flex Pilot shortcut', description: 'Press these keys in any app to open the Flex Pilot bar aimed at that app and start listening for the task. Off until you choose keys.', kind: 'shortcut' },
+    { key: 'flexPilotMenuBar', label: 'Show Flex Pilot in the menu bar', description: 'An icon in the menu bar (the system tray on Windows and Linux) opens the Flex Pilot bar.', kind: 'switch' },
+    { key: 'flexPilotPace', label: 'How fast Flex Pilot acts', description: 'The pause after each click or keystroke. Slower is easier to follow; the safety checks are the same at every speed.', kind: 'select', choices: ['deliberate', 'balanced', 'fast'], choiceLabels: { deliberate: 'Slow', balanced: 'Normal', fast: 'Fast' } },
+    { key: 'flexPilotModel', label: 'Model for Flex Pilot', description: 'Flex Pilot uses the open chat\'s model (or, with no chat open, the default model) to look at your screen and plan. Name another of your enabled models as provider:model (it must be able to see images), or leave empty. Screenshots of the app Flex Pilot works in are sent to that model.', kind: 'text' },
   ] },
   { id: 'agent', title: 'Agent & generation', description: 'Control response generation, context, and task limits.', fields: [
     { key: 'temperature', label: 'Temperature', description: 'Lower values produce more consistent responses.', kind: 'number', min: 0, max: 2, step: 0.1 },
@@ -250,4 +256,4 @@ export const preferenceGroups = [
     { key: 'desktopControlAllowAnyApp', label: 'Allow any non-blocked app without prompting', description: 'Skips first-use per-app prompts while keeping credential and security apps blocked.', kind: 'switch' },
     { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Controls how your selected model interacts with desktop apps. Auto and Unified work with any model; Native uses built-in computer-use formatting on supported Claude and OpenAI models without switching your model.', kind: 'select', choices: ['auto', 'unified', 'native'] },
   ] },
-] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'|'shortcut'; choices?: string[]; min?: number; max?: number; step?: number }> }>;
+] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'|'shortcut'; choices?: string[]; choiceLabels?: Record<string, string>; min?: number; max?: number; step?: number }> }>;

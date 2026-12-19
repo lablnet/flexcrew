@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
 import {
   canSteer,
   EMPTY_FORM,
@@ -7,15 +8,15 @@ import {
   formProblem,
   handoffPrompt,
   historyRows,
-  appNotesOf,
-  notesApp,
   HISTORY_ROWS,
-  MAX_HANDOFF_CHARS,
   isRunning,
   outcomeLabel,
   phaseLabel,
   spokenUpdate,
-  rememberedPace,
+  statusLine,
+  targetLabel,
+  closesOnStart,
+  MODE_CHOICES,
   reduceFlexPilot,
   requestFromForm,
   resultLine,
@@ -105,8 +106,8 @@ describe('the Flex Pilot form', () => {
   });
 
   it('sends consent only for Drive and the whole screen for an empty app', () => {
-    expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true, pace: 'balanced' })).toEqual({ task: 't', mode: 'background', app: null, pace: 'balanced' });
-    expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true, pace: 'fast' });
+    expect(requestFromForm({ task: ' t ', mode: 'background', app: '  ', driveConsent: true })).toEqual({ task: 't', mode: 'background', app: null });
+    expect(requestFromForm({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ task: 't', mode: 'drive', app: 'Mail', driveConsent: true });
   });
 });
 
@@ -149,34 +150,36 @@ describe('the history list', () => {
   });
 });
 
-describe('the notes editor', () => {
-  it("is about the form's app, and shows that app's notes whatever the case", () => {
-    expect(notesApp({ ...EMPTY_FORM, app: '  ' })).toBeNull();
-    expect(notesApp({ ...EMPTY_FORM, app: ' Mail ' })).toBe('Mail');
-    const notes = { instructions: '', apps: [{ app: 'Mail', notes: ['sign as Sam'] }] };
-    expect(appNotesOf(notes, 'mail')).toEqual(['sign as Sam']);
-    expect(appNotesOf(notes, 'Notes')).toEqual([]);
-    expect(appNotesOf(notes, null)).toEqual([]);
+describe('the bar', () => {
+  it('says what it is aimed at', () => {
+    expect(targetLabel({ ...EMPTY_FORM, app: '  ' })).toBe('Whole screen');
+    expect(targetLabel({ ...EMPTY_FORM, app: ' Mail ' })).toBe('Mail');
+  });
+
+  it('shows how the last run ended, the run now, why it cannot start, or ready', () => {
+    expect(statusLine(EMPTY_PANEL, null)).toBe('Ready');
+    expect(statusLine(EMPTY_PANEL, 'say what Flex Pilot should do')).toBe('say what Flex Pilot should do');
+    const working = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: { ...view('r1', 'working'), steps: 1 } });
+    expect(statusLine(working, null)).toBe(`${phaseLabel('working')} · 1 step`);
+    const ended = reduceFlexPilot(working, { type: 'finished', id: 'r1', result: { status: 'done', summary: 'sent', turns: 1, commands: 1 }, timing: timing(0, 0, 0) });
+    expect(statusLine(ended, 'anything')).toBe('Done: sent');
+  });
+
+  it('closes when a task takes over the pointer, and lists the modes from showing to taking over', () => {
+    expect(closesOnStart({ ...EMPTY_FORM, mode: 'drive' })).toBe(true);
+    for (const mode of ['guide', 'dry-run', 'background'] as const) expect(closesOnStart({ ...EMPTY_FORM, mode })).toBe(false);
+    expect(MODE_CHOICES.map((choice) => choice.mode)).toEqual(['guide', 'dry-run', 'background', 'drive']);
   });
 });
 
 describe('a spoken task answered aloud', () => {
   it('says what Flex Pilot says, that it asks, and how it ended, on one line', () => {
     expect(spokenUpdate({ type: 'said', text: 'Opening\n  Mail' })).toBe('Opening Mail');
-    expect(spokenUpdate({ type: 'confirm', id: 'c', summary: 'press Send', reason: 'it sends mail', expiresAt: 0 })).toBe('Flex Pilot asks: press Send. Answer in the app.');
+    expect(spokenUpdate({ type: 'confirm', id: 'c', summary: 'press Send', reason: 'it sends mail', expiresAt: 0 })).toBe('Flex Pilot asks: press Send. Answer in the Flex Pilot bar.');
     expect(spokenUpdate({ type: 'finished', id: 'r', result: { status: 'done', summary: 'sent', turns: 1, commands: 1 }, timing: timing(0, 0, 0) })).toBe('Done: sent');
     expect(spokenUpdate({ type: 'line', line: 'click 1 1', outcome: 'dispatched' })).toBeNull();
     expect(spokenUpdate({ type: 'said', text: ' ' })).toBeNull();
     expect(spokenUpdate({ type: 'said', text: 'x'.repeat(900) })!.length).toBe(300);
-  });
-});
-
-describe('the pace', () => {
-  it('uses a remembered pace only when it is a known one', () => {
-    expect(rememberedPace('fast')).toBe('fast');
-    expect(rememberedPace(undefined)).toBe('balanced');
-    expect(rememberedPace('warp')).toBe('balanced');
-    expect(EMPTY_FORM.pace).toBe('balanced');
   });
 });
 

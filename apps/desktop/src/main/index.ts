@@ -25,7 +25,7 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
-import { flexPilot, flexPilotShortcut, pilotOverlay, syncFlexPilotShortcut } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotBar, flexPilotShortcut, pilotOverlay, showFlexPilotBar, syncFlexPilotShortcut, toggleFlexPilotBar } from './flexPilot/flexPilotRuntime.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
@@ -96,6 +96,8 @@ function createTray(logoPath: string) {
   const icon = nativeImage.createFromPath(logoPath).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   const contextMenu = Menu.buildFromTemplate([
+    { label: 'Flex Pilot…', click: () => void showFlexPilotBar({ aimAtScreen: true }) },
+    { type: 'separator' },
     {
       label: 'Show App',
       click: () => {
@@ -118,8 +120,15 @@ function createTray(logoPath: string) {
       },
     },
   ]);
-  tray.setToolTip('FlexCrew');
-  tray.setContextMenu(contextMenu);
+  tray.setToolTip('FlexCrew: click for Flex Pilot');
+  if (process.platform === 'linux') {
+    // Linux trays do not report clicks: the menu is the only way in.
+    tray.setContextMenu(contextMenu);
+    return;
+  }
+  // Like a menu-bar app: a click opens the Flex Pilot bar under the icon, a right-click the menu.
+  tray.on('click', (_event, bounds) => void toggleFlexPilotBar(bounds));
+  tray.on('right-click', () => tray?.popUpContextMenu(contextMenu));
 }
 
 /** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
@@ -311,6 +320,7 @@ function runShutdowns(): void {
   // Before the desktop service: the run releases its lease through it.
   void flexPilot.dispose().catch(() => undefined);
   pilotOverlay.dispose();
+  flexPilotBar.dispose();
   flexPilotShortcut.dispose();
   desktopControlService.dispose();
   shutdownAppControl();

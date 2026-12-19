@@ -211,5 +211,6 @@ export function useCrewCompanion() {
     endCall: () => void window.crewApi?.triggerAction('end-call'),
     openSettings: () => void window.crewApi?.triggerAction('open-settings'),
     stopFlexPilot: () => void window.crewApi?.triggerAction('stop-flex-pilot'),
+    openFlexPilot: () => void window.crewApi?.triggerAction('open-flex-pilot'),
   };
 }

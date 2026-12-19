@@ -1,0 +1,42 @@
+import type { PilotHostEvent, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
+import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
+import type { SynthesizeSpeechInput, SynthesizeSpeechOutput, TranscribeAudioInput, TranscribeAudioOutput } from './voice.js';
+
+/** Why the bar was opened: the app it is aimed at (null: the whole screen) and whether to listen. */
+export interface FlexPilotSummon {
+  app: string | null;
+  listen: boolean;
+}
+
+/** What the bar asks the app window to do for it (`flex-pilot:to-window`). */
+export type FlexPilotWindowRequest = { action: 'open-settings' } | { action: 'continue-in-chat'; prompt: string };
+
+/**
+ * The Flex Pilot bar's whole surface (`preload/flexPilotBar.ts`): its own run, its voice, and a few
+ * requests to the app window. Every channel is in `FLEX_PILOT_BAR_ALLOWED_CHANNELS`, and the host
+ * checks every argument again.
+ */
+export interface FlexPilotBarApi {
+  state: () => Promise<PilotView | null>;
+  start: (request: { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean }) => Promise<PilotStartResult>;
+  stop: () => Promise<void>;
+  answer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
+  steer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  readiness: () => Promise<PilotReadiness>;
+  history: () => Promise<PilotRunRecord[]>;
+  clearHistory: () => Promise<void>;
+  replay: (id: string) => Promise<PilotStartResult>;
+  onEvent: (cb: (event: PilotHostEvent) => void) => () => void;
+  onSummon: (cb: (summon: FlexPilotSummon) => void) => () => void;
+  /** Close the bar (Esc, or after starting a task that takes the pointer). */
+  hide: () => Promise<void>;
+  /** The bar's content height, so the window fits it. */
+  resize: (height: number) => Promise<void>;
+  openSettings: () => Promise<void>;
+  /** A new chat with `prompt` in its box, not sent. */
+  continueInChat: (prompt: string) => Promise<void>;
+  transcribeAudio: (input: TranscribeAudioInput) => Promise<TranscribeAudioOutput>;
+  synthesizeSpeech: (input: SynthesizeSpeechInput) => Promise<SynthesizeSpeechOutput>;
+}

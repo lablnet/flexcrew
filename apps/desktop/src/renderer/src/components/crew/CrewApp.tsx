@@ -41,7 +41,7 @@ export function CrewApp() {
       {crew.approval.approval ? (
         <CrewApprovalBubble approval={crew.approval} more={presence.moreApprovals} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} />
       ) : presence.flexPilot ? (
-        <CrewPilotBubble pilot={presence.flexPilot} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} onStop={crew.stopFlexPilot} />
+        <CrewPilotBubble pilot={presence.flexPilot} onHover={() => crew.setInteractive(true)} onOpen={crew.openFlexPilot} onStop={crew.stopFlexPilot} />
       ) : presence.notice ? (
         <button
           type="button"

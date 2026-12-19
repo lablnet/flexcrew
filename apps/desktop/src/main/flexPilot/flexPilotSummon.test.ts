@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createFlexPilotSummon, summonTarget } from './flexPilotSummon.js';
+import { createFlexPilotSummon, readSummon, summonTarget } from './flexPilotSummon.js';
 
-describe('the Flex Pilot shortcut', () => {
+describe('opening Flex Pilot from another app', () => {
   it('aims at the app that was in front, never at FlexCrew', () => {
     expect(summonTarget('Mail', ['FlexCrew', 'Electron'])).toBe('Mail');
     expect(summonTarget('flexcrew', ['FlexCrew', 'Electron'])).toBeNull();
@@ -10,31 +10,23 @@ describe('the Flex Pilot shortcut', () => {
     expect(summonTarget('x'.repeat(201), ['FlexCrew'])).toBeNull();
   });
 
-  it('reads the app before bringing FlexCrew forward, then asks the window to listen', async () => {
-    const steps: string[] = [];
-    const summon = createFlexPilotSummon({
-      focusedApp: async () => (steps.push('read'), 'Notes'),
-      ownNames: ['FlexCrew'],
-      showWindow: () => void steps.push('show'),
-      send: (payload) => void steps.push(`send ${JSON.stringify(payload)}`),
-    });
-    await summon();
-    expect(steps).toEqual(['read', 'show', 'send {"app":"Notes","listen":true}']);
+  it('reads the app before the bar opens; an app that cannot be read means the whole screen', async () => {
+    expect(await readSummon({ focusedApp: async () => 'Notes', ownNames: [] }, false)).toEqual({ app: 'Notes', listen: false });
+    expect(await readSummon({ focusedApp: () => Promise.reject(new Error('no helper')), ownNames: [] }, true)).toEqual({ app: null, listen: true });
   });
 
-  it('still opens when the app cannot be read, and ignores presses while busy', async () => {
-    const sent: unknown[] = [];
-    let release!: () => void;
+  it('the shortcut opens the bar listening, and ignores presses while one is handled', async () => {
+    const opened: unknown[] = [];
+    let release!: (app: string) => void;
     const summon = createFlexPilotSummon({
-      focusedApp: () => new Promise((_, reject) => (release = () => reject(new Error('no helper')))),
-      ownNames: [],
-      showWindow: () => undefined,
-      send: (payload) => void sent.push(payload),
+      focusedApp: () => new Promise((resolve) => (release = resolve)),
+      ownNames: ['FlexCrew'],
+      open: (payload) => void opened.push(payload),
     });
     const first = summon();
     await summon();
-    release();
+    release('Notes');
     await first;
-    expect(sent).toEqual([{ app: null, listen: true }]);
+    expect(opened).toEqual([{ app: 'Notes', listen: true }]);
   });
 });

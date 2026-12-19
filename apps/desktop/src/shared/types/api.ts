@@ -13,12 +13,6 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
 
-type FlexPilotView = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotView;
-type FlexPilotStartResult = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotStartResult;
-type FlexPilotEvent = import('@flexcrew/core/services/flexPilot/desktop/pilotController.js').PilotHostEvent;
-type PilotMode = import('@flexcrew/core/services/flexPilot/modes.js').PilotMode;
-type PilotRunRecord = import('@flexcrew/core/services/flexPilot/history/runHistory.js').PilotRunRecord;
-type PilotReadiness = import('@flexcrew/core/services/flexPilot/session/readiness.js').PilotReadiness;
 type PilotNotes = import('@flexcrew/core/services/flexPilot/notes/pilotNotes.js').PilotNotes;
 type PilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
@@ -535,24 +529,16 @@ export interface AgentApi {
   skillRecorderSave: (name: string, content: string) => Promise<import('./skillRecorder.js').SkillRecorderSave>;
   onSkillRecorderState: (cb: (view: import('./skillRecorder.js').SkillRecorderView) => void) => () => void;
   onSkillRecorderResult: (cb: (result: import('./skillRecorder.js').SkillRecorderResult) => void) => () => void;
-  /** Flex Pilot: one run at a time on this computer; every argument is re-checked by the host. */
-  flexPilotState: () => Promise<FlexPilotView | null>;
-  flexPilotStart: (request: { task: string; mode: PilotMode; app?: string | null; driveConsent?: boolean; pace?: string }) => Promise<FlexPilotStartResult>;
-  flexPilotStop: () => Promise<void>;
-  flexPilotAnswer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
-  flexPilotSteer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
-  flexPilotReadiness: () => Promise<PilotReadiness>;
+  /** Open the Flex Pilot bar (its own window; runs are given, watched and answered there). */
+  flexPilotShowBar: () => Promise<void>;
+  /** Flex Pilot's instructions and app notes, for Settings; the host checks every change. */
   flexPilotNotes: () => Promise<PilotNotes>;
   flexPilotSetInstructions: (text: string) => Promise<PilotNotesResult>;
   flexPilotAddAppNote: (app: string, text: string) => Promise<PilotNotesResult>;
   flexPilotRemoveAppNote: (app: string, index: number) => Promise<PilotNotesResult>;
   flexPilotResetNotes: () => Promise<{ notes: PilotNotes; summary: string }>;
-  flexPilotHistory: () => Promise<PilotRunRecord[]>;
-  flexPilotClearHistory: () => Promise<void>;
-  flexPilotReplay: (id: string) => Promise<FlexPilotStartResult>;
-  onFlexPilotEvent: (cb: (event: FlexPilotEvent) => void) => () => void;
-  /** The Flex Pilot shortcut was pressed in another app: open Flex Pilot aimed at it and listen. */
-  onFlexPilotSummon: (cb: (payload: { app: string | null; listen: boolean }) => void) => () => void;
+  /** The Flex Pilot bar asks the app window to open Settings or a chat with a draft. */
+  onFlexPilotWindowRequest: (cb: (request: import('./flexPilotBar.js').FlexPilotWindowRequest) => void) => () => void;
   /** A live call's `flex_pilot` / `flex_pilot_stop`: JSON for the model. */
   flexPilotCallTask: (task: string, mode: string, app: string | null) => Promise<string>;
   flexPilotCallStop: () => Promise<string>;
@@ -883,5 +869,7 @@ declare global {
     crewApi?: import('./voice.js').CrewWindowApi;
     /** Present only in a window that shows one chat (`preload/chatWindow.ts`). */
     chatWindowApi: import('./chatWindow.js').ChatWindowApi;
+    /** Present only in the Flex Pilot bar (`preload/flexPilotBar.ts`). */
+    flexPilotBarApi?: import('./flexPilotBar.js').FlexPilotBarApi;
   }
 }

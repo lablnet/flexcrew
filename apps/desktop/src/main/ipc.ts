@@ -15,7 +15,7 @@ import { registerSkillHandlers } from './ipc/skillHandlers.js';
 import { registerSkillRecorderHandlers } from './ipc/skillRecorderHandlers.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { registerFlexPilotHandlers } from './ipc/flexPilotHandlers.js';
-import { flexPilot } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotBar, sendToAppWindow, showFlexPilotBar } from './flexPilot/flexPilotRuntime.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerCodeReviewIpcHandlers } from './ipc/codeReviewHandlers.js';
 import { registerGitHostIpcHandlers } from './ipc/gitHostHandlers.js';
@@ -99,7 +99,12 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerWindowHandlers(handle);
   registerSkillHandlers(handle);
   registerSkillRecorderHandlers(handle, skillRecorder);
-  registerFlexPilotHandlers(handle, flexPilot);
+  registerFlexPilotHandlers(handle, flexPilot, {
+    show: () => showFlexPilotBar({ aimAtScreen: true }),
+    hide: () => flexPilotBar.hide(),
+    resize: (height) => flexPilotBar.resize(height),
+    toWindow: sendToAppWindow,
+  });
   registerSessionIpcHandlers(handle);
   registerCodeReviewIpcHandlers(handle);
   registerGitHostIpcHandlers(handle);
@@ -107,7 +112,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
-  registerVoiceAndCrewHandlers(handle, { stopFlexPilot: () => flexPilot.stop() });
+  registerVoiceAndCrewHandlers(handle, { stopFlexPilot: () => flexPilot.stop(), showFlexPilot: () => showFlexPilotBar() });
   registerCrewApprovalHandlers(handle, {
     shownApproval: () => voicePresenceBus.shownApproval(),
     resolveApproval,

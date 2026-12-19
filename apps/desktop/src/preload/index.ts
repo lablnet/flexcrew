@@ -565,21 +565,17 @@ const agentApi = {
     return () => ipcRenderer.removeListener('skill-recorder:result', sub);
   },
   // Flex Pilot.
-  flexPilotState: () => ipcRenderer.invoke('flex-pilot:state'),
-  flexPilotStart: (request: { task: string; mode: string; app?: string | null; driveConsent?: boolean; pace?: string }) =>
-    ipcRenderer.invoke('flex-pilot:start', request),
-  flexPilotStop: () => ipcRenderer.invoke('flex-pilot:stop'),
-  flexPilotAnswer: (id: string, approved: boolean) => ipcRenderer.invoke('flex-pilot:answer', id, approved),
-  flexPilotSteer: (id: string, text: string) => ipcRenderer.invoke('flex-pilot:steer', id, text),
-  flexPilotReadiness: () => ipcRenderer.invoke('flex-pilot:readiness'),
+  flexPilotShowBar: () => ipcRenderer.invoke('flex-pilot:show-bar'),
   flexPilotNotes: () => ipcRenderer.invoke('flex-pilot:notes'),
   flexPilotSetInstructions: (text: string) => ipcRenderer.invoke('flex-pilot:notes-instructions', text),
   flexPilotAddAppNote: (app: string, text: string) => ipcRenderer.invoke('flex-pilot:notes-add', app, text),
   flexPilotRemoveAppNote: (app: string, index: number) => ipcRenderer.invoke('flex-pilot:notes-remove', app, index),
   flexPilotResetNotes: () => ipcRenderer.invoke('flex-pilot:notes-reset'),
-  flexPilotHistory: () => ipcRenderer.invoke('flex-pilot:history'),
-  flexPilotClearHistory: () => ipcRenderer.invoke('flex-pilot:history-clear'),
-  flexPilotReplay: (id: string) => ipcRenderer.invoke('flex-pilot:replay', id),
+  onFlexPilotWindowRequest: (cb: (request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => void) => {
+    const sub = (_: unknown, request: import('../shared/types/flexPilotBar.js').FlexPilotWindowRequest) => cb(request);
+    ipcRenderer.on('flex-pilot:to-window', sub);
+    return () => ipcRenderer.removeListener('flex-pilot:to-window', sub);
+  },
   flexPilotCallTask: (task: string, mode: string, app: string | null) => ipcRenderer.invoke('flex-pilot:call-task', task, mode, app),
   flexPilotCallStop: () => ipcRenderer.invoke('flex-pilot:call-stop'),
   flexPilotCallEnded: () => ipcRenderer.invoke('flex-pilot:call-ended'),

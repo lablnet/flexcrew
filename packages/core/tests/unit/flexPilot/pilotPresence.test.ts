@@ -25,7 +25,7 @@ describe('Flex Pilot presence', () => {
 
   it('waits while a question is open, and stops waiting when it ends', () => {
     const asked = follow({ type: 'state', view: view() }, { type: 'confirm', id: 'q1', summary: 's', reason: 'r', expiresAt: 1 });
-    expect(pilotPresence(asked)).toEqual({ status: 'Flex Pilot: Waiting for you in FlexCrew', waiting: true });
+    expect(pilotPresence(asked)).toEqual({ status: 'Flex Pilot: Waiting for your answer', waiting: true });
     // The same question twice is one question.
     expect(reducePilotPresence(asked, { type: 'confirm', id: 'q1', summary: 's', reason: 'r', expiresAt: 1 }).questions).toEqual(['q1']);
     expect(pilotPresence(reducePilotPresence(asked, { type: 'confirm-ended', id: 'q1', how: 'approved' as never }))?.waiting).toBe(false);

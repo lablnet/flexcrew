@@ -11,6 +11,8 @@ export default async function chatWindow(t) {
   // ---- A chat in a window of its own: bound to its chat by the host, never by the page -------------
   const chatWindowOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('chatWindow.html'));
   const inWindow = code => chatWindowOf().webContents.executeJavaScript(code);
+  // The group needs the kept chat open in the main window; an earlier group may have left another.
+  await openChat(S.keptChat);
   assert.match(await refused('openChatWindow', S.keptChat), /open here/, 'The chat the main window has open cannot also get a window');
   assert.match(await refused('openChatWindow', 'no-such-chat'), /not available/, 'A chat that does not exist gets no window');
   await api('openChatWindow', S.forked.sessionName);

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, isSenderPageTrusted } = await import('./ipcSecurity.js');
+const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, FLEX_PILOT_BAR_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, isSenderPageTrusted } = await import('./ipcSecurity.js');
 const { REGION_OVERLAY_URL } = await import('./capture/regionOverlayPage.js');
 
 /** Channels a preload file invokes, read from its source. */
@@ -26,6 +26,15 @@ describe('IPC trust scopes', () => {
     expect(invokedChannels('capture.ts')).toEqual([...CAPTURE_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('crew.ts')).toEqual([...CREW_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('chatWindow.ts')).toEqual([...CHAT_WINDOW_ALLOWED_CHANNELS].sort());
+    expect(invokedChannels('flexPilotBar.ts')).toEqual([...FLEX_PILOT_BAR_ALLOWED_CHANNELS].sort());
+  });
+
+  it('the Flex Pilot bar runs only Flex Pilot: no notes, settings, chats, files, terminal or call routes', () => {
+    for (const channel of ['flex-pilot:notes-add', 'flex-pilot:notes-reset', 'flex-pilot:call-task', 'flex-pilot:show-bar', 'settings:save', 'agent:send-message', 'files:write', 'terminal:run', 'capture:source', 'desktop-control:act']) {
+      expect(isChannelAllowedForScope('flex-pilot-bar', channel)).toBe(false);
+    }
+    expect(isChannelAllowedForScope('flex-pilot-bar', 'flex-pilot:start')).toBe(true);
+    for (const channel of FLEX_PILOT_BAR_ALLOWED_CHANNELS) if (!channel.startsWith('voice:')) expect(isChannelAllowedForScope('crew', channel)).toBe(false);
   });
 
   it('a chat window can only use its own chat: it cannot open windows, other chats, files or the terminal', () => {

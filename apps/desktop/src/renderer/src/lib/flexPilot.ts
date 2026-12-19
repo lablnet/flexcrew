@@ -1,16 +1,15 @@
 /**
- * What the Flex Pilot panel shows, built from the host's events. Pure: the
- * hook feeds events in, the dialog draws the result. Text from the run (the
+ * What the Flex Pilot bar shows, built from the host's events. Pure: the
+ * hook feeds events in, the bar draws the result. Text from the run (the
  * planner's lines and what it says) is shown as plain text, never markup.
  */
 
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
-import { DEFAULT_PILOT_PACE, isPilotPace, type PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
+import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
 import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import type { TaskResult } from '@flexcrew/core/services/flexPilot/planner/taskRunner.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
-import { sameApp, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import type { PilotHostEvent, PilotView, RunTiming } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 
 /** How many lines of the run the panel keeps. */
@@ -81,12 +80,12 @@ export interface ModeChoice {
   description: string;
 }
 
-/** The four modes, worded for people who do not know the protocol. */
+/** The four modes, from the one that only shows to the one that takes the pointer; worded for people who do not know the protocol. */
 export const MODE_CHOICES: readonly ModeChoice[] = [
-  { mode: 'background', label: 'In the background', description: 'Works in the app without taking over your mouse and keyboard.' },
-  { mode: 'drive', label: 'Take over', description: 'Moves your pointer and types for you. You allow it for one app.' },
   { mode: 'guide', label: 'Show me', description: 'Points at what to do on screen; you click yourself.' },
   { mode: 'dry-run', label: 'Plan only', description: 'Writes the steps it would take and does nothing.' },
+  { mode: 'background', label: 'Background', description: 'Works in the app without taking over your mouse and keyboard.' },
+  { mode: 'drive', label: 'Take over', description: 'Moves your pointer and types for you. You allow it for one app.' },
 ];
 
 /** A run's phase in plain words (shared with the Crew). */
@@ -120,16 +119,6 @@ const RESULT_LABELS: Readonly<Record<TaskResult['status'], string>> = {
   refused: 'Refused',
 };
 
-/** The app the notes editor is about: the one in the form, else none. */
-export function notesApp(form: FlexPilotForm): string | null {
-  return form.app.trim() || null;
-}
-
-/** The saved notes of `app`, for the editor. */
-export function appNotesOf(notes: PilotNotes, app: string | null): string[] {
-  return app ? notes.apps.find((entry) => sameApp(entry.app, app))?.notes ?? [] : [];
-}
-
 /** Longest thing said aloud about a run. */
 const MAX_SPOKEN_CHARS = 300;
 
@@ -143,7 +132,7 @@ export function spokenUpdate(event: PilotHostEvent): string | null {
     case 'said':
       return say(event.text);
     case 'confirm':
-      return say(`Flex Pilot asks: ${event.summary}. Answer in the app.`);
+      return say(`Flex Pilot asks: ${event.summary}. Answer in the Flex Pilot bar.`);
     case 'finished':
       return say(resultLine(event.result));
     default:
@@ -151,8 +140,8 @@ export function spokenUpdate(event: PilotHostEvent): string | null {
   }
 }
 
-/** How many past runs the dialog lists. */
-export const HISTORY_ROWS = 8;
+/** How many past runs the bar lists. */
+export const HISTORY_ROWS = 5;
 
 export interface HistoryRow {
   id: string;
@@ -183,9 +172,8 @@ export function resultLine(result: TaskResult): string {
   return result.summary ? `${label}: ${result.summary}` : label;
 }
 
-/** Most actions a hand-over message lists, and its longest length. */
+/** Most actions a hand-over message lists. */
 const HANDOFF_ACTIONS = 20;
-export const MAX_HANDOFF_CHARS = 4000;
 
 /**
  * The message that hands a finished run over to a chat: the task, what Flex Pilot did and how it
@@ -216,34 +204,34 @@ export function timingLine(timing: RunTiming | null): string | null {
 export interface FlexPilotForm {
   task: string;
   mode: PilotMode;
+  /** The app the bar is aimed at (the one in front when it opened); empty means the whole screen. */
   app: string;
   driveConsent: boolean;
-  pace: PilotPace;
 }
 
-export const EMPTY_FORM: FlexPilotForm = { task: '', mode: 'background', app: '', driveConsent: false, pace: DEFAULT_PILOT_PACE };
+export const EMPTY_FORM: FlexPilotForm = { task: '', mode: 'background', app: '', driveConsent: false };
 
-export interface PaceChoice {
-  pace: PilotPace;
-  label: string;
-}
-
-/** How fast Flex Pilot acts, slowest first. Only the pause between actions changes. */
-export const PACE_CHOICES: readonly PaceChoice[] = [
-  { pace: 'deliberate', label: 'Slow, easy to follow' },
-  { pace: 'balanced', label: 'Normal speed' },
-  { pace: 'fast', label: 'Fast' },
-];
-
-/** A remembered pace, or the default when nothing valid was kept. */
-export function rememberedPace(value: unknown): PilotPace {
-  return isPilotPace(value) ? value : DEFAULT_PILOT_PACE;
-}
-
-/** The request the form describes. An empty app means the whole screen; consent travels only for Drive. */
-export function requestFromForm(form: FlexPilotForm): { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean; pace: PilotPace } {
+/** The request the form describes. An empty app means the whole screen; consent travels only for Drive. The speed comes from Settings. */
+export function requestFromForm(form: FlexPilotForm): { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean } {
   const app = form.app.trim() || null;
-  return { task: form.task.trim(), mode: form.mode, app, pace: form.pace, ...(form.mode === 'drive' ? { driveConsent: form.driveConsent } : {}) };
+  return { task: form.task.trim(), mode: form.mode, app, ...(form.mode === 'drive' ? { driveConsent: form.driveConsent } : {}) };
+}
+
+/** What the bar is aimed at, in words. */
+export function targetLabel(form: FlexPilotForm): string {
+  return form.app.trim() || 'Whole screen';
+}
+
+/** The bar's one-line status: how the last run ended, the run now, why it cannot start, or ready. */
+export function statusLine(panel: FlexPilotPanel, problem: string | null): string {
+  if (panel.result) return resultLine(panel.result);
+  if (panel.view) return `${phaseLabel(panel.view.phase)} · ${panel.view.steps === 1 ? '1 step' : `${panel.view.steps} steps`}`;
+  return problem ?? 'Ready';
+}
+
+/** Whether starting this task should close the bar: Take over needs the screen it would cover. */
+export function closesOnStart(form: FlexPilotForm): boolean {
+  return form.mode === 'drive';
 }
 
 /** Whether words can be added to the run now: it is planning, acting or asking. */

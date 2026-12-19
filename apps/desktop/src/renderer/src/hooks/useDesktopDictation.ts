@@ -192,8 +192,8 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
 }
 
 /**
- * Desktop dictation adapter for the current window: the main window's agent API, or the
- * Desktop Crew's scoped crewApi (which has no presence channel of its own).
+ * Desktop dictation adapter for the current window: the main window's agent API, or the scoped
+ * API of the Desktop Crew or the Flex Pilot bar (which have no presence channel of their own).
  */
 export function useDesktopDictation(deviceId?: string): DictationAdapter | null {
   return useMemo(() => {
@@ -207,9 +207,9 @@ export function useDesktopDictation(deviceId?: string): DictationAdapter | null 
         deviceId,
       });
     }
-    const crew = window.crewApi;
-    if (crew?.transcribeAudio) {
-      return createElectronDictationAdapter({ transcribeAudio: (input) => crew.transcribeAudio(input), deviceId });
+    const scoped = window.crewApi ?? window.flexPilotBarApi;
+    if (scoped?.transcribeAudio) {
+      return createElectronDictationAdapter({ transcribeAudio: (input) => scoped.transcribeAudio(input), deviceId });
     }
     return null;
   }, [deviceId]);

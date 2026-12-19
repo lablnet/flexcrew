@@ -8,8 +8,10 @@ import { REGION_OVERLAY_URL } from './capture/regionOverlayPage.js';
  * - `capture`: the screenshot region overlay; may only report the dragged rectangle or a cancel.
  * - `chat-window`: a window that shows one chat; may only read, write to and stop the chat it is
  *   bound to (the host decides which chat from the window, never from a name the page sends).
+ * - `flex-pilot-bar`: the Flex Pilot bar; may run, answer and stop Flex Pilot, use dictation and
+ *   read-aloud, and ask the app window to open Settings or a chat with a draft in it.
  */
-export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window';
+export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window' | 'flex-pilot-bar';
 
 /**
  * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
@@ -41,6 +43,28 @@ export const CHAT_WINDOW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'chat-window:interrupt',
   'chat-window:approve',
   'chat-window:open-in-app',
+]);
+
+/**
+ * Exactly the channels `preload/flexPilotBar.ts` invokes. Keep the two in sync. Notes, settings and
+ * a call's own routes are not here: the bar changes nothing but its own run.
+ */
+export const FLEX_PILOT_BAR_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
+  'flex-pilot:state',
+  'flex-pilot:start',
+  'flex-pilot:stop',
+  'flex-pilot:answer',
+  'flex-pilot:steer',
+  'flex-pilot:readiness',
+  'flex-pilot:history',
+  'flex-pilot:history-clear',
+  'flex-pilot:replay',
+  'flex-pilot-bar:hide',
+  'flex-pilot-bar:resize',
+  'flex-pilot-bar:open-settings',
+  'flex-pilot-bar:continue-in-chat',
+  'voice:transcribe',
+  'voice:synthesize',
 ]);
 
 const trusted = new Map<number, TrustScope>();
@@ -95,6 +119,7 @@ export function isChannelAllowedForScope(scope: TrustScope | null, channel: stri
   if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
   if (scope === 'capture') return !!channel && CAPTURE_ALLOWED_CHANNELS.has(channel);
   if (scope === 'chat-window') return !!channel && CHAT_WINDOW_ALLOWED_CHANNELS.has(channel);
+  if (scope === 'flex-pilot-bar') return !!channel && FLEX_PILOT_BAR_ALLOWED_CHANNELS.has(channel);
   return false;
 }
 

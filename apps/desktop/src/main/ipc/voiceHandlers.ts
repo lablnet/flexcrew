@@ -106,6 +106,8 @@ export function disposeVoiceRuntimes(): void {
 /** What the Crew may do beyond voice: only stop Flex Pilot (stopping is always safe). */
 export interface CrewHostActions {
   stopFlexPilot(): Promise<unknown>;
+  /** Open the Flex Pilot bar (its question waits there). */
+  showFlexPilot(): Promise<unknown>;
 }
 
 export function registerVoiceAndCrewHandlers(handle: IpcHandle, actions: CrewHostActions): void {
@@ -352,6 +354,10 @@ export function registerVoiceAndCrewHandlers(handle: IpcHandle, actions: CrewHos
     // Handled here, not by the app window: Stop must work while the window is closed or busy.
     if (action === 'stop-flex-pilot') {
       void actions.stopFlexPilot().catch(() => {});
+      return true;
+    }
+    if (action === 'open-flex-pilot') {
+      void actions.showFlexPilot().catch(() => {});
       return true;
     }
     if (action === 'open-settings' || action === 'start-call' || action === 'toggle-screen') {

@@ -1,8 +1,19 @@
 import type { IpcHandle } from './ipcTypes.js';
 import type { FlexPilotHost } from '../flexPilot/flexPilotHost.js';
+import type { FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
+import { parseHandoffPrompt } from '../../shared/flexPilotHandoff.js';
+
+/** The bar's own window, as its routes need it. */
+export interface FlexPilotBarPort {
+  show(): Promise<void>;
+  hide(): void;
+  resize(height: unknown): void;
+  /** Bring the app window forward and ask it to do something for the bar. */
+  toWindow(request: FlexPilotWindowRequest): void;
+}
 
 /** Flex Pilot routes. The window only asks; the host checks every argument and owns the run. */
-export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHost): void {
+export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHost, bar: FlexPilotBarPort): void {
   handle('flex-pilot:state', () => pilot.state());
   handle('flex-pilot:start', (_event, request: unknown) => pilot.start(request));
   handle('flex-pilot:stop', () => pilot.stop());
@@ -21,4 +32,14 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:call-task', (_event, task: unknown, mode: unknown, app: unknown) => pilot.callTask(task, mode, app));
   handle('flex-pilot:call-stop', () => pilot.callStop());
   handle('flex-pilot:call-ended', () => pilot.callEnded());
+  // The bar (and the app window, for show-bar): the bar itself, and requests to the app window.
+  handle('flex-pilot:show-bar', () => bar.show());
+  handle('flex-pilot-bar:hide', () => bar.hide());
+  handle('flex-pilot-bar:resize', (_event, height: unknown) => bar.resize(height));
+  handle('flex-pilot-bar:open-settings', () => bar.toWindow({ action: 'open-settings' }));
+  handle('flex-pilot-bar:continue-in-chat', (_event, prompt: unknown) => {
+    const text = parseHandoffPrompt(prompt);
+    // Only a draft: the app window puts it in a new chat's box and never sends it.
+    if (text) bar.toWindow({ action: 'continue-in-chat', prompt: text });
+  });
 }

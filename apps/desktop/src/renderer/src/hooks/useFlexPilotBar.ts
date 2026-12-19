@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
+import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
+import type { FlexPilotBarApi, FlexPilotSummon } from '../../../shared/types/flexPilotBar.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
+import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
+import { canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { useComposerDictation } from './useComposerDictation.js';
+
+/** How long the bar has to show before a summon opens the microphone. */
+const SUMMON_LISTEN_DELAY_MS = 250;
+
+/**
+ * The Flex Pilot bar: the run the host reports, the task for the next one, and the actions. The
+ * host opens the bar (from the menu bar, the shortcut, the palette, or for a question) and says
+ * which app it is aimed at; everything here goes through the bar's own scoped API.
+ */
+export function useFlexPilotBar(api: FlexPilotBarApi) {
+  const [panel, dispatch] = useReducer(reduceFlexPilot, EMPTY_PANEL);
+  /** The run started by speaking, whose updates are read aloud; set when the next run shows up. */
+  const speakNext = useRef(false);
+  const spokenRun = useRef<string | null>(null);
+  const spokenCount = useRef(0);
+  const [form, setForm] = useState<FlexPilotForm>(EMPTY_FORM);
+  const [error, setError] = useState<string | null>(null);
+
+  // Whether Flex Pilot can work here: checked when the bar starts, on demand, and after a refusal.
+  const [readiness, setReadiness] = useState<PilotReadiness | null>(null);
+  const checkReadiness = useCallback(() => {
+    void api.readiness().then(setReadiness).catch(() => undefined);
+  }, [api]);
+  useEffect(checkReadiness, [checkReadiness]);
+
+  // Past runs: read when the bar starts and again when a run ends.
+  const [records, setRecords] = useState<PilotRunRecord[]>([]);
+  const loadHistory = useCallback(() => {
+    void api.history().then(setRecords).catch(() => undefined);
+  }, [api]);
+  useEffect(loadHistory, [loadHistory]);
+
+  useEffect(() => {
+    void api.state().then((view) => { if (view) dispatch({ type: 'state', view }); }).catch(() => undefined);
+    return api.onEvent((event: PilotHostEvent) => {
+      dispatch(event);
+      // A task the user said aloud is answered aloud: its words, questions and how it ended.
+      if (event.type === 'state' && speakNext.current && event.view.id !== spokenRun.current) {
+        spokenRun.current = event.view.id;
+        speakNext.current = false;
+      }
+      const spoken = spokenRun.current !== null ? spokenUpdate(event) : null;
+      if (spoken) getReadAloudPlayer().toggle(`flex-pilot:${spokenRun.current}:${++spokenCount.current}`, spoken);
+      if (event.type === 'finished' && event.id === spokenRun.current) spokenRun.current = null;
+      if (event.type === 'finished') loadHistory();
+    });
+  }, [api, loadHistory]);
+
+  const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
+
+  const start = useCallback(async () => {
+    const problem = formProblem(form);
+    if (problem) return setError(problem);
+    setError(null);
+    try {
+      const result = await api.start(requestFromForm(form));
+      if (!result.started) {
+        // A refused spoken task leaves nothing to answer aloud.
+        speakNext.current = false;
+        setError(result.reason);
+        checkReadiness();
+        return;
+      }
+      change({ task: '' });
+      // Taking over needs the screen the bar would cover; the menu bar and the Crew still show the run.
+      if (closesOnStart(form)) void api.hide();
+    } catch (e) {
+      speakNext.current = false;
+      setError(ipcErrorMessage(e, 'Flex Pilot could not start.'));
+    }
+  }, [api, form, change, checkReadiness]);
+
+  const stop = useCallback(async () => {
+    try {
+      await api.stop();
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'Flex Pilot could not stop.'));
+    }
+  }, [api]);
+
+  const answer = useCallback(async (id: string, approved: boolean) => {
+    try {
+      const outcome = await api.answer(id, approved);
+      if (outcome === 'stale') setError('That question no longer applies; the task moved on.');
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The answer did not reach Flex Pilot.'));
+    }
+  }, [api]);
+
+  // Changing the task while it runs: the words go to the run the bar shows, by its id.
+  const [steerText, setSteerText] = useState('');
+  const steer = useCallback(async () => {
+    const id = panel.view?.id;
+    const problem = steeringProblem(steerText);
+    if (!id || problem) return setError(problem ?? 'Flex Pilot is not working on a task.');
+    try {
+      const result = await api.steer(id, steerText);
+      if (!result.ok) return setError(result.reason);
+      setError(null);
+      setSteerText('');
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The change did not reach Flex Pilot.'));
+    }
+  }, [api, panel.view?.id, steerText]);
+
+  const replay = useCallback(async (id: string) => {
+    try {
+      const result = await api.replay(id);
+      setError(result.started ? null : result.reason);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'Flex Pilot could not plan that task again.'));
+    }
+  }, [api]);
+
+  const clearHistory = useCallback(async () => {
+    try {
+      await api.clearHistory();
+      setRecords([]);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The history could not be cleared.'));
+    }
+  }, [api]);
+
+  // Handing a finished run over to a chat: a new chat in FlexCrew with the message in its box, not sent.
+  const handoff = handoffPrompt(panel);
+  const continueInChat = useCallback(() => {
+    if (handoff) void api.continueInChat(handoff).then(() => api.hide());
+  }, [api, handoff]);
+
+  // Speaking the task: the same dictation as every composer, into the task field. Flex Pilot
+  // starts when the user stops talking.
+  const taskRef = useRef<HTMLTextAreaElement>(null);
+  const running = isRunning(panel);
+  const setTask = useCallback((task: string) => change({ task }), [change]);
+  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, disabled: running });
+
+  // Opened from another app: aim at it and, from the shortcut, listen. A running task is left alone.
+  const startListening = useRef<() => void>(() => undefined);
+  startListening.current = () => {
+    if (!running && !dictation.listening) void dictation.start();
+  };
+  useEffect(() => api.onSummon((summon: FlexPilotSummon) => {
+    setError(null);
+    if (running) return;
+    change({ app: summon.app ?? '' });
+    taskRef.current?.focus();
+    if (summon.listen) window.setTimeout(() => startListening.current(), SUMMON_LISTEN_DELAY_MS);
+  }), [api, change, running]);
+
+  const heard = useRef(false);
+  useEffect(() => {
+    if (dictation.listening) heard.current = true;
+  }, [dictation.listening]);
+  const problem = formProblem(form);
+  useEffect(() => {
+    if (!spokenTaskReady({ heard: heard.current, listening: dictation.listening, transcribing: dictation.strip.transcribing, running, problem })) return;
+    heard.current = false;
+    speakNext.current = true;
+    void start();
+  }, [dictation.listening, dictation.strip.transcribing, running, problem, start]);
+
+  return {
+    panel, form, change, running, problem, error, status: statusLine(panel, problem), target: targetLabel(form), aimAtScreen: () => change({ app: '' }),
+    start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel),
+    canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
+    problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
+    hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),
+  };
+}
+
+export type FlexPilotBarController = ReturnType<typeof useFlexPilotBar>;

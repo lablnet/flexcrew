@@ -45,6 +45,13 @@ describe('the Flex Pilot host', () => {
     expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: 'Mail', driveConsent: false, pace: 'fast' }]]);
   });
 
+  it('uses the speed from Settings when the request names none', () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never, { pace: () => 'deliberate' });
+    host.start({ task: 'open mail', mode: 'background', app: null });
+    expect(fake.calls).toEqual([['start', { task: 'open mail', mode: 'background', app: null, driveConsent: undefined, pace: 'deliberate' }]]);
+  });
+
   it('refuses a request that is not an object', () => {
     const fake = fakeController();
     const host = createFlexPilotHost(fake.controller as never);

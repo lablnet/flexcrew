@@ -14,7 +14,10 @@ import { desktopControlService } from '../desktopControl/desktopControlService.j
 import { desktopSettings } from '../settings/settingsService.js';
 import { focusPrimaryWindow, sendToPrimaryWindow } from '../windowRegistry.js';
 import { createFlexPilotHost } from './flexPilotHost.js';
-import { createFlexPilotSummon, FLEX_PILOT_SUMMON_CHANNEL } from './flexPilotSummon.js';
+import { createFlexPilotSummon, readSummon } from './flexPilotSummon.js';
+import { FlexPilotBar } from './flexPilotBar.js';
+import type { Rect } from './flexPilotBarLayout.js';
+import type { FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
 import { createShortcutBinding } from '../shortcuts/shortcutBinding.js';
 import { createPilotClipboard, createPilotOpener, type PilotOsDeps } from './pilotOsHost.js';
 import { PilotOverlayWindow } from './pilotOverlayWindow.js';
@@ -61,6 +64,9 @@ const pilotNotes = new PilotNotesFile();
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
 
+/** The Flex Pilot bar: where tasks are given, watched and answered. */
+export const flexPilotBar = new FlexPilotBar({ waiting: () => pilotPresence(presence)?.waiting === true });
+
 /** The see-through window for drawings and Guide's pointers. */
 export const pilotOverlay = new PilotOverlayWindow();
 
@@ -71,9 +77,13 @@ const controller = new PilotController({
   // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
   allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
   emit: (event) => {
-    sendToPrimaryWindow(FLEX_PILOT_EVENT_CHANNEL, event);
+    flexPilotBar.send(FLEX_PILOT_EVENT_CHANNEL, event);
     presence = reducePilotPresence(presence, event);
-    voicePresenceBus.setFlexPilot(pilotPresence(presence));
+    const now = pilotPresence(presence);
+    voicePresenceBus.setFlexPilot(now);
+    flexPilotBar.setProtected(now !== null);
+    // A question is answered in the bar: it opens wherever the user is.
+    if (event.type === 'confirm') void flexPilotBar.show();
     const record = recorder.feed(event);
     if (record) {
       try {
@@ -115,17 +125,36 @@ async function probeReadiness(): Promise<PilotReadinessInput> {
   return { platform: platform(), privateMode, helper: helper && !privateMode, permissions, model };
 }
 
-export const flexPilot = createFlexPilotHost(controller, { history: runHistory, notes: pilotNotes, probe: probeReadiness });
+export const flexPilot = createFlexPilotHost(controller, {
+  history: runHistory,
+  notes: pilotNotes,
+  probe: probeReadiness,
+  pace: () => desktopSettings.store.read().preferences.flexPilotPace,
+});
+
+/** Reading the app in front, for a bar opened from another app. */
+const summonDeps = { focusedApp: () => desktopControlService.focusedApp(), ownNames: [app.getName(), 'FlexCrew', 'Electron'] };
+
+/** The menu-bar icon was clicked: the bar opens under it, aimed at the app in front, or closes. */
+export function toggleFlexPilotBar(anchor: Rect | null): Promise<void> {
+  return flexPilotBar.toggle(anchor, () => readSummon(summonDeps, false));
+}
+
+/** Open the bar from inside FlexCrew (the palette, the Crew): it works on the whole screen. */
+export function showFlexPilotBar(options: { aimAtScreen?: boolean } = {}): Promise<void> {
+  return flexPilotBar.show(options.aimAtScreen ? { summon: { app: null, listen: false } } : {});
+}
+
+/** Something the bar asks of the app window; the window is brought forward (or made) first. */
+export function sendToAppWindow(request: FlexPilotWindowRequest): void {
+  focusPrimaryWindow();
+  sendToPrimaryWindow('flex-pilot:to-window', request);
+}
 
 /** The Flex Pilot shortcut from Settings: opens Flex Pilot aimed at the app in front. */
 export const flexPilotShortcut = createShortcutBinding(
   globalShortcut,
-  createFlexPilotSummon({
-    focusedApp: () => desktopControlService.focusedApp(),
-    ownNames: [app.getName(), 'FlexCrew', 'Electron'],
-    showWindow: () => void focusPrimaryWindow(),
-    send: (payload) => sendToPrimaryWindow(FLEX_PILOT_SUMMON_CHANNEL, payload),
-  }),
+  createFlexPilotSummon({ ...summonDeps, open: (summon) => flexPilotBar.show({ summon }) }),
 );
 
 /** Apply the shortcut from Settings (at startup and after preferences are saved). */

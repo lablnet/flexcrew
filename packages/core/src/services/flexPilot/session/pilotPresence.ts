@@ -70,6 +70,6 @@ export function pilotPresence(state: PilotPresenceState): PilotPresence | null {
   if (!view || !SHOWN_PHASES.has(view.phase)) return null;
   const waiting = state.questions.length > 0 || view.phase === 'confirming';
   const app = view.app ? plainLine(view.app, MAX_APP_CHARS) : '';
-  const doing = waiting ? 'Waiting for you in FlexCrew' : pilotPhaseLabel(view.phase);
+  const doing = waiting ? 'Waiting for your answer' : pilotPhaseLabel(view.phase);
   return { status: `${PILOT_NAME}: ${doing}${app && !waiting ? ` in ${app}` : ''}`, waiting };
 }

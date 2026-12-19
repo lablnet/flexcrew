@@ -19,9 +19,9 @@ describe('the presence bus and Flex Pilot', () => {
 
   it('shows a waiting question even during a call, without making it a Crew approval', () => {
     voicePresenceBus.updateVoice({ callActive: true, callPhase: 'listening', callStatusText: 'Listening' });
-    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Waiting for you in FlexCrew', waiting: true });
+    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Waiting for your answer', waiting: true });
     const snap = voicePresenceBus.snapshot();
-    expect(snap.statusText).toBe('Flex Pilot: Waiting for you in FlexCrew');
+    expect(snap.statusText).toBe('Flex Pilot: Waiting for your answer');
     expect(snap.mood).toBe('awaiting_approval');
     // The question is answered in the app: the Crew never gets it as an approval it could answer.
     expect(snap.pendingApproval).toBeNull();
@@ -37,6 +37,7 @@ describe('the presence bus and Flex Pilot', () => {
 
   it('lets the Crew ask to stop Flex Pilot and nothing else new', () => {
     expect(parseCrewAction('stop-flex-pilot')).toBe('stop-flex-pilot');
+    expect(parseCrewAction('open-flex-pilot')).toBe('open-flex-pilot');
     expect(() => parseCrewAction('start-flex-pilot')).toThrow('Unknown Crew action.');
   });
 });

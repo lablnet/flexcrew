@@ -185,7 +185,8 @@ let shared: ReadAloudPlayer | null = null;
 /** The app-wide player, so starting one message stops any other. */
 export function getReadAloudPlayer(): ReadAloudPlayer {
   shared ??= new ReadAloudPlayer({
-    synthesize: (text) => window.agentApi.synthesizeSpeech({ text }),
+    // The main window's API, or the Flex Pilot bar's, which reads its spoken tasks' answers aloud.
+    synthesize: (text) => (window.agentApi ?? window.flexPilotBarApi!).synthesizeSpeech({ text }),
     createPlayback: (onStateChange) => new VoicePlaybackQueue((playing) => onStateChange(playing)),
     speechSynthesis: typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null,
   });

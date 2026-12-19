@@ -2,13 +2,14 @@ import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { PrivacySettings } from './PrivacySettings.js';
 import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
+import { ArrowLeft, MousePointer2, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
 import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
 import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
+import { FlexPilotNotesPanel } from './FlexPilotNotesPanel.js';
 import { BrowserSettingsPanel } from './BrowserSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
@@ -39,6 +40,7 @@ const groups = [
     { id: 'code-index', name: 'Code indexing', icon: Search },
     { id: 'permissions', name: 'Permissions & workspace', icon: ShieldCheck },
     { id: 'desktopControl', name: 'Desktop control', icon: Monitor },
+    { id: 'flexPilot', name: 'Flex Pilot', icon: MousePointer2 },
     { id: 'network', name: 'Browser & network', icon: Globe },
     { id: 'markets', name: 'Market data', icon: TrendingUp },
   ] },
@@ -136,6 +138,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
                   {section === 'desktopControl' && <DesktopControlSettingsPanel />}
+                  {section === 'flexPilot' && <FlexPilotNotesPanel />}
                   {section === 'network' && <BrowserSettingsPanel />}
                 </>)}
           </div>

@@ -1,0 +1,171 @@
+import { useRef } from 'react';
+import { MessageSquare, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
+import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
+import { useReportHeight } from '../../hooks/useReportHeight.js';
+import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
+import { MODE_CHOICES, outcomeLabel, timingLine } from '../../lib/flexPilot.js';
+
+const button = 'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 text-xs text-white transition hover:bg-white/[0.1] disabled:cursor-default disabled:opacity-40';
+const primary = `${button} !border-brand/40 !bg-brand/20`;
+const link = 'cursor-pointer border-0 bg-transparent p-0 text-[11px] text-subtle hover:text-white';
+const heading = 'm-0 text-[10px] font-semibold uppercase tracking-wide text-subtle';
+
+/** How many of the run's lines the bar shows; the rest stay in the history. */
+const SHOWN_LINES = 8;
+
+/**
+ * The Flex Pilot bar, like a menu-bar popover: one field for the task (typed or spoken), the mode,
+ * what is happening now with Stop, questions to answer, the result and recent tasks. Markup only.
+ */
+export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarController; onHeight: (height: number) => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  useReportHeight(root, onHeight);
+  const { panel, form, change, running } = pilot;
+  const mode = MODE_CHOICES.find((choice) => choice.mode === form.mode);
+  const waiting = panel.questions.length > 0;
+  const timing = timingLine(panel.timing);
+  const dot = waiting || pilot.problems.length > 0 ? 'bg-amber-400' : running ? 'bg-brand' : 'bg-emerald-400';
+  return (
+    <div ref={root} aria-label="Flex Pilot" className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-surface-sidebar text-white shadow-2xl"
+      onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) pilot.hide(); }}>
+      <header className="app-drag flex items-center gap-2 px-3.5 pb-2 pt-3">
+        <MousePointer2 size={15} className="shrink-0 text-brand-lighter" />
+        <h1 className="m-0 text-sm font-semibold">Flex Pilot</h1>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
+          <span role="status" className="min-w-0 truncate text-[11px] text-subtle" title={panel.view?.note || pilot.status}>{pilot.status}</span>
+        </span>
+        <button type="button" aria-label="Flex Pilot settings" title="Settings" onClick={pilot.openSettings} className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><Settings size={13} /></button>
+      </header>
+
+      <div className="flex flex-col gap-2.5 px-3.5 pb-3">
+        {pilot.problems.length > 0 && (
+          <div role="status" aria-label="Before Flex Pilot can work" className="flex flex-col gap-1 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-2.5">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {pilot.problems.map((item) => (
+                <li key={item.id} className="min-w-0 break-words text-xs text-white">{item.label}{item.fix && <span className="text-subtle"> · {item.fix}</span>}</li>
+              ))}
+            </ul>
+            <button type="button" onClick={pilot.checkReadiness} className={`${link} self-end`}>Check again</button>
+          </div>
+        )}
+
+        {panel.questions.map((q) => (
+          <div key={q.id} role="alertdialog" aria-label="Flex Pilot asks" className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-2.5">
+            <p className="m-0 break-words text-xs font-medium text-white">{q.summary}</p>
+            <p className="m-0 break-words text-[11px] text-subtle">{q.reason}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => void pilot.answer(q.id, false)} className={button}>No</button>
+              <button type="button" onClick={() => void pilot.answer(q.id, true)} className={primary}>Yes, go ahead</button>
+            </div>
+          </div>
+        ))}
+
+        {pilot.error && <p role="alert" className="m-0 break-words text-xs text-amber-300">{pilot.error}</p>}
+
+        {!running && (
+          <>
+            <DictationStatusStrip {...pilot.dictation.strip} />
+            <div className="flex items-start gap-1.5 rounded-lg border border-white/10 bg-surface-input px-1.5 py-1 focus-within:border-brand/50">
+              <VoiceInputButton {...pilot.dictation.button} />
+              <textarea ref={pilot.taskRef} aria-label="What should Flex Pilot do?" placeholder="Ask Flex Pilot to do something" value={form.task} rows={2} autoFocus
+                onChange={(event) => change({ task: event.target.value })}
+                onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void pilot.start(); } }}
+                className="min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm text-white outline-none placeholder:text-subtle" />
+            </div>
+            <div className="flex min-w-0 items-center gap-2 text-[11px] text-subtle">
+              <span className="min-w-0 truncate" title={pilot.target}>In: <span className="text-white">{pilot.target}</span></span>
+              {form.app.trim() && <button type="button" aria-label="Work on the whole screen instead" onClick={pilot.aimAtScreen} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-subtle hover:text-white"><X size={11} /></button>}
+              <span className="ml-auto shrink-0">Enter to start · Esc to close</span>
+            </div>
+            <div role="radiogroup" aria-label="How Flex Pilot may act" className="grid grid-cols-4 gap-0.5 rounded-lg bg-black/20 p-0.5">
+              {MODE_CHOICES.map((choice) => (
+                <button key={choice.mode} type="button" role="radio" aria-checked={form.mode === choice.mode} title={choice.description} onClick={() => change({ mode: choice.mode })}
+                  className={`min-w-0 cursor-pointer truncate rounded-md border-0 px-1 py-1 text-[11px] transition ${form.mode === choice.mode ? 'bg-white/[0.12] text-white' : 'bg-transparent text-subtle hover:text-white'}`}>{choice.label}</button>
+              ))}
+            </div>
+            <p className="m-0 text-[11px] text-subtle">{mode?.description}</p>
+            {form.mode === 'drive' && (
+              <label className="flex items-start gap-2 text-xs text-white">
+                <input type="checkbox" checked={form.driveConsent} onChange={(event) => change({ driveConsent: event.target.checked })} className="mt-0.5" />
+                <span className="min-w-0 break-words">Let Flex Pilot move my pointer and type in {form.app.trim() || 'any app on the screen'} for this task.</span>
+              </label>
+            )}
+            <div className="flex justify-end">
+              <button type="button" onClick={() => void pilot.start()} disabled={!!pilot.problem} title={pilot.problem ?? undefined} className={primary}><Play size={12} />Start</button>
+            </div>
+          </>
+        )}
+
+        {running && panel.view && (
+          <section aria-label="Now" className="flex flex-col gap-2 rounded-lg border border-white/[0.06] bg-black/10 p-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="m-0 min-w-0 flex-1 truncate text-xs font-medium" title={panel.view.task}>{panel.view.task}</p>
+              <button type="button" onClick={() => void pilot.stop()} className={button}><Square size={10} className="fill-current text-red-300" />Stop</button>
+            </div>
+            {pilot.steerable && (
+              <form className="flex gap-1.5" onSubmit={(event) => { event.preventDefault(); void pilot.steer(); }}>
+                <input aria-label="Change the task" placeholder="Change the task, or add to it" value={pilot.steerText}
+                  onChange={(event) => pilot.setSteerText(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand/50" />
+                <button type="submit" aria-label="Send the change" disabled={!pilot.steerText.trim()} className={button}><Send size={12} /></button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {panel.log.length > 0 && (
+          <ol aria-label="What Flex Pilot did" className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {panel.log.slice(-SHOWN_LINES).map((entry) => (
+              <li key={entry.id} className="flex min-w-0 items-baseline gap-2 text-[11px]">
+                {entry.kind === 'said' ? (
+                  <span className="min-w-0 break-words text-white">{entry.text}</span>
+                ) : (
+                  <>
+                    <code className="min-w-0 flex-1 truncate text-subtle" title={entry.text}>{entry.text}</code>
+                    <span className="shrink-0 text-subtle" title={entry.reason}>{outcomeLabel(entry.outcome)}</span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {!running && panel.result && (
+          <div className="flex flex-col gap-1">
+            {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
+            {pilot.canContinueInChat && (
+              <button type="button" onClick={pilot.continueInChat} className={`${button} self-start`} title="Open a new chat with this task and what Flex Pilot did, ready to send"><MessageSquare size={12} />Continue in a chat</button>
+            )}
+          </div>
+        )}
+
+        {!running && pilot.history.length > 0 && (
+          <section aria-label="Recent tasks" className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className={heading}>Recent</h2>
+              <button type="button" onClick={() => void pilot.clearHistory()} className={link}>Clear</button>
+            </div>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {pilot.history.map((row) => (
+                <li key={row.id} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 hover:bg-white/[0.04]">
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 truncate text-xs" title={row.task}>{row.task}</p>
+                    <p className="m-0 truncate text-[10px] text-subtle" title={row.detail}>{row.detail}</p>
+                  </div>
+                  <button type="button" aria-label={`Plan again: ${row.task}`} onClick={() => void pilot.replay(row.id)} title="Plan this task again without acting (Plan only)"
+                    className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><RotateCcw size={12} /></button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <footer className="flex items-center gap-3 border-t border-white/[0.06] px-3.5 py-2">
+        <button type="button" onClick={pilot.openSettings} className={link}>Settings</button>
+        <span className="ml-auto truncate text-[10px] text-subtle">Asks before anything risky · Stop anytime</span>
+      </footer>
+    </div>
+  );
+}

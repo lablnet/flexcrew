@@ -414,7 +414,7 @@ export function InputBar({
                   ? 'bg-brand text-brand-on hover:bg-brand-light'
                   : 'bg-white/[0.06] text-subtle'
               )}
-              aria-label={queue.waiting ? 'Add to queue' : 'Send'}
+              aria-label={queue.waiting ? (queue.submitAddsToTurn ? 'Add to this turn' : 'Add to queue') : 'Send'}
               title={queue.waiting ? composer.queueHint : 'Send'}
             >
               <Send className="h-3 w-3" />

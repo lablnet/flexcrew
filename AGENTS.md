@@ -164,6 +164,7 @@ apps/
   - Write voice transcripts into history only through `ExternalTurnWriter` (`agent/lifecycle/externalTurns.ts`), never by pushing into `state.messages`.
   - Offline models are pinned (`revision`, per-file sha256/bytes in `offlineModels.ts`) and verified by core `server/offline/offlineModelDownloader.ts` before the install marker is written.
   - Explicitly chosen STT/TTS backends resolve to `'none'` when unavailable; never fall back to another provider.
+  - A Whisper server on this computer (`whisper-server`) is reached only at a literal loopback address (`loopbackUrlProblem` in core `services/voice/loopbackUrl.ts`, checked when saved and before each upload) with redirects refused (`server/adapters/local/whisperServer.ts`); Automatic never picks it, and private mode may (`privateDictationBackend`, used by both the host's status and `transcribeAudio`).
   - Native STT helpers build into `native/voice-stt/bin/<platform>/` (packaged as `resources/voice-stt-bin/`) and are never resolved from `process.cwd()`.
   - Renderer call engines live in `renderer/src/lib/voice/engines/` behind `CallEngine`. Every start uses a generation/AbortController guard.
   - Composers get dictation only through `useComposerDictation`.

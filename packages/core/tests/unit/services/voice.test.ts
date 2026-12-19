@@ -13,6 +13,7 @@ import {
   parseVoiceModelId,
   realtimeModelSupportsVision,
   reduceCallState,
+  privateDictationBackend,
   resolveDictationBackend,
   resolveTtsBackend,
   resolveVoiceCallEngine,
@@ -561,5 +562,28 @@ describe('removed preferences', () => {
     const { preferencesSchema } = await import('../../../src/services/settings/preferences.js');
     const parsed = preferencesSchema.parse({ voiceAutoSendDictation: true });
     expect('voiceAutoSendDictation' in parsed).toBe(false);
+  });
+});
+
+describe('a speech server on this computer as the dictation service', () => {
+  const base = { activeProvider: 'openai' as const, configuredProviders: new Set(['openai'] as const) };
+
+  it('is used only when chosen and its address is usable, never by Automatic', () => {
+    expect(resolveDictationBackend({ ...base, preference: 'whisper-server', whisperServerReady: true })).toBe('whisper-server');
+    expect(resolveDictationBackend({ ...base, preference: 'whisper-server', whisperServerReady: false })).toBe('none');
+    expect(resolveDictationBackend({ ...base, preference: 'auto', whisperServerReady: true })).toBe('openai');
+  });
+
+  it('keeps the voice on this computer in private mode', () => {
+    expect(privateDictationBackend({ preference: 'whisper-server', whisperServerReady: true, offlineModelInstalled: true })).toBe('whisper-server');
+    expect(privateDictationBackend({ preference: 'whisper-server', whisperServerReady: false, offlineModelInstalled: true })).toBe('local');
+    expect(privateDictationBackend({ preference: 'openai', whisperServerReady: true, offlineModelInstalled: false })).toBe('none');
+  });
+
+  it('saves only an address on this computer', () => {
+    expect(preferencesSchema.parse({ voiceWhisperServerUrl: ' http://127.0.0.1:8080/v1 ' }).voiceWhisperServerUrl).toBe('http://127.0.0.1:8080/v1');
+    expect(preferencesSchema.parse({}).voiceWhisperServerUrl).toBe('');
+    expect(() => preferencesSchema.parse({ voiceWhisperServerUrl: 'http://localhost:8080/v1' })).toThrow(/on this computer/);
+    expect(() => preferencesSchema.parse({ voiceWhisperServerUrl: 'https://speech.example.com/v1' })).toThrow(/on this computer/);
   });
 });

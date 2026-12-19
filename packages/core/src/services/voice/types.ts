@@ -3,7 +3,8 @@ import type { AgentMode } from '../../types/agent.js';
 import type { ProviderId } from '../settings/types.js';
 
 /** User preference for how voice dictation transcribes microphone audio. */
-export type VoiceDictationBackend = 'auto' | 'local' | 'openai' | 'gemini' | 'compatible' | 'browser';
+/** `whisper-server`: a whisper.cpp or faster-whisper server on this computer (loopback only). */
+export type VoiceDictationBackend = 'auto' | 'local' | 'whisper-server' | 'openai' | 'gemini' | 'compatible' | 'browser';
 
 /** User preference for which engine powers Interactive Call Mode. */
 export type VoiceCallEnginePreference = 'auto' | 'cascade' | 'pinned';

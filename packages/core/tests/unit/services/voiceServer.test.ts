@@ -3,6 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderId } from '../../../src/services/settings/types.js';
+import { configurePrivacy } from '../../../src/services/privacy/runtime.js';
+import { privacyPreferencesSchema } from '../../../src/services/privacy/policy.js';
 import {
   GeminiLiveBridge,
   createOpenAIRealtimeSession,
@@ -25,6 +27,7 @@ const basePrefs: VoicePreferences = {
   voiceSpeechRate: 1,
   voiceDictationBackend: 'auto',
   voiceDictationLanguage: '',
+  voiceWhisperServerUrl: '',
   voiceTtsBackend: 'auto',
   voiceOfflineSttModel: 'whisper-tiny',
 };
@@ -97,6 +100,53 @@ describe('transcribeAudio', () => {
       })
     ).rejects.toThrow(/OpenAI speech-to-text is selected/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('a speech server on this computer', () => {
+  const server = { voiceDictationBackend: 'whisper-server' as const, voiceWhisperServerUrl: 'http://127.0.0.1:8080/v1/' };
+
+  it('sends the audio there with no key, refuses redirects, and sends the bare language code', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: ' open notes ' })));
+    const result = await transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: { ...server, voiceDictationLanguage: 'pt-BR' } })), {
+      audioBase64: audio,
+      mimeType: 'audio/wav',
+    });
+    expect(result).toEqual({ text: 'open notes', backend: 'whisper-server' });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://127.0.0.1:8080/v1/audio/transcriptions');
+    expect(init?.redirect).toBe('error');
+    expect(init?.headers).toEqual({});
+    expect((init?.body as FormData).get('language')).toBe('pt');
+  });
+
+  it('is never chosen by Automatic, and a saved address that is not on this computer is not used', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: 'hi' })));
+    await transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: { voiceWhisperServerUrl: 'http://127.0.0.1:8080/v1' } })), { audioBase64: audio, mimeType: 'audio/wav' });
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://openai.example/v1/audio/transcriptions');
+    fetchMock.mockReset();
+    await expect(
+      transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: { ...server, voiceWhisperServerUrl: 'http://localhost:8080/v1' } })), { audioBase64: audio, mimeType: 'audio/wav' })
+    ).rejects.toThrow(/Whisper server on this computer speech-to-text is selected/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('is the one service private mode may use besides the offline model', async () => {
+    configurePrivacy({ ...privacyPreferencesSchema.parse({ privateMode: true, privateModel: 'ollama:llama3' }), providers: [] });
+    try {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: 'kept local' })));
+      expect(await transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: server })), { audioBase64: audio, mimeType: 'audio/wav' })).toEqual({ text: 'kept local', backend: 'whisper-server' });
+      fetchMock.mockReset();
+      await expect(transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: { voiceDictationBackend: 'openai' } })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/Private mode requires/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      configurePrivacy({ ...privacyPreferencesSchema.parse({}), providers: [] });
+    }
+  });
+
+  it('says when the server does not answer', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+    await expect(transcribeAudio(deps(fakeSettings({ prefs: server })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/did not answer/);
   });
 });
 

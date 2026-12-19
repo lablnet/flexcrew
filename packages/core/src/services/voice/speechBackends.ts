@@ -13,8 +13,10 @@ export function resolveDictationBackend(input: {
   configuredProviders: ReadonlySet<ProviderId>;
   preference: VoiceDictationBackend;
   localSttAvailable?: boolean;
+  /** A usable address for a speech server on this computer is saved. */
+  whisperServerReady?: boolean;
 }): ResolvedDictationBackend {
-  const { activeProvider, configuredProviders, preference, localSttAvailable = false } = input;
+  const { activeProvider, configuredProviders, preference, localSttAvailable = false, whisperServerReady = false } = input;
   // Explicit choices are honoured exactly or reported unusable ('none'); never silently
   // fall through to a different (possibly cloud) provider the user did not pick.
   switch (preference) {
@@ -22,6 +24,9 @@ export function resolveDictationBackend(input: {
       return 'browser';
     case 'local':
       return localSttAvailable ? 'local' : 'none';
+    // Only ever chosen by name: Automatic never sends audio to a server the user did not pick.
+    case 'whisper-server':
+      return whisperServerReady ? 'whisper-server' : 'none';
     case 'openai':
     case 'compatible':
       return configuredProviders.has(preference) ? preference : 'none';
@@ -78,6 +83,7 @@ export function resolveTtsBackend(input: {
 
 const DICTATION_LABELS: Readonly<Record<string, string>> = {
   local: 'Offline',
+  'whisper-server': 'Whisper server on this computer',
   openai: 'OpenAI',
   gemini: 'Google Gemini',
   compatible: 'OpenAI-compatible',
@@ -98,4 +104,18 @@ export function backendNotConfiguredMessage(kind: 'dictation' | 'speech', prefer
   const name = labels[preference] ?? preference;
   const label = kind === 'dictation' ? 'speech-to-text' : 'text-to-speech';
   return `${name} ${label} is selected in Voice settings but not configured. Set it up in Settings → Voice & Crews or choose another backend.`;
+}
+
+/**
+ * Speech to text in private mode, where the voice must stay on this computer: the speech server
+ * on this computer when that is the choice and its address is usable, otherwise the installed
+ * offline model, otherwise nothing.
+ */
+export function privateDictationBackend(input: {
+  preference: VoiceDictationBackend;
+  whisperServerReady: boolean;
+  offlineModelInstalled: boolean;
+}): 'whisper-server' | 'local' | 'none' {
+  if (input.preference === 'whisper-server' && input.whisperServerReady) return 'whisper-server';
+  return input.offlineModelInstalled ? 'local' : 'none';
 }

@@ -2,6 +2,7 @@ export * from './types.js';
 export * from './voiceModels.js';
 export * from './callEngine.js';
 export * from './speechBackends.js';
+export * from './loopbackUrl.js';
 export * from './callState.js';
 export * from './sentenceChunker.js';
 export * from './offlineModels.js';

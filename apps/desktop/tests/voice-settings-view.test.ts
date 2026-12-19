@@ -10,6 +10,7 @@ import {
   voiceAvailability,
   voiceChoices,
   voicePresetGroups,
+  whisperServerProblem,
 } from '../src/renderer/src/lib/voice/voiceSettingsView.js';
 import { isElectronAccelerator } from '@flexcrew/core/services/settings/preferences.js';
 
@@ -134,4 +135,19 @@ test('voiceChoices marks options needing a missing key and keeps usable ones cle
 
   assert.equal(optionLabel({ label: 'OpenAI (cloud)', unavailableReason: 'Needs an OpenAI API key' }), 'OpenAI (cloud) (needs an OpenAI API key)');
   assert.match(optionDescription(claudeOnly.dictationBackends, 'openai')!, /^Needs an OpenAI API key\. /);
+});
+
+test('the speech server address may stay empty until the server is chosen, then must be on this computer', () => {
+  assert.equal(whisperServerProblem('', false), null);
+  assert.match(whisperServerProblem('', true) ?? '', /Enter the address/);
+  assert.equal(whisperServerProblem('http://127.0.0.1:8080/v1', true), null);
+  assert.match(whisperServerProblem('http://localhost:8080/v1', true) ?? '', /127\.0\.0\.1/);
+  assert.match(whisperServerProblem('https://speech.example.com/v1', false) ?? '', /127\.0\.0\.1/);
+});
+
+test('the speech server is offered with no key and named in the status', () => {
+  const choices = voiceChoices(voiceAvailability([], null));
+  const server = choices.dictationBackends.find((option) => option.value === 'whisper-server');
+  assert.ok(server);
+  assert.equal(server.unavailableReason, undefined);
 });

@@ -11,6 +11,53 @@ function extensionForMime(mimeType: string): string {
   return 'webm';
 }
 
+/** Where an OpenAI-style transcription is sent. */
+export interface TranscriptionEndpoint {
+  baseURL: string;
+  apiKey?: string;
+  /** Tried in order; the next only after a 400 or 404. */
+  models: readonly string[];
+  /** `error` refuses a redirect, so the audio cannot be sent on to another address. */
+  redirect?: RequestRedirect;
+}
+
+/** The language code a transcription service takes: "pt-BR" and "pt_BR" are "pt"; "" and "auto" are none. */
+export function transcriptionLanguage(language: string | undefined): string | undefined {
+  const base = language?.trim().toLowerCase().replace(/_/g, '-').split('-')[0];
+  return base && base !== 'auto' ? base : undefined;
+}
+
+/**
+ * Post `audioBytes` to an OpenAI-style `/audio/transcriptions` endpoint and return the text.
+ * The outcome is `{ ok: false, status }` when every model was refused, so each caller words its own error.
+ */
+export async function postTranscription(
+  endpoint: TranscriptionEndpoint,
+  audioBytes: Buffer,
+  mimeType: string,
+  language?: string
+): Promise<{ ok: true; text: string } | { ok: false; status: number }> {
+  const bytes = new Uint8Array(audioBytes.buffer, audioBytes.byteOffset, audioBytes.byteLength);
+  const code = transcriptionLanguage(language);
+  const outcome = await fetchWithModelFallback(endpoint.models, (model) => {
+    const form = new FormData();
+    form.append('file', new Blob([bytes as unknown as BlobPart], { type: mimeType || 'audio/wav' }), `speech.${extensionForMime(mimeType)}`);
+    form.append('model', model);
+    form.append('response_format', 'json');
+    if (code) form.append('language', code);
+    return fetch(`${endpoint.baseURL}/audio/transcriptions`, {
+      method: 'POST',
+      headers: endpoint.apiKey ? { Authorization: `Bearer ${endpoint.apiKey}` } : {},
+      body: form,
+      redirect: endpoint.redirect ?? 'follow',
+      signal: AbortSignal.timeout(SPEECH_TO_TEXT_TIMEOUT_MS),
+    });
+  });
+  if (!outcome.ok) return outcome;
+  const data = (await outcome.response.json()) as { text?: string };
+  return { ok: true, text: (data.text ?? '').trim() };
+}
+
 /** Transcribe with OpenAI or an OpenAI-compatible server, trying the newer model first. */
 export async function transcribeWithOpenAICompatible(
   settings: VoiceSettingsPort,
@@ -23,37 +70,14 @@ export async function transcribeWithOpenAICompatible(
   if (!apiKey) {
     throw new Error('Add an OpenAI API key in Settings to use cloud dictation.');
   }
-
-  const modelsToTry =
+  const models =
     provider === 'openai'
       ? [DEFAULT_OPENAI_STT_MODEL, FALLBACK_OPENAI_STT_MODEL]
       : [FALLBACK_OPENAI_STT_MODEL, DEFAULT_OPENAI_STT_MODEL];
-
-  const bytes = new Uint8Array(audioBytes.buffer, audioBytes.byteOffset, audioBytes.byteLength);
-  const outcome = await fetchWithModelFallback(modelsToTry, (model) => {
-    const form = new FormData();
-    form.append('file', new Blob([bytes as unknown as BlobPart], { type: mimeType || 'audio/wav' }), `speech.${extensionForMime(mimeType)}`);
-    form.append('model', model);
-    form.append('response_format', 'json');
-    if (language?.trim() && language !== 'auto') {
-      form.append('language', language.trim().split('-')[0] ?? language.trim());
-    }
-    return fetch(`${baseURL}/audio/transcriptions`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: form,
-      signal: AbortSignal.timeout(SPEECH_TO_TEXT_TIMEOUT_MS),
-    });
-  });
-
-  if (outcome.ok) {
-    const data = (await outcome.response.json()) as { text?: string };
-    return (data.text ?? '').trim();
-  }
-
-  const lastStatus = outcome.status;
-  if (lastStatus === 401 || lastStatus === 403) {
+  const outcome = await postTranscription({ baseURL, apiKey, models }, audioBytes, mimeType, language);
+  if (outcome.ok) return outcome.text;
+  if (outcome.status === 401 || outcome.status === 403) {
     throw new Error('Speech transcription was rejected. Check your OpenAI credentials in Settings.');
   }
-  throw new Error(`Speech transcription failed (HTTP ${lastStatus || 'network'}).`);
+  throw new Error(`Speech transcription failed (HTTP ${outcome.status || 'network'}).`);
 }

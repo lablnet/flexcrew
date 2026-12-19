@@ -5,6 +5,7 @@ import type {
   VoiceTtsBackend,
 } from '../../../../shared/types/voice.js';
 import { VOICE_PRESET_OPTIONS } from './crewRoster.js';
+import { loopbackUrlProblem } from '@flexcrew/core/services/voice/loopbackUrl.js';
 
 /**
  * Plain-language copy and pure view logic for Settings → Voice. Written for people who don't know
@@ -156,6 +157,7 @@ export const LIVE_PROVIDER_CHOICES: ReadonlyArray<ExplainedOption<'openai' | 'go
 export const DICTATION_BACKEND_OPTIONS: ReadonlyArray<ExplainedOption<VoiceDictationBackend>> = [
   { value: 'auto', label: 'Automatic (recommended)', description: 'Uses the best option you have: offline first, then a cloud key.' },
   { value: 'local', label: 'On this computer (offline)', description: 'Your voice never leaves your computer.' },
+  { value: 'whisper-server', label: 'Whisper server on this computer', description: 'A whisper.cpp or faster-whisper server you run yourself. Your voice never leaves your computer.' },
   { value: 'openai', label: 'OpenAI (cloud)', description: 'Very accurate. Uses your OpenAI key.' },
   { value: 'gemini', label: 'Google Gemini (cloud)', description: 'Uses your Google key.' },
   { value: 'compatible', label: 'Custom server', description: 'An OpenAI-compatible server you configured under Models & providers.' },
@@ -225,6 +227,7 @@ export interface VoiceStatusRow {
 
 const DICTATION_NAMES: Record<string, string> = {
   local: 'On this computer (offline)',
+  'whisper-server': 'Whisper server on this computer',
   openai: 'OpenAI (cloud)',
   gemini: 'Google Gemini (cloud)',
   compatible: 'Your custom server',
@@ -293,4 +296,17 @@ export function voiceBackendWarnings(caps: Pick<VoiceCapabilitiesSummary, 'dicta
     warnings.push('The service you picked for spoken replies isn’t set up, so calls will answer in text only. Pick “Automatic” under Advanced, or download the offline voice.');
   }
   return warnings;
+}
+
+/** Copy and check for the address of a speech server on this computer. */
+export const WHISPER_SERVER_SETTING = {
+  label: 'Speech server address',
+  description: 'The address your whisper.cpp or faster-whisper server listens on, such as http://127.0.0.1:8080/v1. Only addresses on this computer are accepted.',
+  placeholder: 'http://127.0.0.1:8080/v1',
+} as const;
+
+/** Why the typed speech server address cannot be saved, or null (an empty field is allowed until it is chosen). */
+export function whisperServerProblem(address: string, chosen: boolean): string | null {
+  if (!address.trim()) return chosen ? 'Enter the address your speech server listens on.' : null;
+  return loopbackUrlProblem(address);
 }

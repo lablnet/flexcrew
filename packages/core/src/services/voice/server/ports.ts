@@ -19,6 +19,7 @@ export type VoicePreferences = Pick<
   | 'voicePreset'
   | 'voiceSpeechRate'
   | 'voiceDictationBackend'
+  | 'voiceWhisperServerUrl'
   | 'voiceDictationLanguage'
   | 'voiceTtsBackend'
   | 'voiceOfflineSttModel'

@@ -4,6 +4,8 @@ import { buildVoiceSystemPrompt } from '@flexcrew/core/prompts/voice/index.js';
 import {
   isCallSupportedForMode,
   parseVoiceModelId,
+  loopbackSpeechUrl,
+  privateDictationBackend,
   resolveDictationBackend,
   resolveTtsBackend,
   resolveVoiceCallEngine,
@@ -161,12 +163,19 @@ export function registerVoiceAndCrewHandlers(handle: IpcHandle, actions: CrewHos
       activeModel,
       activeMode,
       callSupportedInMode: isCallSupportedForMode(activeMode),
-      dictationBackend: prefs.privateMode ? (voiceOnnxManager.isInstalled(prefs.voiceOfflineSttModel) ? 'local' : 'none') : resolveDictationBackend({
-        activeProvider: provider ?? undefined,
-        configuredProviders: configured,
-        preference: prefs.voiceDictationBackend,
-        localSttAvailable: localStt.available,
-      }),
+      dictationBackend: prefs.privateMode
+        ? privateDictationBackend({
+          preference: prefs.voiceDictationBackend,
+          whisperServerReady: loopbackSpeechUrl(prefs.voiceWhisperServerUrl) !== null,
+          offlineModelInstalled: voiceOnnxManager.isInstalled(prefs.voiceOfflineSttModel),
+        })
+        : resolveDictationBackend({
+          activeProvider: provider ?? undefined,
+          configuredProviders: configured,
+          preference: prefs.voiceDictationBackend,
+          localSttAvailable: localStt.available,
+          whisperServerReady: loopbackSpeechUrl(prefs.voiceWhisperServerUrl) !== null,
+        }),
       ttsBackend: prefs.privateMode ? (voiceOnnxManager.isKokoroInstalled() ? 'local' : 'none') : resolveTtsBackend({
         activeProvider: provider ?? undefined,
         configuredProviders: configured,

@@ -3,7 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import { CALL_SUMMARY_SETTING, CHAT_ANNOUNCE_SETTING, dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
+import { CALL_SUMMARY_SETTING, CHAT_ANNOUNCE_SETTING, dictationLanguageOptions, optionLabel, WHISPER_SERVER_SETTING } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
@@ -324,6 +324,21 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 </option>
               ))}
             </select>
+            {vm.whisperServerChosen && (
+              <div className="mt-2">
+                <label htmlFor="setting-voiceWhisperServerUrl" className="mb-1 block text-xs font-medium text-white">{WHISPER_SERVER_SETTING.label}</label>
+                <input
+                  id="setting-voiceWhisperServerUrl"
+                  className={settingsInputClass}
+                  value={vm.draft.voiceWhisperServerUrl ?? ''}
+                  placeholder={WHISPER_SERVER_SETTING.placeholder}
+                  spellCheck={false}
+                  aria-invalid={!!vm.whisperServerError}
+                  onChange={(e) => vm.update('voiceWhisperServerUrl', e.target.value)}
+                />
+                <p className={`m-0 mt-1 break-words text-[11px] ${vm.whisperServerError ? 'text-amber-300' : 'text-subtle'}`}>{vm.whisperServerError ?? WHISPER_SERVER_SETTING.description}</p>
+              </div>
+            )}
             {vm.capabilities?.localStt && (
               <p className="m-0 mt-2 text-[11px] text-subtle">
                 Offline on this computer: <strong className="text-white">{vm.capabilities.localStt.label}</strong>. {vm.capabilities.localStt.detail}
@@ -371,7 +386,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
       <SettingsSaveBar
         changed={vm.changed}
         busy={vm.busy}
-        disabled={disabled}
+        disabled={disabled || !!vm.whisperServerError}
         saved={vm.saved}
         error={vm.error}
         savedText="Voice settings saved."

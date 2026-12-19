@@ -1,7 +1,9 @@
 import { cleanTranscript } from '../transcriptFilter.js';
 import { privacyConfiguration } from '../../privacy/runtime.js';
 import { getInstalledWhisperModel } from './offline/offlineModelStore.js';
-import { backendNotConfiguredMessage, resolveDictationBackend } from '../speechBackends.js';
+import { backendNotConfiguredMessage, privateDictationBackend, resolveDictationBackend } from '../speechBackends.js';
+import { loopbackSpeechUrl } from '../loopbackUrl.js';
+import { transcribeWithWhisperServer } from './adapters/local/whisperServer.js';
 import type { ProviderId } from '../../settings/types.js';
 import type { TranscribeAudioInput, TranscribeAudioOutput } from '../types.js';
 import { transcribeWithGemini } from './adapters/gemini/transcription.js';
@@ -37,9 +39,20 @@ export async function transcribeAudio(
   }
 
   const prefs = settings.preferences();
+  const language = request.language || prefs.voiceDictationLanguage || undefined;
+  const whisperServerReady = loopbackSpeechUrl(prefs.voiceWhisperServerUrl) !== null;
   if (privacyConfiguration().privateMode) {
-    if (!offline || !getInstalledWhisperModel(prefs.voiceOfflineSttModel)) throw new Error('Private mode requires an installed offline Whisper model for dictation. Download one before enabling private mode.');
-    const text = await offline.transcribe(audioBytes, prefs.voiceOfflineSttModel, request.language || prefs.voiceDictationLanguage || undefined);
+    const kept = privateDictationBackend({
+      preference: prefs.voiceDictationBackend,
+      whisperServerReady,
+      offlineModelInstalled: Boolean(offline && getInstalledWhisperModel(prefs.voiceOfflineSttModel)),
+    });
+    if (kept === 'whisper-server') {
+      const text = await transcribeWithWhisperServer(prefs.voiceWhisperServerUrl, audioBytes, request.mimeType, language);
+      return { text: cleanTranscript(text), backend: 'whisper-server' };
+    }
+    if (kept === 'none' || !offline) throw new Error('Private mode requires an installed offline Whisper model, or a speech server on this computer, for dictation. Set one up in Settings → Voice before enabling private mode.');
+    const text = await offline.transcribe(audioBytes, prefs.voiceOfflineSttModel, language);
     return { text: cleanTranscript(text), backend: 'local' };
   }
   const configured = settings.configuredProviders();
@@ -51,19 +64,23 @@ export async function transcribeAudio(
     configuredProviders: configured,
     preference: prefs.voiceDictationBackend,
     localSttAvailable: localStatus.available,
+    whisperServerReady,
   });
 
   if (backend === 'none') {
     throw new Error(backendNotConfiguredMessage('dictation', prefs.voiceDictationBackend));
   }
 
-  const language = request.language || prefs.voiceDictationLanguage || undefined;
-
   // Every backend's text goes through cleanTranscript: Whisper-family engines emit markers such as
   // [BLANK_AUDIO] for silence, which would otherwise be typed or sent to the agent as speech.
   if (backend === 'local') {
     const text = await transcribeLocally(offline, audioBytes, language, prefs.voiceOfflineSttModel);
     return { text: cleanTranscript(text), backend: 'local' };
+  }
+
+  if (backend === 'whisper-server') {
+    const text = await transcribeWithWhisperServer(prefs.voiceWhisperServerUrl, audioBytes, request.mimeType, language);
+    return { text: cleanTranscript(text), backend };
   }
 
   if (backend === 'openai' || backend === 'compatible') {

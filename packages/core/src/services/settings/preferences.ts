@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { privacyPreferencesSchema } from '../privacy/policy.js';
 import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
+import { loopbackUrlProblem } from '../voice/loopbackUrl.js';
 import { CONFIRM_COUNTDOWN_SECONDS } from '../flexPilot/safety/countdown.js';
 import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
 import { vmProviderSchema, vmImageSchema, vmInstanceSchema, vmEnvironmentSchema } from '../../execution/vmConfiguration.js';
@@ -125,7 +126,9 @@ export const preferencesSchema = z.object({
   vmEnvironment: vmEnvironmentSchema.default([]),
   vmEnvironments: z.array(vmEnvironmentProfileSchema).max(50).default([]),
   vmActiveEnvironmentId: z.string().nullable().default(null),
-  voiceDictationBackend: z.enum(['auto', 'local', 'openai', 'gemini', 'compatible', 'browser']).default('auto'),
+  voiceDictationBackend: z.enum(['auto', 'local', 'whisper-server', 'openai', 'gemini', 'compatible', 'browser']).default('auto'),
+  /** A speech server on this computer (`whisper-server`): a literal loopback address only. */
+  voiceWhisperServerUrl: z.string().trim().max(200).refine(value => value === '' || loopbackUrlProblem(value) === null, { message: 'Enter a speech server address on this computer, such as http://127.0.0.1:8080/v1.' }).default(''),
   voiceDictationLanguage: z.string().trim().max(32).refine(value => value === '' || LANGUAGE_TAG_PATTERN.test(value), { message: 'Enter a language tag such as en or en-US.' }).default(''),
   voiceCallEngine: z.enum(['auto', 'cascade', 'pinned']).default('auto'),
   voicePinnedProvider: z.enum(['openai', 'google']).default('openai'),

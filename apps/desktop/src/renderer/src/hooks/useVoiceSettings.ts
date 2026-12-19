@@ -4,8 +4,7 @@ import {
   optionDescription,
   voiceAvailability,
   voiceBackendWarnings,
-  voiceChoices,
-} from '../lib/voice/voiceSettingsView.js';
+  voiceChoices, whisperServerProblem } from '../lib/voice/voiceSettingsView.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { usePreferencesDraft } from './usePreferencesDraft.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
@@ -167,6 +166,8 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
   const liveVoiceAvailable = availability.openai || availability.google;
   const dictationHelp = optionDescription(choices.dictationBackends, prefs.draft.voiceDictationBackend);
   const ttsHelp = optionDescription(choices.ttsBackends, prefs.draft.voiceTtsBackend);
+  const whisperServerChosen = prefs.draft.voiceDictationBackend === 'whisper-server';
+  const whisperServerError = whisperServerProblem(prefs.draft.voiceWhisperServerUrl ?? '', whisperServerChosen);
 
   return {
     ...prefs,
@@ -178,6 +179,9 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     choices,
     dictationHelp,
     ttsHelp,
+    /** The speech server address field shows while that service is chosen; Save waits for a usable address. */
+    whisperServerChosen,
+    whisperServerError,
     speechRate,
     speechRateText: speechRateLabel(speechRate),
     speechRateRange: { min: SPEECH_RATE_MIN, max: SPEECH_RATE_MAX, step: SPEECH_RATE_STEP },

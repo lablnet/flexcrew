@@ -25,6 +25,7 @@ import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.
 import { withTurnContext, withTurnSkillPrompt } from './prompt/turn.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
 import { memoryIndexNote } from '../services/memory/agentMemory.js';
+import { chatPullRequestsNoteFor } from '../services/git/chatPullRequestsPort.js';
 import { chatMemoryOf, hasAgentMemory } from '../services/memory/chatMemoryAccess.js';
 import { canStartSubagents, loadSpecialistDefinitions, specialistCatalogNote, specialistFolders } from '../services/specialists/specialistDefinitions.js';
 
@@ -128,6 +129,9 @@ export async function invokeAgent(
   // What the agent saved in earlier chats of this project: the list only, a note's text is read on demand.
   const memoryNote = hasAgentMemory(agent) ? memoryIndexNote(chatMemoryOf(agent).list()) : '';
   if (memoryNote) contextBlock = (contextBlock + '\n\n' + memoryNote).trim();
+  // The pull requests this chat opened or works on, so a later "check the review" finds them (desktop keeps them).
+  const pullRequestNote = chatPullRequestsNoteFor(agent);
+  if (pullRequestNote) contextBlock = (contextBlock + '\n\n' + pullRequestNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();

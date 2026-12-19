@@ -87,7 +87,7 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
 
         {!running && (
           <>
-            <DictationStatusStrip {...pilot.dictation.strip} />
+            <DictationStatusStrip {...pilot.dictation.strip} wrap />
             <div className="flex items-start gap-1.5 rounded-lg border border-white/10 bg-surface-input px-1.5 py-1 focus-within:border-brand/50">
               <VoiceInputButton {...pilot.dictation.button} />
               <button type="button" aria-pressed={pilot.muted} aria-label={pilot.muted ? 'Unmute the microphone' : 'Mute the microphone'} title={pilot.muted ? 'Microphone muted: Flex Pilot does not listen' : 'Mute the microphone'} onClick={pilot.toggleMute}

@@ -8,6 +8,7 @@ import { createPatchThrottle, type PatchThrottle } from '../lib/voice/trailingTh
 import { MIN_VOICED_SAMPLES_16K, VadSegmenter } from '../lib/voice/vadSegmenter.js';
 import { isCancelledError } from '../lib/voice/engines/cancel.js';
 import { EarlyPause } from '../lib/voice/earlyPause.js';
+import { PartialTranscripts } from '../lib/voice/partialTranscripts.js';
 
 const SAMPLE_RATE = 16_000;
 const MIN_CHUNK_SAMPLES = SAMPLE_RATE * 0.35; // Ignore sub-350ms clicks/pops
@@ -19,7 +20,8 @@ export interface DictationTransport {
   deviceId?: string;
   /**
    * One spoken request, then stop by itself (the Flex Pilot bar): the first phrase ends the
-   * dictation, and it is transcribed early, in the pause at its end, when nothing follows.
+   * dictation, and it is transcribed early, in the pause at its end, when nothing follows. Its
+   * words are shown while it is said (a partial transcription about once a second).
    */
   oneRequest?: boolean;
 }
@@ -45,6 +47,8 @@ interface DictationSession {
   /** One-request sessions: when the pause after speech began, and its early transcript. */
   pause: EarlyPause | null;
   early: EarlyTranscript | null;
+  /** One-request sessions: the words shown while the request is said. */
+  partials: PartialTranscripts | null;
 }
 
 function micErrorMessage(e: unknown): string {
@@ -96,6 +100,7 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
   const finishRequest = (session: DictationSession, pcm16: Int16Array) => {
     const early = session.early;
     session.early = null;
+    session.partials?.stop();
     closeAudio(session);
     const { callbacks } = session;
     const job = (async () => {
@@ -158,17 +163,40 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
       session.callbacks.onTranscript('Listening…', false);
       session.pause?.reset();
       session.early = null;
+      session.partials?.speechStarted(now);
     }
     if (segment && session.pause) return finishRequest(session, segment);
     if (segment) return transcribeSegment(session, segment);
     if (!session.pause || !session.segmenter.isSpeaking) return;
     const event = session.pause.feed(level, now, session.segmenter.quietBelow);
-    if (event === 'resumed' && session.early) session.early.valid = false;
-    if (event !== 'start') return;
+    if (event === 'resumed' && session.early) {
+      session.early.valid = false;
+      session.early = null;
+    }
+    if (event === 'start') {
+      const sofar = session.segmenter.peek();
+      if (!sofar || sofar.length < MIN_CHUNK_SAMPLES) return;
+      // A failed early run is not an error: the whole request is transcribed at the end instead.
+      session.early = { text: transcribe(sofar).catch(() => null), valid: true };
+      return;
+    }
+    // While the speaker pauses the early run covers what was said; partials go on when they talk.
+    if (!session.early) showPartial(session, now);
+  };
+
+  /** Transcribe the request so far, when one is due, and show its words; nothing else waits on it. */
+  const showPartial = (session: DictationSession, now: number) => {
+    const partials = session.partials;
+    if (!partials?.due(now)) return;
     const sofar = session.segmenter.peek();
     if (!sofar || sofar.length < MIN_CHUNK_SAMPLES) return;
-    // A failed early run is not an error: the whole request is transcribed at the end instead.
-    session.early = { text: transcribe(sofar).catch(() => null), valid: true };
+    const ticket = partials.begin(now);
+    void transcribe(sofar)
+      .catch(() => null)
+      .then((text) => {
+        const words = partials.settle(ticket, text);
+        if (words && !session.closed && !session.aborted) session.callbacks.onTranscript(words, false);
+      });
   };
 
   return {
@@ -190,6 +218,7 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
         aborted: false,
         pause: transport.oneRequest ? new EarlyPause() : null,
         early: null,
+        partials: transport.oneRequest ? new PartialTranscripts() : null,
       };
       current = session;
 

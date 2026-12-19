@@ -38,15 +38,16 @@ describe('one-request dictation', () => {
       },
     });
     const finals: string[] = [];
+    const shown: string[] = [];
     let ended = false;
-    await adapter.start({ onTranscript: (text, final) => void (final && finals.push(text)), onEnd: () => void (ended = true) });
+    await adapter.start({ onTranscript: (text, final) => void (final ? finals.push(text) : shown.push(text)), onEnd: () => void (ended = true) });
     const play = (amplitude: number, ms: number) => {
       for (let t = 0; t < ms; t += 100) {
         now += 100;
         mic.feed!(chunk(amplitude), 16_000);
       }
     };
-    return { calls, finals, play, ended: () => ended, adapter };
+    return { calls, finals, shown, play, ended: () => ended, adapter };
   }
 
   it('ends by itself after one request and uses the transcript started in the pause', async () => {
@@ -81,5 +82,27 @@ describe('one-request dictation', () => {
     s.play(LOUD, 800);
     s.play(QUIET, 1200);
     expect(s.finals).toEqual(['scroll down']);
+  });
+
+  it('shows the words while a long request is said, and never after its final words', async () => {
+    let slow: ((text: string) => void) | null = null;
+    const sizes: number[] = [];
+    const s = await session((samples) => {
+      // The second partial is held until after the request ended.
+      sizes.push(samples);
+      if (sizes.length === 2) return new Promise((resolve) => (slow = resolve));
+      return Promise.resolve(sizes.length > 2 ? 'open notes and make a note called ideas' : 'open notes');
+    });
+    s.play(QUIET, 300);
+    s.play(LOUD, 2600);
+    await vi.waitFor(() => expect(s.shown).toContain('open notes'));
+    s.play(QUIET, 1200);
+    await vi.waitFor(() => expect(s.ended()).toBe(true));
+    expect(s.finals).toEqual(['open notes and make a note called ideas']);
+    expect(slow).not.toBeNull();
+    slow!('open notes and');
+    await Promise.resolve();
+    expect(s.shown).not.toContain('open notes and');
+    expect(s.shown.at(-1)).toBe('Transcribing…');
   });
 });

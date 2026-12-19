@@ -6,6 +6,7 @@ import { HOST_KIND_CHOICES } from '../../lib/pullRequest.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40';
 const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
+const OTHER_TONES = { open: 'text-emerald-400', draft: 'text-subtle', merged: 'text-purple-400', closed: 'text-red-400' } as const;
 const tones: Record<ChecksTone, string> = { good: 'text-emerald-400', bad: 'text-red-400', busy: 'text-amber-300', quiet: 'text-subtle' };
 
 /** Pull request of the chat's branch: state and checks, create, auto-fix and merge when ready. Markup only. */
@@ -32,6 +33,17 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
         )}
         <button type="button" onClick={() => void pr.refresh()} disabled={pr.busy} title="Check the pull request again" className={button}>Check</button>
       </div>
+      {pr.others.length > 0 && (
+        <div aria-label="Other pull requests of this chat" className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-subtle">
+          <span className="shrink-0">Also in this chat:</span>
+          {pr.others.map(other => (
+            <button key={other.url} type="button" onClick={() => pr.openOther(other.url)} title={`${other.name}: ${other.title} (${other.state}) — open in your browser`}
+              className={`max-w-[16rem] cursor-pointer truncate border-0 bg-transparent p-0 hover:underline ${OTHER_TONES[other.state]}`}>
+              {other.name}{other.state === 'open' || other.state === 'draft' ? '' : ` · ${other.state}`}
+            </button>
+          ))}
+        </div>
+      )}
       {model.askHostKind && (
         <label className="mt-1 flex items-center gap-2 text-[11px] text-subtle">
           What kind of server is {model.askHostKind.host}?

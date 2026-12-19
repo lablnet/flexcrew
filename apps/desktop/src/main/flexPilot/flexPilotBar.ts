@@ -66,12 +66,14 @@ export class FlexPilotBar {
   }
 
   /** The page's content height changed: the window follows, inside the display. */
-  resize(height: unknown, zoom?: unknown): void {
+  resize(height: unknown, pixelRatio?: unknown): void {
     if (typeof height !== 'number' || !Number.isFinite(height)) return;
     this.contentHeight = height;
-    // The zoom the page measured at; the layout keeps it within sane limits. Without one the
-    // window's own zoom factor is used.
-    this.pageZoom = typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0 ? zoom : null;
+    // The zoom the page measured at: its pixel ratio over the display's scale. The layout keeps it
+    // within sane limits; without a ratio the window's own zoom factor is used.
+    const win = this.win;
+    const scale = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()).scaleFactor : 0;
+    this.pageZoom = typeof pixelRatio === 'number' && Number.isFinite(pixelRatio) && pixelRatio > 0 && scale > 0 ? Math.round((pixelRatio / scale) * 100) / 100 : null;
     this.place();
   }
 

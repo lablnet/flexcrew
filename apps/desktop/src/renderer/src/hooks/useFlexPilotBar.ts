@@ -185,6 +185,18 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     }
   }, [api]);
 
+  // Copying the run's answer: the user's click, through the bar's own copy route.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [panel.answer]);
+  const copyAnswer = useCallback(async () => {
+    if (!panel.answer) return;
+    try {
+      setCopied(await api.copy(panel.answer));
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The answer could not be copied.'));
+    }
+  }, [api, panel.answer]);
+
   const clearHistory = useCallback(async () => {
     try {
       await api.clearHistory();
@@ -263,7 +275,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     start, stop, answer, hold, taskRef, dictation, muted, toggleMute, voiceKey, voiceHint: voiceSwitchHint(MAC), steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
     routineOffer: offer && savedRun !== panel.view?.id ? { steps: routineSteps(offer) } : null, routineSaved: savedRun !== null && savedRun === panel.view?.id,
-    usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id),
+    usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id), answerText: panel.answer, copyAnswer, copied,
     routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),

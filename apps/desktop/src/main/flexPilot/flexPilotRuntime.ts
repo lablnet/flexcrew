@@ -217,6 +217,16 @@ export function showFlexPilotBar(options: { aimAtScreen?: boolean } = {}): Promi
   return flexPilotBar.show(options.aimAtScreen ? { summon: { app: null, listen: false } } : {});
 }
 
+/** Longest text the bar may put on the clipboard. */
+const MAX_COPY_CHARS = 20_000;
+
+/** Copy text the user chose in the bar (an answer): plain text only, bounded. */
+export function copyForFlexPilotBar(text: unknown): boolean {
+  if (typeof text !== 'string' || !text.trim() || text.length > MAX_COPY_CHARS) return false;
+  clipboard.writeText(text);
+  return true;
+}
+
 /** Something the bar asks of the app window; the window is brought forward (or made) first. */
 export function sendToAppWindow(request: FlexPilotWindowRequest): void {
   focusPrimaryWindow();

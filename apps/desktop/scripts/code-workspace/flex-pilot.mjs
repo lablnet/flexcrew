@@ -178,8 +178,13 @@ export default async function flexPilot(t) {
   sendEvent({ type: 'confirm-ended', id: 'q-risky', how: 'timed_out' });
   await waitFor(async () => inBar(`!${question}`), 'A question that ran out leaves the bar');
 
+  sendEvent({ type: 'answer', text: 'Open File, then choose Share.' });
   sendEvent({ type: 'finished', id: 'test-run', result: { status: 'stuck', summary: 'open "Notes" failed: Notes is not allowed yet (3 times in a row)', turns: 3, commands: 60 }, timing: null });
   await waitFor(async () => inBar(`(() => { const last = document.querySelector('[aria-label="Last task"]'); return !!last && last.innerText.includes(${JSON.stringify(longTask)}) && last.innerText.includes('Ended: it got stuck: open "Notes" failed'); })()`), 'The ended task and its result are shown in full');
+  // The run's answer is a card with Copy; the copy route takes only plain text (the real clipboard is left alone here).
+  await waitFor(async () => inBar(`(() => { const a = document.querySelector('[aria-label="Answer"]'); return !!a && a.innerText.includes('Open File, then choose Share.') && a.innerText.includes('Copy'); })()`), 'The answer is shown with Copy');
+  assert.equal(await bar('copy', ''), false, 'Empty text is not copied');
+  assert.equal(await inBar(`window.flexPilotBarApi.copy({ text: 'x' })`), false, 'Only text is copied');
 
   // Esc closes the bar.
   await inBar(`document.querySelector('[aria-label="What should Flex Pilot do?"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);

@@ -534,6 +534,14 @@ describe('the Flex Pilot controller', () => {
     expect(t.acts).toEqual([]);
   });
 
+  it('reports a written answer as its own event, for the user to read or copy', async () => {
+    const t = setup(['answer "Use File, then Share."\n', 'done "answered"\n'], { overlay: true });
+    t.controller.start({ task: 'how do I share this?', mode: 'guide' });
+    await t.finished();
+    expect(t.events).toContainEqual({ type: 'answer', text: 'Use File, then Share.' });
+    expect(t.acts).toEqual([]);
+  });
+
   it('clears drawings at once when the run is stopped', async () => {
     const t = setup(
       (signal) =>

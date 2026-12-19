@@ -15,7 +15,7 @@ import { registerSkillHandlers } from './ipc/skillHandlers.js';
 import { registerSkillRecorderHandlers } from './ipc/skillRecorderHandlers.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { registerFlexPilotHandlers } from './ipc/flexPilotHandlers.js';
-import { flexPilot, flexPilotBar, sendToAppWindow, showFlexPilotBar } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotBar, sendToAppWindow, showFlexPilotBar, copyForFlexPilotBar } from './flexPilot/flexPilotRuntime.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerCodeReviewIpcHandlers } from './ipc/codeReviewHandlers.js';
 import { registerGitHostIpcHandlers } from './ipc/gitHostHandlers.js';
@@ -102,7 +102,8 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerFlexPilotHandlers(handle, flexPilot, {
     show: () => showFlexPilotBar({ aimAtScreen: true }),
     hide: () => flexPilotBar.hide(),
-    resize: (height) => flexPilotBar.resize(height),
+    resize: (height, pixelRatio) => flexPilotBar.resize(height, pixelRatio),
+    copy: copyForFlexPilotBar,
     toWindow: sendToAppWindow,
   });
   registerSessionIpcHandlers(handle);

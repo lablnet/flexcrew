@@ -300,6 +300,17 @@ describe('routines in the bar', () => {
   });
 });
 
+describe('written answers', () => {
+  it('keeps the latest answer and lists it, and reads it aloud for a spoken task', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    panel = reduceFlexPilot(panel, { type: 'answer', text: 'Use File, then Share.' });
+    expect(panel.answer).toBe('Use File, then Share.');
+    expect(panel.log.at(-1)).toMatchObject({ kind: 'said', text: 'Use File, then Share.' });
+    expect(spokenUpdate({ type: 'answer', text: 'Use File, then Share.' })).toBe('Use File, then Share.');
+    expect(reduceFlexPilot(panel, { type: 'state', view: view('r2') }).answer).toBeNull();
+  });
+});
+
 describe('what Flex Pilot spent', () => {
   it('shows today against the daily limit when one is set', () => {
     expect(usageLine(null)).toBeNull();

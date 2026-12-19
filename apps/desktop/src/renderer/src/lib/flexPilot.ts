@@ -49,10 +49,12 @@ export interface FlexPilotPanel {
   timing: RunTiming | null;
   /** The finished run as a routine the user may save, when it can be one. */
   routine: PilotRoutinePlan | null;
+  /** The latest written answer of the run (the model's words), to read or copy. */
+  answer: string | null;
   nextId: number;
 }
 
-export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, timing: null, routine: null, nextId: 1 };
+export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, timing: null, routine: null, answer: null, nextId: 1 };
 
 function withEntry(panel: FlexPilotPanel, entry: Omit<FlexPilotLogEntry, 'id'>): FlexPilotPanel {
   const log = [...panel.log, { ...entry, id: panel.nextId }].slice(-FLEX_PILOT_LOG_LIMIT);
@@ -69,6 +71,8 @@ export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): F
       return withEntry(panel, { kind: 'line', text: event.line, outcome: event.outcome, reason: event.reason });
     case 'said':
       return withEntry(panel, { kind: 'said', text: event.text });
+    case 'answer':
+      return { ...withEntry(panel, { kind: 'said', text: event.text }), answer: event.text };
     case 'confirm': {
       // The same question comes again when it is held or let go: it replaces the one shown.
       const question: FlexPilotQuestion = {
@@ -201,6 +205,7 @@ export function spokenUpdate(event: PilotHostEvent): string | null {
   const say = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, MAX_SPOKEN_CHARS) || null;
   switch (event.type) {
     case 'said':
+    case 'answer':
       return say(event.text);
     case 'confirm':
       return say(`Flex Pilot asks: ${event.summary}. Answer in the Flex Pilot bar.`);

@@ -53,7 +53,10 @@ export interface FlexPilotBarApi {
   /** Close the bar (Esc, or after starting a task that takes the pointer). */
   hide: () => Promise<void>;
   /** The bar's content height, so the window fits it. */
-  resize: (height: number, zoom?: number) => Promise<void>;
+  /** `pixelRatio`: the page's device pixel ratio when it measured `height` (zoom times the display's scale). */
+  resize: (height: number, pixelRatio?: number) => Promise<void>;
+  /** Put an answer on the clipboard; false when the text was refused. */
+  copy: (text: string) => Promise<boolean>;
   openSettings: () => Promise<void>;
   /** A new chat with `prompt` in its box, not sent. */
   continueInChat: (prompt: string) => Promise<void>;

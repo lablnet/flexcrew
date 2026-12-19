@@ -63,6 +63,8 @@ export type PilotHostEvent =
   | { type: 'state'; view: PilotView }
   | { type: 'line'; line: string; outcome: string; reason?: string }
   | { type: 'said'; text: string }
+  /** A written answer Flex Pilot showed (`answer "..."`): the model's words, for the user to read or copy. */
+  | { type: 'answer'; text: string }
   | {
       type: 'confirm';
       id: string;
@@ -493,6 +495,10 @@ export class PilotController {
       this.lastScroll = { at: this.now(), dx: event.command.args.dx, dy: event.command.args.dy };
     }
     this.deps.emit({ type: 'line', line: event.command.raw, outcome: event.outcome, reason: event.error || event.verdict?.reason || undefined });
+    const { command } = event;
+    if (command.verb === 'draw' && command.args.shape === 'answer' && command.args.text && (event.outcome === 'shown' || event.outcome === 'dispatched')) {
+      this.deps.emit({ type: 'answer', text: command.args.text });
+    }
   }
 }
 

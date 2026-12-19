@@ -7,7 +7,9 @@ import { parseHandoffPrompt } from '../../shared/flexPilotHandoff.js';
 export interface FlexPilotBarPort {
   show(): Promise<void>;
   hide(): void;
-  resize(height: unknown, zoom?: unknown): void;
+  resize(height: unknown, pixelRatio?: unknown): void;
+  /** Put text on the clipboard (an answer the user chose to copy). */
+  copy(text: unknown): boolean;
   /** Bring the app window forward and ask it to do something for the bar. */
   toWindow(request: FlexPilotWindowRequest): void;
 }
@@ -45,7 +47,8 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   // The bar (and the app window, for show-bar): the bar itself, and requests to the app window.
   handle('flex-pilot:show-bar', () => bar.show());
   handle('flex-pilot-bar:hide', () => bar.hide());
-  handle('flex-pilot-bar:resize', (_event, height: unknown, zoom: unknown) => bar.resize(height, zoom));
+  handle('flex-pilot-bar:resize', (_event, height: unknown, pixelRatio: unknown) => bar.resize(height, pixelRatio));
+  handle('flex-pilot-bar:copy', (_event, text: unknown) => bar.copy(text));
   handle('flex-pilot-bar:open-settings', () => bar.toWindow({ action: 'open-settings' }));
   handle('flex-pilot-bar:continue-in-chat', (_event, prompt: unknown) => {
     const text = parseHandoffPrompt(prompt);

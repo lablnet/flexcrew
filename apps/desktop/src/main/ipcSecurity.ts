@@ -68,6 +68,7 @@ export const FLEX_PILOT_BAR_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'flex-pilot-bar:resize',
   'flex-pilot-bar:open-settings',
   'flex-pilot-bar:continue-in-chat',
+  'flex-pilot-bar:copy',
   'voice:transcribe',
   'voice:synthesize',
 ]);

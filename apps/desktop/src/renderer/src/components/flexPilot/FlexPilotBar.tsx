@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Bookmark, MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
+import { Bookmark, Copy, MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
 import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
@@ -148,6 +148,12 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
           <section aria-label="Last task" className="flex flex-col gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-2.5">
             {panel.view?.task && <p className="m-0 whitespace-pre-wrap break-words text-xs font-medium">{panel.view.task}</p>}
             <p className="m-0 break-words text-[11px] text-white">{resultLine(panel.result)}</p>
+            {pilot.answerText && (
+              <div aria-label="Answer" className="flex flex-col gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.03] p-2">
+                <p className="m-0 whitespace-pre-wrap break-words text-xs text-white">{pilot.answerText}</p>
+                <button type="button" onClick={() => void pilot.copyAnswer()} className={`${button} self-start`} title="Copy the answer to the clipboard"><Copy size={12} />{pilot.copied ? 'Copied' : 'Copy'}</button>
+              </div>
+            )}
             {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
             {pilot.taskCost && <p className="m-0 break-words text-[11px] text-subtle">{pilot.taskCost}</p>}
             {pilot.routineOffer && (

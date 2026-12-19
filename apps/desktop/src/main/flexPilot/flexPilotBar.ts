@@ -91,7 +91,8 @@ export class FlexPilotBar {
     if (!win || win.isDestroyed()) return;
     const point = this.anchor ? { x: this.anchor.x, y: this.anchor.y } : screen.getCursorScreenPoint();
     const workArea = screen.getDisplayNearestPoint(point).workArea;
-    win.setBounds(barBounds(workArea, this.contentHeight, this.anchor));
+    // The page's zoom is shared with the app window (same origin): the window follows it.
+    win.setBounds(barBounds(workArea, this.contentHeight, this.anchor, win.webContents.getZoomFactor()));
   }
 
   private window(): BrowserWindow {

@@ -23,16 +23,30 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max));
 }
 
-/** The bar's height for content of `contentHeight`, inside the limits and the work area. */
-export function barHeight(contentHeight: number, workArea: Rect): number {
-  const fits = Math.max(BAR_SIZE.minHeight, workArea.height - 2 * GAP);
-  return Math.round(clamp(Number.isFinite(contentHeight) ? contentHeight : BAR_SIZE.minHeight, BAR_SIZE.minHeight, Math.min(BAR_SIZE.maxHeight, fits)));
+/** A usable page zoom: the bar follows the zoom the user chose, within sane limits. */
+function usableZoom(zoom: number): number {
+  return Number.isFinite(zoom) && zoom > 0 ? clamp(zoom, 0.5, 3) : 1;
 }
 
-/** The bar's bounds on `workArea`, hanging from `anchor` (the icon) when there is one. */
-export function barBounds(workArea: Rect, contentHeight: number, anchor: Rect | null = null): Rect {
-  const width = Math.min(BAR_SIZE.width, workArea.width - 2 * GAP);
-  const height = barHeight(contentHeight, workArea);
+/**
+ * The bar's height in screen points for content `contentHeight` CSS pixels tall at page `zoom`,
+ * inside the limits (which grow with the zoom) and the work area.
+ */
+export function barHeight(contentHeight: number, workArea: Rect, zoom = 1): number {
+  const scale = usableZoom(zoom);
+  const fits = Math.max(BAR_SIZE.minHeight, workArea.height - 2 * GAP);
+  const wanted = Number.isFinite(contentHeight) ? contentHeight * scale : BAR_SIZE.minHeight;
+  return Math.round(clamp(wanted, BAR_SIZE.minHeight, Math.min(BAR_SIZE.maxHeight * scale, fits)));
+}
+
+/**
+ * The bar's bounds on `workArea`, hanging from `anchor` (the icon) when there is one. Its content
+ * is `contentHeight` CSS pixels tall at page `zoom`: a zoomed page (the zoom is shared with the
+ * app window) gets a window that much wider and taller, so nothing is cut off or squeezed.
+ */
+export function barBounds(workArea: Rect, contentHeight: number, anchor: Rect | null = null, zoom = 1): Rect {
+  const width = Math.round(Math.min(BAR_SIZE.width * usableZoom(zoom), workArea.width - 2 * GAP));
+  const height = barHeight(contentHeight, workArea, zoom);
   const left = workArea.x + GAP;
   const right = workArea.x + workArea.width - GAP - width;
   const top = workArea.y + GAP;

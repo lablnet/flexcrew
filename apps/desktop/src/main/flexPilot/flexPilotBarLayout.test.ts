@@ -18,6 +18,13 @@ describe('where the Flex Pilot bar goes', () => {
     expect(barBounds(mac, 200)).toEqual({ x: 530, y: 25 + 72, width: 380, height: 200 });
   });
 
+  it('grows with the page zoom, so zoomed content is neither cut off nor squeezed', () => {
+    expect(barBounds(mac, 400, null, 1.5)).toMatchObject({ width: 570, height: 600 });
+    expect(barHeight(600, mac, 1.5)).toBe(875 - 12);
+    expect(barBounds(mac, 300, null, Number.NaN)).toMatchObject({ width: 380, height: 300 });
+    expect(barBounds({ x: 0, y: 0, width: 500, height: 900 }, 300, null, 2)).toMatchObject({ width: 488 });
+  });
+
   it('keeps its height between the limits and inside the work area', () => {
     expect(barHeight(10, mac)).toBe(BAR_SIZE.minHeight);
     expect(barHeight(5000, mac)).toBe(BAR_SIZE.maxHeight);

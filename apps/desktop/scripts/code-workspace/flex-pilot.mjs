@@ -82,6 +82,23 @@ export default async function flexPilot(t) {
   } catch (error) {
     throw new Error(`${error.message}: window ${barWindow().getBounds().height}px, content ${await contentHeight()}px`);
   }
+  // The bar may use the microphone (and only that): asked the way the page asks, without opening it.
+  assert.equal(await inBar(`navigator.permissions.query({ name: 'microphone' }).then(r => r.state)`), 'granted', 'The bar may use the microphone');
+  assert.notEqual(await inBar(`navigator.permissions.query({ name: 'camera' }).then(r => r.state)`), 'granted', 'The bar may not use the camera');
+  // A zoomed bar (in dev the zoom is shared with the app window, same origin) gets a window that fits it.
+  barWindow().webContents.setZoomFactor(1.4);
+  try {
+    await waitFor(async () => {
+      const bounds = barWindow().getBounds();
+      return bounds.width === 532 && Math.abs(bounds.height - (await contentHeight()) * 1.4) <= 3;
+    }, 'The zoomed bar fits its content');
+    if (process.env.FLEXCREW_TEST_SHOTS) writeFileSync(join(process.env.FLEXCREW_TEST_SHOTS, 'flex-pilot-bar-zoomed.png'), (await barWindow().webContents.capturePage()).toPNG());
+  } catch (error) {
+    throw new Error(`${error.message}: window ${JSON.stringify(barWindow().getBounds())}, content ${await contentHeight()}px at zoom ${barWindow().webContents.getZoomFactor()}`);
+  } finally {
+    barWindow().webContents.setZoomFactor(1);
+  }
+  await waitFor(async () => barWindow().getBounds().width === 380, 'The bar did not return to its size');
   const folder = process.env.FLEXCREW_TEST_SHOTS;
   if (folder) writeFileSync(join(folder, 'flex-pilot-bar.png'), (await barWindow().webContents.capturePage()).toPNG());
 

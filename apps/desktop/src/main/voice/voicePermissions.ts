@@ -5,7 +5,7 @@ import type {
   MediaPermissionStatus,
   ScreenShareSource,
 } from '@flexcrew/core/services/voice/types.js';
-import { isTrustedApplicationContents, trustScopeOf } from '../ipcSecurity.js';
+import { isTrustedApplicationContents, trustScopeOf, type TrustScope } from '../ipcSecurity.js';
 import {
   decideDisplayCapture,
   freshPendingSourceId,
@@ -26,8 +26,8 @@ const APPLICATION_PERMISSIONS = new Set([
   'clipboard-sanitized-write',
 ]);
 
-/** The Desktop Crew only records microphone audio for quick dictation. */
-const CREW_PERMISSIONS = new Set(['media', 'audioCapture']);
+/** The Desktop Crew and the Flex Pilot bar only record microphone audio, for dictation. */
+const MICROPHONE_PERMISSIONS = new Set(['media', 'audioCapture']);
 
 let pendingScreenSource: PendingScreenSource | null = null;
 let handlersInstalled = false;
@@ -39,23 +39,34 @@ function normalizeMediaStatus(raw: string): MediaAccessState {
   return 'unknown';
 }
 
-/** Pure permission policy for one request/check from a FlexCrew-owned top-level frame. */
+/**
+ * Pure permission policy for one request or check from a FlexCrew-owned top-level frame in
+ * `scope`. The app window gets its listed permissions; the Crew and the Flex Pilot bar get the
+ * microphone only, never the camera or the screen; everything else is refused.
+ */
+export function scopePermissionAllowed(
+  scope: TrustScope | null,
+  permission: string,
+  isMainFrame: boolean,
+  mediaTypes?: ReadonlyArray<string>
+): boolean {
+  // Subframes (PDF previews, embedded pages) never get device access.
+  if (!scope || !isMainFrame) return false;
+  if (scope === 'application') return APPLICATION_PERMISSIONS.has(permission);
+  if (scope === 'crew' || scope === 'flex-pilot-bar') {
+    if (!MICROPHONE_PERMISSIONS.has(permission)) return false;
+    return !mediaTypes || mediaTypes.every((type) => type === 'audio');
+  }
+  return false;
+}
+
 function permissionAllowed(
   contents: Electron.WebContents | null,
   permission: string,
   isMainFrame: boolean,
   mediaTypes?: ReadonlyArray<string>
 ): boolean {
-  // Subframes (PDF previews, embedded pages) never get device access.
-  if (!contents || !isMainFrame) return false;
-  const scope = trustScopeOf(contents);
-  if (scope === 'application') return APPLICATION_PERMISSIONS.has(permission);
-  if (scope === 'crew') {
-    if (!CREW_PERMISSIONS.has(permission)) return false;
-    // Crew: microphone only, never camera.
-    return !mediaTypes || mediaTypes.every((type) => type === 'audio');
-  }
-  return false;
+  return !!contents && scopePermissionAllowed(trustScopeOf(contents), permission, isMainFrame, mediaTypes);
 }
 
 /**
@@ -75,7 +86,9 @@ export function installMediaPermissionHandlers(): void {
   });
 
   defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
-    return permissionAllowed(contents, permission, details.isMainFrame);
+    // A check names one device ('audio' or 'video'); the answer must match the request's rule.
+    const mediaType = 'mediaType' in details ? (details.mediaType as string | undefined) : undefined;
+    return permissionAllowed(contents, permission, details.isMainFrame, mediaType && mediaType !== 'unknown' ? [mediaType] : undefined);
   });
 
   defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {

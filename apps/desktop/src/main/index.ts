@@ -25,7 +25,8 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
-import { flexPilot, flexPilotBar, flexPilotShortcut, pilotOverlay, showFlexPilotBar, syncFlexPilotShortcut, toggleFlexPilotBar } from './flexPilot/flexPilotRuntime.js';
+import { flexPilot, flexPilotBar, flexPilotShortcut, pilotOverlay, showFlexPilotBar, syncFlexPilotShortcut, toggleFlexPilotBar, watchFlexPilotPresence } from './flexPilot/flexPilotRuntime.js';
+import { createTrayStatus } from './flexPilot/trayStatus.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
@@ -120,7 +121,9 @@ function createTray(logoPath: string) {
       },
     },
   ]);
-  tray.setToolTip('FlexCrew: click for Flex Pilot');
+  // While a task runs the icon says what it does, since the bar closes when the user clicks elsewhere.
+  const trayRef = tray;
+  watchFlexPilotPresence(createTrayStatus({ setTitle: (title) => trayRef.setTitle(title), setToolTip: (tip) => trayRef.setToolTip(tip) }, process.platform));
   if (process.platform === 'linux') {
     // Linux trays do not report clicks: the menu is the only way in.
     tray.setContextMenu(contextMenu);

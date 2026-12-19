@@ -291,7 +291,7 @@ class VoicePresenceBus {
       pendingApproval,
       moreApprovals: this.moreApprovals(),
       chats,
-      flexPilot: this.flexPilot,
+      flexPilot: this.flexPilot && { status: this.flexPilot.status, waiting: this.flexPilot.waiting },
       notice: this.notice,
       lastReplyPreview: this.state.lastReplyPreview,
       crewVisible: this.state.crewVisible,

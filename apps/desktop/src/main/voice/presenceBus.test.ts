@@ -10,7 +10,7 @@ const { parseCrewAction } = await import('../ipc/voiceSchemas.js');
 
 describe('the presence bus and Flex Pilot', () => {
   it('shows a running task as the Crew\'s status and working mood', () => {
-    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Working in Notes', waiting: false });
+    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Working in Notes', activity: 'Working in Notes', waiting: false });
     const snap = voicePresenceBus.snapshot();
     expect(snap.flexPilot).toEqual({ status: 'Flex Pilot: Working in Notes', waiting: false });
     expect(snap.statusText).toBe('Flex Pilot: Working in Notes');
@@ -19,7 +19,7 @@ describe('the presence bus and Flex Pilot', () => {
 
   it('shows a waiting question even during a call, without making it a Crew approval', () => {
     voicePresenceBus.updateVoice({ callActive: true, callPhase: 'listening', callStatusText: 'Listening' });
-    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Waiting for your answer', waiting: true });
+    voicePresenceBus.setFlexPilot({ status: 'Flex Pilot: Waiting for your answer', activity: 'Waiting for your answer', waiting: true });
     const snap = voicePresenceBus.snapshot();
     expect(snap.statusText).toBe('Flex Pilot: Waiting for your answer');
     expect(snap.mood).toBe('awaiting_approval');

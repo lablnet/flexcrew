@@ -26,6 +26,7 @@ import {
   EMPTY_PILOT_PRESENCE,
   pilotPresence,
   reducePilotPresence,
+  type PilotPresence,
 } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
 
 export const FLEX_PILOT_EVENT_CHANNEL = 'flex-pilot:event';
@@ -63,6 +64,15 @@ const pilotNotes = new PilotNotesFile();
 
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
+/** Who follows the run's status besides the Crew (the menu-bar icon). */
+const presenceWatchers = new Set<(now: PilotPresence | null) => void>();
+
+/** Follow the status of the run going on now; called at once with the current one. */
+export function watchFlexPilotPresence(watcher: (now: PilotPresence | null) => void): () => void {
+  presenceWatchers.add(watcher);
+  watcher(pilotPresence(presence));
+  return () => presenceWatchers.delete(watcher);
+}
 
 /** The Flex Pilot bar: where tasks are given, watched and answered. */
 export const flexPilotBar = new FlexPilotBar({ waiting: () => pilotPresence(presence)?.waiting === true });
@@ -81,6 +91,7 @@ const controller = new PilotController({
     presence = reducePilotPresence(presence, event);
     const now = pilotPresence(presence);
     voicePresenceBus.setFlexPilot(now);
+    for (const watcher of presenceWatchers) watcher(now);
     flexPilotBar.setProtected(now !== null);
     // A question is answered in the bar: it opens wherever the user is.
     if (event.type === 'confirm') void flexPilotBar.show();

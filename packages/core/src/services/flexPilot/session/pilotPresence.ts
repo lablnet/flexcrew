@@ -34,6 +34,8 @@ const MAX_APP_CHARS = 40;
 export interface PilotPresence {
   /** One line, e.g. "Flex Pilot: Working in Notes". */
   status: string;
+  /** The same without the product name, e.g. "Working in Notes": for places that already show it. */
+  activity: string;
   /** A question waits in the app (it is answered there, never from the Crew). */
   waiting: boolean;
 }
@@ -71,5 +73,6 @@ export function pilotPresence(state: PilotPresenceState): PilotPresence | null {
   const waiting = state.questions.length > 0 || view.phase === 'confirming';
   const app = view.app ? plainLine(view.app, MAX_APP_CHARS) : '';
   const doing = waiting ? 'Waiting for your answer' : pilotPhaseLabel(view.phase);
-  return { status: `${PILOT_NAME}: ${doing}${app && !waiting ? ` in ${app}` : ''}`, waiting };
+  const activity = `${doing}${app && !waiting ? ` in ${app}` : ''}`;
+  return { status: `${PILOT_NAME}: ${activity}`, activity, waiting };
 }

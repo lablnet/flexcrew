@@ -19,7 +19,7 @@ export interface LiveChatApi {
   /** Stage files for this chat (when the view takes attachments); the result is sent with the next message. */
   stage?(files: File[]): Promise<MessageAttachment[]>;
   /** Add a waiting message to the chat's running turn; resolves false when the turn cannot take it. Omit where the view cannot do this. */
-  steer?(id: string, text: string): Promise<boolean>;
+  steer?(id: string, text: string, attachments?: MessageAttachment[]): Promise<boolean>;
   /** Take back a message added to the running turn. */
   unsteer?(id: string): void;
   interrupt(): void;
@@ -46,7 +46,13 @@ function reducer(current: BesideChatState, action: Action): BesideChatState {
  * approval. `api` is null while no chat is shown; it must be stable for as long as the same chat is
  * shown (the effect restarts when it changes).
  */
-export function useLiveChat(api: LiveChatApi | null) {
+export interface LiveChatOptions {
+  /** A message sent while the chat works joins its running turn when it can (Settings → General); otherwise it waits. Default on. */
+  addToTurnOnSend?: boolean;
+}
+
+export function useLiveChat(api: LiveChatApi | null, options: LiveChatOptions = {}) {
+  const addToTurnOnSend = options.addToTurnOnSend ?? true;
   const [chat, dispatch] = useReducer(reducer, BESIDE_IDLE);
   const [opening, setOpening] = useState(false);
   const [text, setText] = useState('');
@@ -106,6 +112,21 @@ export function useLiveChat(api: LiveChatApi | null) {
     }
   }, [api]);
 
+  /** Whether a waiting message can join the running turn now (text or files, never a command). */
+  const canSteer = useCallback(
+    (message: QueuedMessage<MessageAttachment>) => !!api?.steer && chat.processing && queueRules.canSteer(message, isBesideCommand(message.text)),
+    [api, chat.processing],
+  );
+
+  /** Hand one waiting message to the running turn; refused (the turn just ended), it keeps waiting and goes out the normal way. */
+  const steerMessage = useCallback((message: QueuedMessage<MessageAttachment>) => {
+    if (!api?.steer) return;
+    setQueue(current => queueRules.setSteering(current, message.id, true));
+    void api.steer(message.id, message.text, message.attachments.length ? [...message.attachments] : undefined).then(accepted => accepted, () => false).then(accepted => {
+      if (!accepted && shown.current === api) setQueue(current => queueRules.setSteering(current, message.id, false));
+    });
+  }, [api]);
+
   const send = useCallback(async () => {
     if (!api || !chat.state || chat.approval || chat.qa || (!text.trim() && attachments.length === 0)) return;
     const message = text;
@@ -116,9 +137,12 @@ export function useLiveChat(api: LiveChatApi | null) {
       const rejection = queueRules.rejectionFor(queue, submission);
       if (rejection) { dispatch({ type: 'error', message: QUEUE_REJECTION_TEXT[rejection] }); return; }
       // The id becomes the message's id in the conversation when it is added to the running turn, so it must be unique for good.
-      setQueue(queueRules.enqueue(queue, { id: crypto.randomUUID(), chatId: QUEUE_CHAT, text: message, attachments: files }));
+      const queued: QueuedMessage<MessageAttachment> = { id: crypto.randomUUID(), chatId: QUEUE_CHAT, text: message, attachments: files };
+      setQueue(queueRules.enqueue(queue, queued));
       setText('');
       setAttachments([]);
+      // Like the main chat: the message joins the running turn, and waits only when it cannot.
+      if (addToTurnOnSend && canSteer(queued)) steerMessage(queued);
       return;
     }
     setText('');
@@ -126,7 +150,7 @@ export function useLiveChat(api: LiveChatApi | null) {
     setQueue(current => queueRules.resume(current, QUEUE_CHAT));
     // Put the text back only if it is still the same chat's box.
     if (!(await deliver(message, files)) && shown.current === api) { setText(message); setAttachments([...files]); }
-  }, [api, chat, text, attachments, queue, deliver]);
+  }, [api, chat, text, attachments, queue, deliver, addToTurnOnSend, canSteer, steerMessage]);
 
   /** Stage chosen files for this chat; they go out with the next message. */
   const attach = useCallback(async (files: File[]) => {
@@ -159,22 +183,12 @@ export function useLiveChat(api: LiveChatApi | null) {
     if (!chat.processing) setQueue(current => queueRules.clearSteering(current, QUEUE_CHAT));
   }, [chat.processing]);
 
-  /** Whether a waiting message can join the running turn now (text only, never a command). */
-  const canSteer = useCallback(
-    (message: QueuedMessage<MessageAttachment>) => !!api?.steer && chat.processing && queueRules.canSteer(message, isBesideCommand(message.text)),
-    [api, chat.processing],
-  );
-
   /** "Add to this turn": hand a waiting message to the running turn without stopping it. */
   const steerQueued = useCallback((id: string) => {
     const message = queueRules.queuedFor(queue, QUEUE_CHAT).find(item => item.id === id);
-    if (!api?.steer || !message || !canSteer(message)) return;
-    setQueue(current => queueRules.setSteering(current, id, true));
-    // Refused (the turn just ended): the message keeps waiting and goes out the normal way.
-    void api.steer(id, message.text).then(accepted => accepted, () => false).then(accepted => {
-      if (!accepted && shown.current === api) setQueue(current => queueRules.setSteering(current, id, false));
-    });
-  }, [api, queue, canSteer]);
+    if (!message || !canSteer(message)) return;
+    steerMessage(message);
+  }, [queue, canSteer, steerMessage]);
 
   /** Remove a waiting message; one already handed to the turn is taken back first. */
   const removeQueued = useCallback((id: string) => {

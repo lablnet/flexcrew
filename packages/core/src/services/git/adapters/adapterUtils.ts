@@ -17,6 +17,11 @@ export function cliFailureText(what: string, stderr: string, fallback: string, l
   return `${what}: ${stderr.trim().split('\n').slice(-lines).join(' ').slice(0, maxChars) || fallback}`;
 }
 
+/** A pull request number that is safe to pass as an argument and to put in an address; throws `GitHostError` otherwise. */
+export function assertPullRequestNumber(value: number): void {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 1_000_000_000) throw new GitHostError('That pull request number cannot be used.');
+}
+
 /** A branch name that is safe to pass as an argument and to put in an address; throws `GitHostError` otherwise. */
 export function assertSafeBranch(name: string): void {
   if (!isSafeBranchName(name)) throw new GitHostError('That branch name cannot be used.');

@@ -1,4 +1,4 @@
-import { jsonParserFor, assertSafeBranch, cliFailureText } from './adapterUtils.js';
+import { jsonParserFor, assertPullRequestNumber, assertSafeBranch, cliFailureText } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const PR_FIELDS = 'number,url,title,state,isDraft,headRefName,baseRefName,autoMergeRequest';
@@ -49,6 +49,16 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
       const result = await gh(cwd, ['pr', 'view', branch, '--json', PR_FIELDS]);
       if (result.code !== 0) {
         if (/no pull requests found/i.test(result.stderr)) return null;
+        throw failed(result.stderr, 'Could not look up the pull request');
+      }
+      return pullRequest(json(result.stdout, 'a pull request'));
+    },
+
+    async getPullRequest(cwd, number) {
+      assertPullRequestNumber(number);
+      const result = await gh(cwd, ['pr', 'view', String(number), '--json', PR_FIELDS]);
+      if (result.code !== 0) {
+        if (/no pull requests? found|could not resolve to a pullrequest/i.test(result.stderr)) return null;
         throw failed(result.stderr, 'Could not look up the pull request');
       }
       return pullRequest(json(result.stdout, 'a pull request'));

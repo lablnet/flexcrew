@@ -4,7 +4,7 @@ import { createPullRequestHost, type OpenCodeChat } from './pullRequestHost.js';
 
 const PR: PullRequest = { number: 3, url: 'https://github.com/a/b/pull/3', title: 't', state: 'open', draft: false, head: 'feat/x', base: 'main', autoMerge: false };
 
-function setup(options: { remote?: string; ask?: (prompt: string) => Promise<string>; archiveOnMerge?: boolean } = {}) {
+function setup(options: { remote?: string; ask?: (prompt: string) => Promise<string>; archiveOnMerge?: boolean; statuses?: Array<[string, number | null]>; created?: Array<[string, number]> } = {}) {
   const archived: string[] = [];
   let open: OpenCodeChat | null = { sessionName: 'code-1', folder: '/r', processing: false };
   let checks: CheckRun[] = [];
@@ -45,12 +45,15 @@ function setup(options: { remote?: string; ask?: (prompt: string) => Promise<str
     ask: options.ask,
     archiveOnMerge: () => options.archiveOnMerge === true,
     archive: async name => { archived.push(name); },
+    onStatus: (name, status) => options.statuses?.push([name, status.pullRequest?.number ?? null]),
+    onCreated: (name, created) => options.created?.push([name, created.number]),
   });
   return {
     archived, host, sent, notes, opened, pushes, remembered,
     setOpen: (next: OpenCodeChat | null) => { open = next; },
     fail: (id: string) => { checks = [{ id, name: `build ${id}`, state: 'failing' }]; },
     noPullRequest: () => { existing = null; },
+    otherPullRequest: () => { existing = { ...PR, number: 4, url: 'https://github.com/a/b/pull/4', head: 'feat/y' }; },
     finish: (state: PullRequest['state']) => { existing = { ...PR, state }; },
   };
 }
@@ -205,5 +208,32 @@ describe('pull request draft', () => {
     const babble = setup({ ask: async () => 'sorry, I cannot' });
     expect(await babble.host.draft()).toMatchObject({ fromModel: false });
     expect([...good.pushes, ...broken.pushes, ...babble.pushes]).toEqual([]);
+  });
+});
+
+describe('pull request host: several pull requests per chat', () => {
+  it('auto-fix belongs to one pull request: a new branch\'s pull request starts with it off', async () => {
+    const { host, sent, fail, otherPullRequest } = setup();
+    await host.setAutoFix(true);
+    otherPullRequest();
+    fail('1');
+    // The first look notices the branch now has another pull request and sends nothing.
+    expect(await host.poll()).toBe('idle');
+    expect(await host.poll()).toBe('idle');
+    expect(sent).toEqual([]);
+    expect((await host.status()).autoFix).toBe(false);
+    await host.setAutoFix(true);
+    expect(await host.poll()).toBe('sent');
+  });
+
+  it('tells the chat\'s pull request list about the branch\'s pull request and a created one', async () => {
+    const statuses: Array<[string, number | null]> = [];
+    const created: Array<[string, number]> = [];
+    const { host, noPullRequest } = setup({ statuses, created });
+    await host.status();
+    noPullRequest();
+    await host.create({ title: 'Add', body: '' });
+    expect(statuses[0]).toEqual(['code-1', 3]);
+    expect(created).toEqual([['code-1', 3]]);
   });
 });

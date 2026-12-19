@@ -16,7 +16,7 @@ export function useSteering(onTaken: (id: string) => void): { steer: (message: D
     for (const id of event.ids) latest.current(id);
   }), []);
 
-  const steer = useCallback((message: DesktopQueuedMessage) => window.agentApi.steerMessage(message.chatId, message.id, message.text), []);
+  const steer = useCallback((message: DesktopQueuedMessage) => window.agentApi.steerMessage(message.chatId, message.id, message.text, message.attachments.length ? [...message.attachments] : undefined), []);
   const unsteer = useCallback((message: DesktopQueuedMessage) => { void window.agentApi.withdrawSteer(message.chatId, message.id).catch(() => undefined); }, []);
   return { steer, unsteer };
 }

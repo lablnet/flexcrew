@@ -1,5 +1,5 @@
 import { type GitRemote } from '../gitHost.js';
-import { jsonParserFor, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
+import { jsonParserFor, assertPullRequestNumber, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Gitea CLI (tea) is not installed. Install it from https://gitea.com/gitea/tea, then run "tea login add".';
@@ -68,6 +68,11 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       const list = json(await api(cwd, [`${repo}/pulls?state=all&sort=recentupdate&limit=50`], 'Could not look up the pull request'), 'pull requests');
       const match = (Array.isArray(list) ? list : []).find(entry => ((entry as { head?: { ref?: unknown } })?.head?.ref) === branch);
       return match ? pullRequest(match) : null;
+    },
+
+    async getPullRequest(cwd, number) {
+      assertPullRequestNumber(number);
+      return pullRequest(json(await api(cwd, [`${repo}/pulls/${number}`], 'Could not look up the pull request'), 'a pull request'));
     },
 
     async createPullRequest(cwd, draft) {

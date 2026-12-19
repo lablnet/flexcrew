@@ -1,64 +1,81 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PullRequestView } from '../../../shared/types/pullRequest.js';
-import { subscribeAppCommands } from './appCommands.js';
-import { chatPullRequestBadge, parseChatPullRequest, readChatPullRequest, rememberChatPullRequest, forgetChatPullRequest, pruneChatPullRequests } from './chatPullRequests.js';
+import { describe, expect, it } from 'vitest';
+import { chatPullRequestFrom, type ChatPullRequest } from '@flexcrew/core/services/git/chatPullRequests.js';
+import { chatPullRequestBadge, MENU_PULL_REQUESTS, otherChatPullRequests, pullRequestLinkLookup, pullRequestMenuEntries } from './chatPullRequests.js';
+import { createChatPullRequestsStore, forgetLegacyPullRequestBadges } from './chatPullRequestsStore.js';
 
-const view: PullRequestView = {
-  mode: 'api', branch: 'feature', base: 'main', autoFix: false, checks: null,
-  capabilities: { checks: true, failedLog: true, reviewComments: true, autoMerge: true },
-  pullRequest: { number: 522, title: 'Browser support', url: 'https://github.com/a/b/pull/522', state: 'open', draft: false, head: 'feature', base: 'main', autoMerge: false },
-};
+const entry = (number: number, state: 'open' | 'merged' | 'closed' = 'open', title = `Change ${number}`): ChatPullRequest => chatPullRequestFrom({
+  number, url: `https://github.com/acme/app/pull/${number}`, title, state, draft: false, head: `feat/${number}`, base: 'main', autoMerge: false,
+}, 'created', new Date(Date.UTC(2026, 11, 1, 0, number)).toISOString())!;
 
-beforeEach(() => {
-  const entries = new Map<string, string>();
-  vi.stubGlobal('window', { localStorage: {
-    getItem: (key: string) => entries.get(key) ?? null,
-    setItem: (key: string, value: string) => { entries.set(key, value); },
-    removeItem: (key: string) => { entries.delete(key); },
-    key: (index: number) => [...entries.keys()][index] ?? null,
-    get length() { return entries.size; },
-  } });
+describe('chat pull requests in the chat list', () => {
+  it('shows one icon with the count and every pull request in its label', () => {
+    expect(chatPullRequestBadge(undefined)).toBeUndefined();
+    expect(chatPullRequestBadge([])).toBeUndefined();
+    expect(chatPullRequestBadge([entry(1)])).toEqual({ state: 'open', count: 1, label: 'Open pull request acme/app#1: Change 1' });
+    const badge = chatPullRequestBadge([entry(1, 'merged'), entry(2), entry(3, 'closed'), entry(4, 'merged'), entry(5, 'merged')])!;
+    expect(badge.count).toBe(5);
+    expect(badge.state).toBe('open');
+    for (const number of [1, 2, 3, 4, 5]) expect(badge.label).toContain(`acme/app#${number}`);
+  });
+
+  it('lists the newest pull requests in the row menu, titles shortened', () => {
+    const many = Array.from({ length: 9 }, (_, index) => entry(index + 1, 'open', index === 8 ? 'x'.repeat(80) : `Change ${index + 1}`));
+    const entries = pullRequestMenuEntries(many);
+    expect(entries).toHaveLength(MENU_PULL_REQUESTS);
+    expect(entries[0]!.url).toBe('https://github.com/acme/app/pull/9');
+    expect(entries[0]!.label.length).toBeLessThan(80);
+    expect(entries[1]!.label).toBe('Open acme/app#8 · Change 8');
+    expect(pullRequestMenuEntries(undefined)).toEqual([]);
+  });
+
+  it('keeps every chat\'s list from the host and tells its readers', () => {
+    const store = createChatPullRequestsStore();
+    let calls = 0;
+    const stop = store.subscribe(() => { calls += 1; });
+    store.replaceAll({ 'code-1': [entry(1)], 'code-2': [], 'code-3': 'junk' as never });
+    expect([...store.snapshot().keys()]).toEqual(['code-1']);
+    const before = store.snapshot();
+    store.set('code-2', [entry(2), entry(3)]);
+    expect(store.snapshot()).not.toBe(before);
+    expect(store.get('code-2')).toHaveLength(2);
+    store.set('code-2', []);
+    expect(store.get('code-2')).toBeUndefined();
+    store.forget('code-1');
+    store.forget('code-1');
+    expect(store.snapshot().size).toBe(0);
+    stop();
+    store.set('code-9', [entry(9)]);
+    expect(calls).toBe(4);
+  });
+
+  it('removes the icons earlier versions kept in local storage', () => {
+    const items = new Map([['flexcrew.chatPullRequest.v1.code-1', '{}'], ['flexcrew.chatPullRequest.v1.code-2', '{}'], ['flexcrew.dock.v1.code-1', '{}']]);
+    const storage = {
+      get length() { return items.size; },
+      key: (index: number) => [...items.keys()][index] ?? null,
+      removeItem: (key: string) => { items.delete(key); },
+    };
+    forgetLegacyPullRequestBadges(storage);
+    expect([...items.keys()]).toEqual(['flexcrew.dock.v1.code-1']);
+    forgetLegacyPullRequestBadges(undefined);
+  });
 });
-afterEach(() => vi.unstubAllGlobals());
 
-describe('chat PR badges', () => {
-  it('distinguishes open, draft, merged and closed PRs independently from CI status', () => {
-    expect(chatPullRequestBadge(view)).toEqual({ state: 'open', label: 'Open pull request #522: Browser support' });
-    for (const state of ['open', 'merged', 'closed'] as const) {
-      expect(chatPullRequestBadge({ ...view, pullRequest: { ...view.pullRequest!, state, draft: true } })?.state).toBe(state === 'open' ? 'draft' : state);
-    }
-    expect(chatPullRequestBadge({ ...view, pullRequest: null })).toBeNull();
+describe('the pull request bar', () => {
+  it('lists the chat\'s other pull requests, newest first, without the branch\'s own', () => {
+    const list = [entry(1, 'merged'), entry(2), entry(3)];
+    expect(otherChatPullRequests(list, 'https://github.com/acme/app/pull/3').map(item => [item.name, item.state])).toEqual([['acme/app#2', 'open'], ['acme/app#1', 'merged']]);
+    expect(otherChatPullRequests(list, undefined)).toHaveLength(3);
+    expect(otherChatPullRequests(undefined, undefined)).toEqual([]);
   });
-  it('saves separate states by chat and notifies the sidebar when state changes', () => {
-    const changed: string[] = [];
-    const unsubscribe = subscribeAppCommands(command => { if (command.type === 'chat-pull-request-changed') changed.push(command.sessionName); });
-    try {
-      rememberChatPullRequest('code-one', view);
-      rememberChatPullRequest('code-one', view);
-      rememberChatPullRequest('code-two', { ...view, pullRequest: { ...view.pullRequest!, state: 'closed' } });
-      rememberChatPullRequest('code-one', { ...view, pullRequest: { ...view.pullRequest!, state: 'merged' } });
-      expect(readChatPullRequest('code-one')?.state).toBe('merged');
-      expect(readChatPullRequest('code-two')?.state).toBe('closed');
-      expect(changed).toEqual(['code-one', 'code-two', 'code-one']);
-      rememberChatPullRequest('code-one', { ...view, mode: 'browser', pullRequest: null });
-      expect(readChatPullRequest('code-one')?.state).toBe('merged');
-      rememberChatPullRequest('code-two', { ...view, pullRequest: null });
-      expect(readChatPullRequest('code-two')).toBeNull();
-    } finally { unsubscribe(); }
-  });
-  it('forgets deleted chats and prunes entries not in the saved list', () => {
-    rememberChatPullRequest('one', view);
-    rememberChatPullRequest('two', view);
-    pruneChatPullRequests(['one']);
-    expect(readChatPullRequest('one')?.state).toBe('open');
-    expect(readChatPullRequest('two')).toBeNull();
-    forgetChatPullRequest('one');
-    expect(readChatPullRequest('one')).toBeNull();
-  });
-  it('rejects corrupt or unbounded saved values', () => {
-    for (const raw of ['bad json', 'null', '{}', '{"state":"unknown","label":"test"}', JSON.stringify({ state: 'open', label: 'x'.repeat(241) })]) {
-      expect(parseChatPullRequest(raw)).toBeNull();
-    }
-    expect(parseChatPullRequest('{"state":"merged","label":"Merged #522"}')).toEqual({ state: 'merged', label: 'Merged #522' });
+});
+
+describe('pull request chips in messages', () => {
+  it('answers state and title for any address of a known pull request', () => {
+    const lookup = pullRequestLinkLookup(new Map([['code-1', [entry(1, 'merged', 'Add login')]], ['code-2', [entry(2)]]]));
+    expect(lookup('https://github.com/acme/app/pull/1/files')).toEqual({ state: 'merged', title: 'Add login' });
+    expect(lookup('https://github.com/acme/app/pull/2')).toEqual({ state: 'open', title: 'Change 2' });
+    expect(lookup('https://github.com/acme/app/pull/3')).toBeNull();
+    expect(lookup('not a link')).toBeNull();
   });
 });

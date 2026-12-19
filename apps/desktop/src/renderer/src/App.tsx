@@ -162,6 +162,8 @@ export function App() {
     interrupt,
     steer: steering.steer,
     unsteer: steering.unsteer,
+    // Enter while the agent works hands the message to its running turn (Settings → General).
+    submitAddsToTurn: settings.snapshot?.preferences.addToRunningTurn ?? true,
     isCommand: isSlashCommand,
     describeFailure: describeSendFailure,
   });

@@ -165,11 +165,14 @@ export function registerSessionIpcHandlers(
     }
   );
 
-  // "Add to this turn": a waiting message joins the turn that is running. Text only, bounded, and
-  // only for the chat that is open; false means the turn cannot take it and the queue sends it as usual.
-  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown) => {
+  // "Add to this turn": a waiting message joins the turn that is running. Bounded text and only
+  // files already staged for that chat, and only for the chat that is open; false means the turn
+  // cannot take it and the queue sends it as usual.
+  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown, existingAttachments?: unknown) => {
     if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message.');
-    return steerOpenChat(chat, id, text);
+    const attachments = existingAttachments === undefined || typeof chat !== 'string' ? undefined : validateExistingAttachments(existingAttachments, chat);
+    if (!text.trim() && !attachments?.length) throw new Error('Invalid message.');
+    return steerOpenChat(chat, id, text, attachments?.length ? attachments : undefined);
   });
   handle('agent:withdraw-steer', (_e, chat: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && withdrawOpenChatSteer(chat, id));
 

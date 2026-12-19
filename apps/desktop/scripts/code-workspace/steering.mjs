@@ -149,6 +149,34 @@ export default async function steering(t) {
     assert.ok((await state()).messages.some(message => message.content.includes('Finished after you came back.')), 'The turn must finish normally');
     await t.api('deleteSession', other);
 
+    // ---- With "Messages sent while the agent works join its task" on, plain Enter joins the turn ----
+    // Most groups run with it off (the harness turns it off at startup), so a message waits as before.
+    await t.setLimits({ addToRunningTurn: true });
+    await evaluate(`window.agentApi.setPermissionMode('act')`);
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo enter-step' } }, 'Done. Your Resend key question is answered at the end.'];
+    from = userPrompts.length;
+    void evaluate(`window.agentApi.sendMessage('set up the mailer')`);
+    await waitFor(async () => (await state()).processing, 'The seventh turn did not start');
+    await waitFor(() => evaluate(`!!document.querySelector('[aria-label="Add to this turn"]')`), 'While the agent works the send button must say it adds to this turn');
+    await typeAndQueue('how should I add the resend key?');
+    await waitFor(async () => (await rows()).some(row => row.includes('how should I add the resend key?') && row.includes('Joining this turn')), 'Enter must add the message to the running turn when the setting is on');
+    await idle();
+    await sleep(900);
+    const joined = userPrompts.slice(from).filter(prompt => prompt.startsWith('how should I add the resend key?'));
+    assert.equal(joined.length, 1, 'The message must reach the agent once, inside the running turn');
+    assert.ok(joined[0].includes('acknowledge it') && joined[0].includes('address it explicitly in your final reply'), 'The agent must be told to acknowledge the message and answer it before finishing');
+    assert.equal(await countOf('how should I add the resend key?'), 1, 'It must be in the conversation once');
+    // Alt+Enter is now the way to queue for later.
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo queue-step' } }, 'First done.', 'Second done.'];
+    void evaluate(`window.agentApi.sendMessage('first job')`);
+    await waitFor(async () => (await state()).processing, 'The eighth turn did not start');
+    await setComposer('second job, later');
+    await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }))`);
+    await waitFor(async () => (await rows()).some(row => row.includes('second job, later') && !row.includes('Joining this turn')), 'Alt+Enter must queue the message for after the turn when Enter joins it');
+    await waitFor(async () => JSON.stringify((await state()).messages.at(-1)).includes('Second done.'), 'The queued message must be sent after the turn', 20000);
+    await idle();
+    await t.setLimits({ addToRunningTurn: false });
+
     // ---- Refused for another chat ---------------------------------------------------------------
     assert.ok(await evaluate(`window.agentApi.steerMessage('code-some-other-chat', 'x1', 'hello').then(() => false, () => true)`), 'A message for another chat must be refused');
     assert.equal(await evaluate(`window.agentApi.steerMessage(${JSON.stringify(S.codeChat)}, 'x2', 'hello')`), false, 'Nothing can be added when no turn is running');
@@ -158,6 +186,7 @@ export default async function steering(t) {
     await setComposer('');
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
   }
+  step('add to running turn: with the setting on, Enter joins the running turn, the agent is told to acknowledge and answer it, and Alt+Enter queues for later');
   step('live turn: a chat opened while it works shows what its turn did while another chat was shown');
   step('steering shortcut: Alt+Enter queues the draft and adds it to the running turn in one step');
   step('steering edge cases: a message cleared while joining is not delivered, and one taken while another chat is open is not sent again');

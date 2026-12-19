@@ -326,7 +326,7 @@ try {
 
   // The finish check sends a message of its own after a turn that edits without checking, which most
   // groups do on purpose. It is off here and turned on only by the group that tests it (`finish-check`).
-  await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,finishCheck:false,revision:s.revision});return true;})()`);
+  await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,finishCheck:false,addToRunningTurn:false,revision:s.revision});return true;})()`);
 
   // ---- Shared state and helpers ------------------------------------------------------------------
   // Chats and folders that several groups use. A group that needs one asks for the group that makes it

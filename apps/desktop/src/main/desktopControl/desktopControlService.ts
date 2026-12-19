@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { DesktopLease, type LeaseGrant, type LeaseOwner } from '@flexcrew/core/services/desktopControl/desktopLease.js';
+import {
+  AppWindowMissingError,
+  namesAnApp,
+  resolveAppWindows,
+  type AppWindowQuery,
+} from '@flexcrew/core/services/desktopControl/appWindows.js';
 import { assertPrivateCapability, privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 import type {
   AccessibilityTreeResult,
@@ -176,13 +182,14 @@ export class DesktopControlService implements DesktopControlBridge {
   private async captureInternal(req: DesktopObserveRequest, owner: string): Promise<DesktopCaptureResult> {
     let target = req.target;
     let windowId = req.windowId;
-    if (!windowId && req.appName) {
+    const query: AppWindowQuery = { windowId: req.windowId, pid: req.pid, appName: req.appName };
+    // A capture that names an app shows only that app, or nothing: never the focused app or the screen.
+    if (namesAnApp(query)) {
       const windows = await this.helper.call<DesktopWindowInfo[]>('list_windows', { includeMinimized: false });
-      const lower = req.appName.toLowerCase();
-      const found = windows.find(
-        (w) => w.appName.toLowerCase().includes(lower) || w.appId.toLowerCase().includes(lower)
-      );
-      if (found) windowId = found.windowId;
+      const found = resolveAppWindows(windows, query);
+      if (!found) throw new AppWindowMissingError(query);
+      windowId ??= found.windows[0].windowId;
+      if (target === 'display' || target === 'region') target = 'window';
     }
     if (!target) {
       target = req.region ? 'region' : windowId ? 'window' : 'display';
@@ -237,12 +244,15 @@ export class DesktopControlService implements DesktopControlBridge {
       if (req.action === 'inspect_tree') {
         this.assertMayObserve(sessionName);
         let pid = req.pid;
-        if (!pid) {
-          const target = await this.resolveTargetApp({ windowId: req.windowId, appName: req.appName, sessionName });
-          pid = target?.pid;
+        // A process id with an app name is read only while that app still holds it.
+        if (pid && req.appName && !(await this.resolveTargetApp({ pid, appName: req.appName }))) {
+          throw new AppWindowMissingError(req);
         }
         if (!pid) {
-          throw new Error('Specify pid, windowId, or appName to inspect accessibility tree.');
+          if (!namesAnApp(req)) throw new Error('Specify pid, windowId, or appName to inspect accessibility tree.');
+          const target = await this.resolveTargetApp({ windowId: req.windowId, appName: req.appName, sessionName });
+          if (!target) throw new AppWindowMissingError(req);
+          pid = target.pid;
         }
         return this.helper.call<AccessibilityTreeResult>('get_ax_tree', {
           pid,
@@ -296,20 +306,10 @@ export class DesktopControlService implements DesktopControlBridge {
       }
     }
     const windows = await this.helper.call<DesktopWindowInfo[]>('list_windows', { includeMinimized: true });
-    const match =
-      (req.windowId && windows.find((w) => w.windowId === req.windowId)) ||
-      (req.pid && windows.find((w) => w.pid === req.pid)) ||
-      (req.appName &&
-        windows.find((w) => {
-          const lower = req.appName!.toLowerCase();
-          return w.appName.toLowerCase().includes(lower) || w.appId.toLowerCase().includes(lower);
-        })) ||
-      windows.find((w) => w.isFocused) ||
-      windows[0];
-
-    return match
-      ? { pid: match.pid, appName: match.appName, appId: match.appId, title: match.title }
-      : null;
+    // A named app that is not on screen is null: never the focused app in its place.
+    const match = resolveAppWindows(windows, { windowId: req.windowId, pid: req.pid, appName: req.appName });
+    const front = match?.windows[0];
+    return match && front ? { pid: match.pid, appName: match.appName, appId: match.appId, title: front.title } : null;
   }
 
   async act(
@@ -350,6 +350,8 @@ export class DesktopControlService implements DesktopControlBridge {
         screenshot_id: req.screenshot_id,
         sessionName,
       });
+      // An action aimed at an app that is not on screen is refused, never sent to whatever is in front.
+      if (!target && !req.screenshot_id && namesAnApp(req)) throw new AppWindowMissingError(req);
       const appLabel = target?.appName || req.appName || 'Desktop';
 
       this.state = {

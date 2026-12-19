@@ -6,6 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { isAppWindowMissing } from '../../desktopControl/appWindows.js';
 import { imagePixelToLogicalPoint } from '../../desktopControl/coordinates.js';
 import type { DesktopBounds, DesktopCaptureResult, DesktopControlBridge } from '../../../types/desktopControl.js';
 import type { Rect } from '../grammar/types.js';
@@ -17,6 +18,27 @@ import { elementsFromTree, type PilotElements } from './elementTable.js';
 /** Most tree nodes read per look; the table keeps the actionable ones. */
 const TREE_NODES = 600;
 
+/**
+ * How long a look waits for the run's app to show a window, in tries and the pause between
+ * them: an app Flex Pilot just opened can take a moment. Bounded, and the look then fails,
+ * since a look at an app never widens to the screen.
+ */
+export const WINDOW_WAIT = { tries: 5, pauseMs: 400 } as const;
+
+/** Waits `ms`, or less when the run is stopped. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
 export interface DesktopObserverDeps {
   bridge: Pick<DesktopControlBridge, 'observe'> & Partial<Pick<DesktopControlBridge, 'accessibility'>>;
   owner: string;
@@ -26,6 +48,10 @@ export interface DesktopObserverDeps {
   /** Reads the app's controls only where the run may already act; without it none are read. */
   access?: Pick<PilotAppAccess, 'permits'>;
   displayId?: string;
+  /** Told about each screenshot of the run's app, so the run can stay with that app's process. */
+  seen?: (capture: DesktopCaptureResult) => void;
+  /** The wait between tries for a window; tests pass their own. */
+  wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
 function isCapture(value: unknown): value is DesktopCaptureResult {
@@ -47,9 +73,10 @@ export class DesktopObserver implements ObservationPort {
   constructor(private readonly deps: DesktopObserverDeps) {}
 
   async observe(signal: AbortSignal): Promise<(Observation & { frame: PilotFrame }) | null> {
-    const { bridge, owner, screen, target, displayId } = this.deps;
-    const capture = await bridge.observe(owner, { action: 'capture', windowId: target?.windowId, appName: target?.appName, displayId }, signal);
+    const { screen, target } = this.deps;
+    const capture = await this.capture(signal);
     if (!isCapture(capture)) return null;
+    if (target?.appName || target?.pid) this.deps.seen?.(capture);
     // Only a digest is kept: screenshots are large, and equality is all the repeat check needs.
     const digest = createHash('sha256').update(capture.dataUrl).digest('hex');
     if (this.lastImage !== null && digest !== this.lastImage) this.changes++;
@@ -57,6 +84,21 @@ export class DesktopObserver implements ObservationPort {
     screen.observed(capture);
     const elements = await this.elements(capture, signal);
     return { frame: { capture, zoom: await this.zoom(capture, signal), ...(elements ? { elements } : {}) }, changes: this.changes };
+  }
+
+  /** One screenshot of the run's app (waiting a little for a window it is still opening) or of the display. */
+  private async capture(signal: AbortSignal): Promise<unknown> {
+    const { bridge, owner, target, displayId } = this.deps;
+    const request = { action: 'capture' as const, windowId: target?.windowId, pid: target?.pid, appName: target?.appName, displayId };
+    const wait = this.deps.wait ?? pause;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await bridge.observe(owner, request, signal);
+      } catch (error) {
+        if (!isAppWindowMissing(error) || attempt >= WINDOW_WAIT.tries || signal.aborted) throw error;
+        await wait(WINDOW_WAIT.pauseMs, signal);
+      }
+    }
   }
 
   /**
@@ -79,14 +121,24 @@ export class DesktopObserver implements ObservationPort {
     }
   }
 
-  /** The zoom an `inspect` asked for; a zoom that cannot be taken is left out, not an error. */
+  /**
+   * The zoom an `inspect` asked for; a zoom that cannot be taken is left out, not an error.
+   * A run aimed at an app zooms inside that app's window only, never into a slice of the screen
+   * where another app's window may lie on top.
+   */
   private async zoom(capture: DesktopCaptureResult, signal: AbortSignal): Promise<DesktopCaptureResult | undefined> {
     const region = this.deps.screen.takeZoom();
     if (!region) return undefined;
+    const { target } = this.deps;
+    const aimed = Boolean(target?.appName || target?.pid);
+    const windowId = capture.window?.windowId;
+    if (aimed && !windowId) return undefined;
     try {
       const zoom = await this.deps.bridge.observe(
         this.deps.owner,
-        { action: 'capture', target: 'region', region: rectToLogical(region, capture), displayId: capture.displayId },
+        aimed
+          ? { action: 'capture', target: 'window', windowId, pid: target?.pid, appName: target?.appName, region: rectToLogical(region, capture) }
+          : { action: 'capture', target: 'region', region: rectToLogical(region, capture), displayId: capture.displayId },
         signal,
       );
       return isCapture(zoom) ? zoom : undefined;

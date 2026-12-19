@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge } from '../../../src/types/desktopControl.js';
+import type { DesktopActRequest, DesktopCaptureResult, DesktopControlBridge, DesktopObserveRequest } from '../../../src/types/desktopControl.js';
 import {
   PilotSessionMachine,
   PlanRunner,
@@ -13,7 +13,9 @@ import {
 } from '../../../src/services/flexPilot/index.js';
 import {
   DesktopExecutor,
+  AppBinding,
   DesktopObserver,
+  WINDOW_WAIT,
   PilotScreen,
   desktopStepFor,
   helperCombo,
@@ -321,6 +323,137 @@ describe('Flex Pilot desktop observer', () => {
       screen: new PilotScreen(),
     });
     expect(await observer.observe(signal)).toBeNull();
+  });
+
+  const missing = () => Object.assign(new Error('Notes has no window on screen.'), { code: 'app_window_missing' });
+  const withWindow = (id: string, pid: number): DesktopCaptureResult => ({
+    ...capture(id),
+    window: { windowId: `w-${pid}`, pid, appName: 'Notes', appId: 'com.apple.Notes', title: '', bounds: { x: 100, y: 50, width: 400, height: 300 }, displayId: '1', isFocused: false, isMinimized: false },
+  });
+
+  it('waits a little for a window the app is still opening, then looks at it', async () => {
+    let tries = 0;
+    const waits: number[] = [];
+    const observer = new DesktopObserver({
+      bridge: {
+        observe: async () => {
+          if (++tries < 3) throw missing();
+          return capture('late');
+        },
+      },
+      owner: 'pilot-1',
+      screen: new PilotScreen(),
+      target: { appName: 'Notes' },
+      wait: async (ms) => void waits.push(ms),
+    });
+    expect((await observer.observe(signal))?.frame.capture.screenshot_id).toBe('late');
+    expect(waits).toEqual([WINDOW_WAIT.pauseMs, WINDOW_WAIT.pauseMs]);
+  });
+
+  it('gives up after a bounded wait and never asks for the whole screen instead', async () => {
+    const requests: DesktopObserveRequest[] = [];
+    const observer = new DesktopObserver({
+      bridge: {
+        observe: async (_owner, req) => {
+          requests.push(req);
+          throw missing();
+        },
+      },
+      owner: 'pilot-1',
+      screen: new PilotScreen(),
+      target: { appName: 'Notes' },
+      wait: async () => {},
+    });
+    await expect(observer.observe(signal)).rejects.toThrow('has no window on screen');
+    expect(requests).toHaveLength(WINDOW_WAIT.tries);
+    expect(requests.every((r) => r.appName === 'Notes' && r.target === undefined)).toBe(true);
+  });
+
+  it('does not retry other failures', async () => {
+    let tries = 0;
+    const observer = new DesktopObserver({
+      bridge: {
+        observe: async () => {
+          tries++;
+          throw new Error('Screen Recording is off');
+        },
+      },
+      owner: 'pilot-1',
+      screen: new PilotScreen(),
+      target: { appName: 'Notes' },
+      wait: async () => {},
+    });
+    await expect(observer.observe(signal)).rejects.toThrow('Screen Recording');
+    expect(tries).toBe(1);
+  });
+
+  it('tells the run which process each look of its app came from', async () => {
+    const seen: (number | undefined)[] = [];
+    const observer = new DesktopObserver({
+      bridge: { observe: async () => withWindow('a', 7) },
+      owner: 'pilot-1',
+      screen: new PilotScreen(),
+      target: { appName: 'Notes' },
+      seen: (c) => void seen.push(c.window?.pid),
+    });
+    await observer.observe(signal);
+    expect(seen).toEqual([7]);
+  });
+
+  it('zooms inside the app window for a run aimed at an app, never into a slice of the screen', async () => {
+    const requests: DesktopObserveRequest[] = [];
+    const screen = new PilotScreen();
+    const observer = new DesktopObserver({
+      bridge: {
+        observe: async (_owner, req) => {
+          requests.push(req);
+          return req.region ? capture('zoom') : withWindow('a', 7);
+        },
+      },
+      owner: 'pilot-1',
+      screen,
+      target: { appName: 'Notes', pid: 7 },
+    });
+    screen.requestZoom({ x: 400, y: 300, w: 200, h: 100 });
+    expect((await observer.observe(signal))?.frame.zoom?.screenshot_id).toBe('zoom');
+    expect(requests[1]).toMatchObject({ target: 'window', windowId: 'w-7', pid: 7, appName: 'Notes', region: { x: 300, y: 200, width: 100, height: 50 } });
+  });
+
+  it('takes no zoom for an app run whose screenshot names no window', async () => {
+    const requests: DesktopObserveRequest[] = [];
+    const screen = new PilotScreen();
+    const observer = new DesktopObserver({
+      bridge: { observe: async (_owner, req) => (requests.push(req), capture('a')) },
+      owner: 'pilot-1',
+      screen,
+      target: { appName: 'Notes' },
+    });
+    screen.requestZoom({ x: 400, y: 300, w: 200, h: 100 });
+    expect((await observer.observe(signal))?.frame.zoom).toBeUndefined();
+    expect(requests).toHaveLength(1);
+  });
+});
+
+describe('AppBinding', () => {
+  it('names the first process the run saw, and nothing for the whole screen', () => {
+    const binding = new AppBinding();
+    expect(binding.target(null)).toBeUndefined();
+    expect(binding.target('Notes')).toEqual({ appName: 'Notes' });
+    binding.saw('Notes', 7);
+    binding.saw('Notes', 9);
+    expect(binding.target('Notes')).toEqual({ appName: 'Notes', pid: 7 });
+  });
+
+  it('starts again for another app and ignores looks without a valid process', () => {
+    const binding = new AppBinding();
+    binding.saw('Notes', undefined);
+    binding.saw(null, 7);
+    binding.saw('Notes', -1);
+    expect(binding.target('Notes')).toEqual({ appName: 'Notes' });
+    binding.saw('Notes', 7);
+    binding.saw('Mail', 8);
+    expect(binding.target('Mail')).toEqual({ appName: 'Mail', pid: 8 });
+    expect(binding.target('Notes')).toEqual({ appName: 'Notes' });
   });
 });
 

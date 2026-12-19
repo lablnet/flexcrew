@@ -20,6 +20,17 @@ import { modePostsInput, type PilotMode } from '../modes.js';
 import type { PilotSessionMachine, TaskOrigin } from '../session/pilotSession.js';
 import type { PlanOutcome, PlanRunner } from './planRunner.js';
 import type { PilotSteering } from './steering.js';
+import { plainLine } from '../../../utils/text/plainLine.js';
+
+/** Longest reason a failed look gives the user. */
+const LOOK_REASON_MAX = 160;
+
+/** Why a look failed, as one short plain line for the result; null when the error says nothing. */
+function lookFailure(error: unknown): { failed: string } | null {
+  const message = error instanceof Error ? error.message : typeof error === 'object' && error !== null ? (error as { message?: unknown }).message : undefined;
+  const line = plainLine(message, LOOK_REASON_MAX);
+  return line ? { failed: line } : null;
+}
 
 /** One look at the screen. `changes` counts screen changes since the session started. */
 export interface Observation {
@@ -130,9 +141,9 @@ export class TaskRunner {
     for (let turn = 1; turn <= budget; turn++) {
       if (!live()) return end('stopped', 'stopped', turn - 1);
       if (this.now() - started > this.limits.maxMs) return end('timeout', 'the task took too long', turn - 1);
-      const look = await observer.observe(signal).catch(() => null);
+      const look = await observer.observe(signal).catch((error: unknown) => lookFailure(error));
       if (!live()) return end('stopped', 'stopped', turn - 1);
-      if (!look) return end('error', 'the screen is not available', turn - 1);
+      if (!look || 'failed' in look) return end('error', look ? `the screen is not available: ${look.failed}` : 'the screen is not available', turn - 1);
 
       // The last turn repeated the one before it on a screen that did not change.
       if (last && last.actions.length > 0) {

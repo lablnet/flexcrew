@@ -4,9 +4,11 @@ import type { DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.j
 /** Every native call the service made, in order; `hold` makes one method wait until released. */
 const native = vi.hoisted(() => {
   const calls: string[] = [];
+  const params: Array<{ method: string; params: unknown }> = [];
   const holds = new Map<string, { release: () => void; promise: Promise<void> }>();
   return {
     calls,
+    params,
     hold(method: string) {
       let release!: () => void;
       const promise = new Promise<void>((resolve) => (release = resolve));
@@ -16,8 +18,9 @@ const native = vi.hoisted(() => {
         release();
       };
     },
-    async call(method: string): Promise<unknown> {
+    async call(method: string, args?: unknown): Promise<unknown> {
       calls.push(method);
+      params.push({ method, params: args });
       await holds.get(method)?.promise;
       if (method === 'list_windows') {
         return [{ windowId: 'w1', pid: 42, appName: 'Notes', appId: 'com.apple.Notes', title: 'Notes', isFocused: true, bounds: { x: 0, y: 0, width: 100, height: 100 } }];
@@ -29,6 +32,7 @@ const native = vi.hoisted(() => {
     },
     reset() {
       calls.length = 0;
+      params.length = 0;
       holds.clear();
     },
   };
@@ -148,5 +152,50 @@ describe('DesktopControlService with the device-wide lease', () => {
   it('lets observation of a free desktop happen without taking the lease', async () => {
     await look(service, 'chat-b');
     expect(service.lease.snapshot()).toBeNull();
+  });
+});
+
+describe('DesktopControlService aimed at one app', () => {
+  let service: InstanceType<typeof DesktopControlService>;
+  beforeEach(() => {
+    native.reset();
+    service = new DesktopControlService();
+  });
+
+  it('captures only the named app window, even when the whole screen was asked for', async () => {
+    await service.observe('chat-a', { action: 'capture', target: 'display', appName: 'notes' });
+    const capture = native.params.find((c) => c.method === 'capture');
+    expect(capture?.params).toMatchObject({ target: 'window', windowId: 'w1' });
+  });
+
+  it('captures nothing for an app that is not on screen, never the screen or the focused app', async () => {
+    await expect(service.observe('chat-a', { action: 'capture', appName: 'Calendar' })).rejects.toMatchObject({ code: 'app_window_missing' });
+    await expect(service.observe('chat-a', { action: 'capture', pid: 7, appName: 'Notes' })).rejects.toMatchObject({ code: 'app_window_missing' });
+    expect(native.calls).not.toContain('capture');
+  });
+
+  it('refuses a process id another app now holds', async () => {
+    await expect(service.observe('chat-a', { action: 'capture', pid: 42, appName: 'Calendar' })).rejects.toMatchObject({ code: 'app_window_missing' });
+    expect(native.calls).not.toContain('capture');
+  });
+
+  it('sends no input aimed at an app that is not on screen', async () => {
+    await expect(
+      service.act('chat-a', { action: 'click', x: 10, y: 10, appName: 'Calendar', focusMode: 'background' }),
+    ).rejects.toMatchObject({ code: 'app_window_missing' });
+    expect(inputEvents()).toHaveLength(0);
+  });
+
+  it('reads no accessibility tree for a process another app now holds', async () => {
+    await expect(service.accessibility('chat-a', { action: 'inspect_tree', pid: 42, appName: 'Calendar' })).rejects.toMatchObject({ code: 'app_window_missing' });
+    expect(native.calls).not.toContain('get_ax_tree');
+    await service.accessibility('chat-a', { action: 'inspect_tree', pid: 42, appName: 'Notes' });
+    expect(native.calls).toContain('get_ax_tree');
+  });
+
+  it('resolves a named app exactly and never falls back to the focused one', async () => {
+    expect(await service.resolveTargetApp({ appName: 'Calendar' })).toBeNull();
+    expect(await service.resolveTargetApp({ appName: 'notes' })).toMatchObject({ pid: 42, appName: 'Notes' });
+    expect(await service.resolveTargetApp({})).toMatchObject({ pid: 42 });
   });
 });

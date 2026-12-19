@@ -38,6 +38,7 @@ import { pilotInterruptReason } from './desktopInterrupts.js';
 import { OverlayScene, type OverlayShape, type ScreenPoint } from './overlayScene.js';
 import { appOpenedBy, copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
+import { AppBinding } from './appBinding.js';
 import { DesktopExecutor } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
 import { PilotScreen, pilotFrameView } from './pilotScreen.js';
@@ -305,11 +306,10 @@ export class PilotController {
     const { deps } = this;
     const decider = deps.decider ?? localDecider;
     const screen = new PilotScreen();
-    // Read when each step runs: a Background task with no app adopts the app it opens.
-    const runTarget = () => {
-      const current = run.session.state.targetApp;
-      return current ? { appName: current } : undefined;
-    };
+    // Read when each step runs: a Background task with no app adopts the app it opens,
+    // and once the app was seen, every step also names the process it was seen in.
+    const binding = new AppBinding();
+    const runTarget = () => binding.target(run.session.state.targetApp);
     const mode = run.session.state.mode;
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay), guidance: deps.guidance?.(app) });
     const scene = new OverlayScene();
@@ -340,6 +340,7 @@ export class PilotController {
         return runTarget();
       },
       access,
+      seen: (capture) => binding.saw(run.session.state.targetApp, capture.window?.pid),
     });
     const runner = new PlanRunner({
       planner,

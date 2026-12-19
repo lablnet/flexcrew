@@ -86,6 +86,8 @@ export interface DesktopObserveRequest {
   target?: 'display' | 'window' | 'region';
   displayId?: string;
   windowId?: string;
+  /** The app's process; with `appName`, the capture is refused if another app now holds it. */
+  pid?: number;
   appName?: string;
   region?: DesktopBounds;
   includeMinimized?: boolean;

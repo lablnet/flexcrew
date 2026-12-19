@@ -21,13 +21,24 @@ function capture(n: number): DesktopCaptureResult {
 
 function setup(
   replies: string[] | ((signal: AbortSignal) => AsyncIterable<string>),
-  opts: { vision?: boolean; confirmTyped?: boolean; app?: (name: string) => AppAccessDecision['status']; opener?: boolean; overlay?: boolean; guidance?: PilotControllerDeps['guidance'] } = {},
+  opts: {
+    vision?: boolean;
+    confirmTyped?: boolean;
+    app?: (name: string) => AppAccessDecision['status'];
+    opener?: boolean;
+    overlay?: boolean;
+    guidance?: PilotControllerDeps['guidance'];
+    /** The process a look at an app comes from; a look at an app with none throws as the service does. */
+    pidOf?: (app: string) => number | undefined;
+  } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
   const events: PilotHostEvent[] = [];
   /** The app each look was aimed at (undefined = the whole screen). */
   const looks: (string | undefined)[] = [];
+  /** The process each look named (undefined = none). */
+  const lookPids: (number | undefined)[] = [];
   let shot = 0;
   const bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'> = {
     async resolveTargetApp(req) {
@@ -42,7 +53,12 @@ function setup(
     },
     async observe(_owner, req) {
       looks.push('appName' in req ? req.appName : undefined);
-      return capture(++shot);
+      lookPids.push('pid' in req ? req.pid : undefined);
+      const app = 'appName' in req ? req.appName : undefined;
+      if (!opts.pidOf || !app) return capture(++shot);
+      const pid = opts.pidOf(app);
+      if (pid === undefined) throw Object.assign(new Error(`${app} has no window on screen.`), { code: 'app_window_missing' });
+      return { ...capture(++shot), window: { windowId: `w-${pid}`, pid, appName: app, appId: `app.${app}`, title: '', bounds: { x: 0, y: 0, width: 800, height: 600 }, displayId: '1', isFocused: true, isMinimized: false } };
     },
     async stop(owner) {
       stopped.push(owner);
@@ -100,7 +116,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts, looks };
+  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts, looks, lookPids };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -283,6 +299,26 @@ describe('the Flex Pilot controller', () => {
     drive.controller.start({ task: 'show me my notes', mode: 'drive', app: 'Notes', driveConsent: true });
     await drive.finished();
     expect(drive.opened).toEqual([['app', 'Notes', { background: false }]]);
+  });
+
+  it('stays with the process of its app it first saw, for every later look and action', async () => {
+    const t = setup(['click 400 300\n', 'press "cmd+s"\n', 'done "saved"\n'], { pidOf: () => 7 });
+    t.controller.start({ task: 'save the note', mode: 'background', app: 'Notes' });
+    expect((await t.finished()).status).toBe('done');
+    expect(t.lookPids[0]).toBeUndefined();
+    expect(t.lookPids.slice(1).every((pid) => pid === 7)).toBe(true);
+    expect(t.acts.length).toBeGreaterThan(0);
+    expect(t.acts.every((a) => a.req.pid === 7 && a.req.appName === 'Notes')).toBe(true);
+  });
+
+  it('ends with the reason when its app has no window, without looking at the whole screen', async () => {
+    const t = setup(['done "never"\n'], { pidOf: () => undefined });
+    t.controller.start({ task: 'save the note', mode: 'background', app: 'Notes' });
+    const result = await t.finished();
+    expect(result.status).toBe('error');
+    expect(result.summary).toContain('Notes has no window on screen');
+    expect(t.looks.every((app) => app === 'Notes')).toBe(true);
+    expect(t.acts).toHaveLength(0);
   });
 
   it('makes the app a Background task opens its app: later looks and keys go to it', async () => {

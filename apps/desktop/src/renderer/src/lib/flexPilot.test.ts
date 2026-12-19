@@ -29,6 +29,10 @@ import {
   timingLine,
   spokenTaskReady,
   updateForm,
+  defaultRoutineName,
+  routineRows,
+  routineSteps,
+  routineTask,
 } from './flexPilot.js';
 
 const timing = (count: number, p50: number, max: number) => {
@@ -269,5 +273,27 @@ describe('switching between talking and typing', () => {
     expect(voiceSwitch({ listening: false, muted: false, running: false })).toBe('start');
     expect(voiceSwitch({ listening: false, muted: true, running: false })).toBe('none');
     expect(voiceSwitch({ listening: false, muted: false, running: true })).toBe('none');
+  });
+});
+
+describe('routines in the bar', () => {
+  const plan = { request: 'find Groceries in Notes', app: 'Notes', steps: [{ action: 'press' as const, role: 'AXButton', label: 'Search' }, { action: 'plan' as const }] };
+
+  it('keeps the routine a finished run offers, and drops it for the next run', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'done', summary: '', turns: 1, commands: 1 }, timing: timing(0, 0, 0), routine: plan });
+    expect(panel.routine).toEqual(plan);
+    expect(reduceFlexPilot(panel, { type: 'state', view: view('r2') }).routine).toBeNull();
+  });
+
+  it('describes the steps, names the routine after its request, and lists routines', () => {
+    expect(routineSteps(plan)).toEqual(['Press the button "Search"', 'Flex Pilot looks at the screen and finishes the task']);
+    expect(defaultRoutineName('find Groceries in Notes')).toBe('find Groceries in Notes');
+    expect(defaultRoutineName('open the shared folder and then rename every file in it to lowercase')).toBe('open the shared folder and then rename');
+    expect(routineRows([{ name: 'Find', plan, savedAt: 1 }, { name: 'Screen', plan: { ...plan, app: null, steps: [plan.steps[0]!] }, savedAt: 2 }])).toEqual([
+      { name: 'Find', detail: '2 steps · Notes' },
+      { name: 'Screen', detail: '1 step · the whole screen' },
+    ]);
+    expect(routineTask('Find')).toBe('run Find');
   });
 });

@@ -11,8 +11,9 @@ import { pilotReadiness, type PilotReadiness, type PilotReadinessInput } from '@
 import { startRequestProblem } from '@flexcrew/core/services/flexPilot/session/startRequest.js';
 import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
-import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, sameApp, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { EMPTY_PILOT_MEMORY, forgetEntry, memoryIsEmpty, rememberTask, type MemoryChange, type PilotMemory } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
+import { removeRoutine, routineToRun, saveRoutine, type PilotRoutine, type PilotRoutinePlan, type RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
@@ -39,6 +40,12 @@ export interface PilotNotesPort {
 
 export type FlexPilotNotesResult = { ok: true; notes: PilotNotes } | { ok: false; reason: string };
 
+/** Where saved routines are kept. */
+export interface PilotRoutinesPort {
+  list(): PilotRoutine[];
+  write(routines: readonly PilotRoutine[]): void;
+}
+
 /** Where the memory of the user's recent tasks is kept. */
 export interface PilotMemoryPort {
   read(): PilotMemory;
@@ -58,7 +65,10 @@ export interface FlexPilotHostParts {
   memory?: PilotMemoryPort;
   /** Whether memory is on in Settings; absent: off. */
   memoryOn?: () => boolean;
-  /** The clock memory entries are stamped with. */
+  routines?: PilotRoutinesPort;
+  /** The routine finished run `id` offered, kept by the host from the run's own events; null otherwise. */
+  candidate?: (id: string) => PilotRoutinePlan | null;
+  /** The clock memory entries and routines are stamped with. */
   now?: () => number;
 }
 
@@ -89,6 +99,11 @@ export interface FlexPilotHost {
   removeAppNote(app: unknown, index: unknown): FlexPilotNotesResult;
   /** Clear the instructions and every app note; says what was cleared. */
   resetNotes(): { notes: PilotNotes; summary: string };
+  /** Saved routines, newest first. */
+  routines(): PilotRoutine[];
+  /** Save what finished run `id` did as routine `name`; the steps are the host's own, never the window's. */
+  saveRoutine(id: unknown, name: unknown): RoutinesChange;
+  removeRoutine(name: unknown): RoutinesChange;
   /** What Flex Pilot remembers of the user's recent tasks. */
   memory(): PilotMemory;
   forgetMemory(kind: unknown, index: unknown): MemoryChange;
@@ -105,6 +120,19 @@ const MAX_CALL_SUMMARY_CHARS = 500;
 const NO_HISTORY: PilotHistoryPort = { list: () => [], find: () => null, clear: () => undefined };
 const NO_NOTES: PilotNotesPort = { read: () => EMPTY_PILOT_NOTES, write: () => undefined };
 const NO_MEMORY: PilotMemoryPort = { read: () => EMPTY_PILOT_MEMORY, write: () => undefined };
+const NO_ROUTINES: PilotRoutinesPort = { list: () => [], write: () => undefined };
+
+/**
+ * Why routine `plan` cannot run as asked, or null. A routine acts, so it runs in the background
+ * or in Take over; Take over needs the user's consent for the routine's own app.
+ */
+function routineRunProblem(plan: PilotRoutinePlan, request: PilotStartRequest): string | null {
+  if (request.mode !== 'background' && request.mode !== 'drive') return 'a routine acts: choose In the background or Take over to run it';
+  if (request.mode === 'drive' && (!plan.app || !request.app || !sameApp(plan.app, request.app))) {
+    return plan.app ? `aim the bar at ${plan.app} to run this routine in Take over` : 'this routine works on the whole screen; run it in the background';
+  }
+  return null;
+}
 
 export function createFlexPilotHost(
   controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'hold' | 'steer' | 'dispose' | 'finished'>,
@@ -112,6 +140,13 @@ export function createFlexPilotHost(
 ): FlexPilotHost {
   const runs = parts.history ?? NO_HISTORY;
   const kept = parts.notes ?? NO_NOTES;
+  const saved = parts.routines ?? NO_ROUTINES;
+  const now = parts.now ?? Date.now;
+  /** Apply one change to the saved routines; every argument is checked by the core rules. */
+  const changeRoutines = (result: RoutinesChange): RoutinesChange => {
+    if (result.ok) saved.write(result.routines);
+    return result;
+  };
   const remembered = parts.memory ?? NO_MEMORY;
   /**
    * A task the user started in the bar (typed or spoken) is remembered when memory is on. Never a
@@ -120,7 +155,7 @@ export function createFlexPilotHost(
   const remember = (task: string): void => {
     if (parts.memoryOn?.() !== true) return;
     try {
-      remembered.write(rememberTask(remembered.read(), task, (parts.now ?? Date.now)()));
+      remembered.write(rememberTask(remembered.read(), task, now()));
     } catch {
       // A memory that cannot be written must not get in the way of the run.
     }
@@ -147,7 +182,15 @@ export function createFlexPilotHost(
         const unmeant = await parts.spokenProblem(start.task.trim());
         if (unmeant) return { started: false, reason: unmeant };
       }
-      const started = controller.start(start);
+      // "run <name>" runs a saved routine: its own request and app, replayed step by step.
+      const routine = routineToRun(saved.list(), start.task);
+      if (routine) {
+        const why = routineRunProblem(routine.plan, start);
+        if (why) return { started: false, reason: why };
+      }
+      const started = routine
+        ? controller.start({ ...start, task: routine.plan.request, app: routine.plan.app, routine: routine.plan })
+        : controller.start(start);
       if (started.started) remember(start.task);
       return started;
     },
@@ -200,6 +243,14 @@ export function createFlexPilotHost(
       kept.write(EMPTY_PILOT_NOTES);
       return { notes: EMPTY_PILOT_NOTES, summary };
     },
+    routines: () => saved.list(),
+    saveRoutine(id, name) {
+      if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS) return { ok: false, reason: 'invalid request' };
+      const plan = parts.candidate?.(id) ?? null;
+      if (!plan) return { ok: false, reason: 'that task can no longer be saved as a routine' };
+      return changeRoutines(saveRoutine(saved.list(), name, plan, now()));
+    },
+    removeRoutine: (name) => changeRoutines(removeRoutine(saved.list(), name)),
     memory: () => remembered.read(),
     forgetMemory(kind, index) {
       const result = forgetEntry(remembered.read(), kind, index);

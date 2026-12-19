@@ -1,6 +1,7 @@
 import type { PilotHostEvent, PilotStartResult, PilotView } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import type { PilotRoutine, RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import type { SynthesizeSpeechInput, SynthesizeSpeechOutput, TranscribeAudioInput, TranscribeAudioOutput } from './voice.js';
 
@@ -32,6 +33,11 @@ export interface FlexPilotBarApi {
   history: () => Promise<PilotRunRecord[]>;
   clearHistory: () => Promise<void>;
   replay: (id: string) => Promise<PilotStartResult>;
+  /** Saved routines; a routine runs by starting the task `run <name>`. */
+  routines: () => Promise<PilotRoutine[]>;
+  /** Save what finished run `id` did; the host uses its own record of the steps, never the window's. */
+  saveRoutine: (id: string, name: string) => Promise<RoutinesChange>;
+  removeRoutine: (name: string) => Promise<RoutinesChange>;
   onEvent: (cb: (event: PilotHostEvent) => void) => () => void;
   onSummon: (cb: (summon: FlexPilotSummon) => void) => () => void;
   /** Close the bar (Esc, or after starting a task that takes the pointer). */

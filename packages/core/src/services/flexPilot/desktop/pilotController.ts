@@ -20,6 +20,8 @@ import { StructuredDecider, type DecisionModel } from '../decide/structuredDecid
 import type { PilotCommand } from '../grammar/types.js';
 import type { PilotMode } from '../modes.js';
 import { InstantPlanner } from '../planner/instantPlanner.js';
+import { RoutinePlanner } from '../planner/routinePlanner.js';
+import { RoutineRecording, parseRoutinePlan, type PilotRoutinePlan } from '../routines/pilotRoutines.js';
 import { ModelPlanner, type PlannerModel } from '../planner/modelPlanner.js';
 import { PlanRunner, type PlanEvent, type ExecuteResult } from '../planner/planRunner.js';
 import { TaskRunner, type StepDonePort, type TaskLimits, type TaskResult } from '../planner/taskRunner.js';
@@ -74,7 +76,14 @@ export type PilotHostEvent =
       remainingMs?: number;
     }
   | { type: 'confirm-ended'; id: string; how: ConfirmationEnd }
-  | { type: 'finished'; id: string; result: TaskResult; timing: RunTiming };
+  | {
+      type: 'finished';
+      id: string;
+      result: TaskResult;
+      timing: RunTiming;
+      /** The finished task as a routine the user may save; only for a task that was not itself a routine. */
+      routine?: PilotRoutinePlan;
+    };
 
 /** How long a run's actions took, per clock (content-free). */
 export type RunTiming = Record<DerivedClock, LatencySummary>;
@@ -158,6 +167,10 @@ interface Run {
   stopReason?: string;
   /** Words the user adds while it works. */
   steering: PilotSteering;
+  /** The saved routine this run replays, checked again when it started. */
+  routine?: PilotRoutinePlan;
+  /** The steps this run dispatched, offered as a routine when it finishes. */
+  recording?: RoutineRecording;
   pace: PilotPace;
 }
 
@@ -199,10 +212,15 @@ export class PilotController {
   }
 
   /** Start a run. Refused while one runs, for a bad request, or (in Drive) without consent. */
-  start(request: PilotStartRequest): PilotStartResult {
+  start(request: PilotStartRequest & { routine?: PilotRoutinePlan }): PilotStartResult {
     if (this.run) return { started: false, reason: `${PILOT_NAME} is already working; stop it first` };
     const problem = startRequestProblem(request);
     if (problem) return { started: false, reason: problem };
+    // A routine is the host's own (never the window's), and it is checked again here all the same.
+    const routine = request.routine === undefined ? undefined : parseRoutinePlan(request.routine);
+    if (routine === null || (routine && (routine.request !== request.task || routine.app !== (request.app?.trim() || null)))) {
+      return { started: false, reason: 'that routine cannot run' };
+    }
     const app = request.app?.trim() || null;
     if (app) {
       const decision = this.evaluateApp({ appName: app });
@@ -218,7 +236,13 @@ export class PilotController {
     const abort = new AbortController();
     const checking = this.deps.checker?.();
     const checker = checking?.vision ? deciderStepDone(new StructuredDecider(checking)) : undefined;
-    const run: Run = { id, owner, session, abort, model, checker, timings: new TimingLog(RUN_TIMING_LIMIT), steering: new PilotSteering(), pace: request.pace ?? DEFAULT_PILOT_PACE };
+    const run: Run = {
+      id, owner, session, abort, model, checker,
+      timings: new TimingLog(RUN_TIMING_LIMIT),
+      steering: new PilotSteering(),
+      pace: request.pace ?? DEFAULT_PILOT_PACE,
+      ...(routine ? { routine } : { recording: new RoutineRecording(request.task, app, request.mode) }),
+    };
     session.subscribe(() => this.deps.emit({ type: 'state', view: viewOf(run) }));
     this.run = run;
     run.done = this.execute(run, request.task, app);
@@ -324,7 +348,8 @@ export class PilotController {
     if (run.stopReason && result.status === 'stopped') result = { ...result, summary: run.stopReason };
     // Drawings go at once when the run was stopped; otherwise they stay a moment to be read.
     this.deps.overlay?.clear(result.status === 'stopped' ? 0 : OVERLAY_LINGER_MS);
-    this.deps.emit({ type: 'finished', id: run.id, result, timing: run.timings.summary() });
+    const candidate = run.recording?.candidate(result.status);
+    this.deps.emit({ type: 'finished', id: run.id, result, timing: run.timings.summary(), ...(candidate ? { routine: candidate } : {}) });
     return result;
   }
 
@@ -363,7 +388,7 @@ export class PilotController {
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay), guidance: deps.guidance?.(app) });
     const scene = new OverlayScene();
     deps.overlay?.clear(0);
-    const planner = new InstantPlanner({
+    const instant = new InstantPlanner({
       fallback: model,
       platform: deps.platform,
       app,
@@ -371,6 +396,8 @@ export class PilotController {
       lastScroll: () => this.lastScroll,
       now: this.now,
     });
+    // A saved routine replays its steps first and hands the rest to the planner.
+    const planner = run.routine ? new RoutinePlanner({ routine: run.routine, fallback: instant, size: pilotFrameView }) : instant;
     const clock = createSessionClock(deps.monotonicMs);
     // When each frame was seen, so the observation clock can count from it.
     const seenAt = new WeakMap<object, number>();
@@ -421,7 +448,7 @@ export class PilotController {
       confirm: this.broker.portFor(() => this.current(run), () => countdownMs(deps.countdownSeconds?.())),
       parser: (request) => planner.parserOptions(request),
       assessContext: (_command: PilotCommand, request) => ({ frame: request.frame, context: `Task: ${request.task}` }),
-      onEvent: (event) => this.report(event),
+      onEvent: (event) => this.report(run, event),
     });
     const tasks = new TaskRunner({
       session: run.session,
@@ -440,7 +467,8 @@ export class PilotController {
     return { tasks, screen };
   }
 
-  private report(event: PlanEvent): void {
+  private report(run: Run, event: PlanEvent): void {
+    if (event.type === 'command' && event.outcome === 'dispatched') run.recording?.acknowledge(event.command);
     if (event.type === 'rejected') return this.deps.emit({ type: 'line', line: event.raw, outcome: 'rejected', reason: event.reason });
     if (event.type === 'message') {
       if (event.command.verb === 'say') this.deps.emit({ type: 'said', text: event.command.args.text });

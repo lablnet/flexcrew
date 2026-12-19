@@ -47,5 +47,6 @@ export * from './planner/instantPlanner.js';
 export * from './history/runHistory.js';
 export * from './notes/pilotNotes.js';
 export * from './memory/pilotMemory.js';
+export * from './routines/pilotRoutines.js';
 export * from './models/pilotModelChoice.js';
 export * from './session/readiness.js';

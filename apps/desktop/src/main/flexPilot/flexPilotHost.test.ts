@@ -245,6 +245,62 @@ describe('the Flex Pilot host', () => {
     });
   });
 
+  describe('routines', () => {
+    const plan = { request: 'make a note', app: 'Notes', steps: [{ action: 'press' as const, role: 'AXButton', label: 'New Note' }] };
+    const routineHost = () => {
+      let stored: { name: string; plan: typeof plan; savedAt: number }[] = [];
+      const fake = fakeController();
+      const host = createFlexPilotHost(fake.controller as never, {
+        routines: { list: () => stored, write: (r) => { stored = [...r] as never; } },
+        candidate: (id) => (id === 'run-1' ? plan : null),
+        now: () => 7,
+      });
+      return { host, fake, stored: () => stored };
+    };
+
+    it('saves only the host\'s own record of a finished run, under a checked name', () => {
+      const { host, stored } = routineHost();
+      expect(host.saveRoutine('run-2', 'Note')).toEqual({ ok: false, reason: 'that task can no longer be saved as a routine' });
+      expect(host.saveRoutine({ steps: [] }, 'Note')).toEqual({ ok: false, reason: 'invalid request' });
+      expect(host.saveRoutine('run-1', '')).toEqual({ ok: false, reason: 'give the routine a name' });
+      expect(host.saveRoutine('run-1', 'New note')).toMatchObject({ ok: true });
+      expect(stored()).toEqual([{ name: 'New note', plan, savedAt: 7 }]);
+      expect(host.routines()).toEqual(stored());
+    });
+
+    it('runs "run <name>" as the routine, with its own request and app', async () => {
+      const { host, fake } = routineHost();
+      host.saveRoutine('run-1', 'New note');
+      await host.start({ task: 'run new note', mode: 'background', app: null });
+      expect(fake.calls).toEqual([['start', { task: 'make a note', mode: 'background', app: 'Notes', driveConsent: undefined, pace: undefined, routine: plan }]]);
+    });
+
+    it('refuses a routine in a mode that does not act, or in Take over aimed at another app', async () => {
+      const { host, fake } = routineHost();
+      host.saveRoutine('run-1', 'New note');
+      expect(await host.start({ task: 'run new note', mode: 'guide', app: null })).toEqual({ started: false, reason: 'a routine acts: choose In the background or Take over to run it' });
+      expect(await host.start({ task: 'run new note', mode: 'drive', app: 'Mail', driveConsent: true })).toEqual({ started: false, reason: 'aim the bar at Notes to run this routine in Take over' });
+      expect(fake.calls).toEqual([]);
+      await host.start({ task: 'run new note', mode: 'drive', app: 'notes', driveConsent: true });
+      expect(fake.calls).toHaveLength(1);
+    });
+
+    it('treats a name that is not saved, or no "run", as an ordinary task', async () => {
+      const { host, fake } = routineHost();
+      host.saveRoutine('run-1', 'New note');
+      await host.start({ task: 'run something else', mode: 'background', app: null });
+      await host.start({ task: 'new note', mode: 'background', app: null });
+      expect(fake.calls.map((c) => (c[1] as { routine?: unknown }).routine)).toEqual([undefined, undefined]);
+    });
+
+    it('removes a routine by name', () => {
+      const { host } = routineHost();
+      host.saveRoutine('run-1', 'New note');
+      expect(host.removeRoutine('other')).toEqual({ ok: false, reason: 'that routine is gone' });
+      expect(host.removeRoutine('NEW NOTE')).toEqual({ ok: true, routines: [] });
+    });
+  });
+
   it('decides readiness from what the probe found', async () => {
     const host = createFlexPilotHost(fakeController().controller as never, {
       probe: async () => ({ platform: 'darwin', privateMode: false, helper: true, permissions: { screenRecording: 'denied', accessibility: 'granted' }, model: { name: 'openai:gpt-5', vision: true } }),

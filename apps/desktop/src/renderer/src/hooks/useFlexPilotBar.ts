@@ -2,11 +2,12 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
+import type { PilotRoutine } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import type { FlexPilotBarApi, FlexPilotSummon } from '../../../shared/types/flexPilotBar.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
-import { isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { defaultRoutineName, routineRows, routineSteps, routineTask, isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { createPersistedFlag } from '../lib/persistedFlag.js';
 import { isMacPlatform } from '../lib/shortcuts/accelerator.js';
@@ -45,6 +46,13 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   }, [api]);
   useEffect(loadHistory, [loadHistory]);
 
+  // Saved routines: read when the bar starts and after each change.
+  const [routines, setRoutines] = useState<PilotRoutine[]>([]);
+  const loadRoutines = useCallback(() => {
+    void api.routines().then(setRoutines).catch(() => undefined);
+  }, [api]);
+  useEffect(loadRoutines, [loadRoutines]);
+
   useEffect(() => {
     void api.state().then((view) => { if (view) dispatch({ type: 'state', view }); }).catch(() => undefined);
     return api.onEvent((event: PilotHostEvent) => {
@@ -63,12 +71,14 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
 
   const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
 
-  const start = useCallback(async (spoken = false) => {
-    const problem = formProblem(form);
+  /** Start the form's task, or `task` in its place (a routine's `run <name>`) with the form's mode and app. */
+  const begin = useCallback(async (spoken: boolean, task?: string) => {
+    const asked = task === undefined ? form : { ...form, task };
+    const problem = formProblem(asked);
     if (problem) return setError(problem);
     setError(null);
     try {
-      const result = await api.start({ ...requestFromForm(form), ...(spoken ? { spoken: true } : {}) });
+      const result = await api.start({ ...requestFromForm(asked), ...(spoken ? { spoken: true } : {}) });
       if (!result.started) {
         // A refused spoken task leaves nothing to answer aloud.
         speakNext.current = false;
@@ -76,14 +86,46 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
         checkReadiness();
         return;
       }
-      change({ task: '' });
+      if (task === undefined) change({ task: '' });
       // Taking over needs the screen the bar would cover; the menu bar and the Crew still show the run.
-      if (closesOnStart(form)) void api.hide();
+      if (closesOnStart(asked)) void api.hide();
     } catch (e) {
       speakNext.current = false;
       setError(ipcErrorMessage(e, 'Flex Pilot could not start.'));
     }
   }, [api, form, change, checkReadiness]);
+  const start = useCallback((spoken = false) => begin(spoken), [begin]);
+  const runRoutine = useCallback((name: string) => begin(false, routineTask(name)), [begin]);
+
+  // Saving the finished run as a routine: the host saves its own record of the steps, by the run's id.
+  const offer = panel.routine;
+  const [routineName, setRoutineName] = useState('');
+  const [savedRun, setSavedRun] = useState<string | null>(null);
+  useEffect(() => {
+    if (offer) setRoutineName(defaultRoutineName(offer.request));
+  }, [offer]);
+  const saveRoutine = useCallback(async () => {
+    const id = panel.view?.id;
+    if (!id) return;
+    try {
+      const result = await api.saveRoutine(id, routineName);
+      if (!result.ok) return setError(result.reason);
+      setError(null);
+      setRoutines(result.routines);
+      setSavedRun(id);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The routine could not be saved.'));
+    }
+  }, [api, panel.view?.id, routineName]);
+  const removeRoutine = useCallback(async (name: string) => {
+    try {
+      const result = await api.removeRoutine(name);
+      if (!result.ok) return setError(result.reason);
+      setRoutines(result.routines);
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The routine could not be removed.'));
+    }
+  }, [api]);
 
   const stop = useCallback(async () => {
     try {
@@ -210,6 +252,8 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     panel, form, change, running, problem, error, status: statusLine(panel, problem), target: targetLabel(form), aimAtScreen: () => change({ app: '' }),
     start, stop, answer, hold, taskRef, dictation, muted, toggleMute, voiceKey, voiceHint: voiceSwitchHint(MAC), steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
+    routineOffer: offer && savedRun !== panel.view?.id ? { steps: routineSteps(offer) } : null, routineSaved: savedRun !== null && savedRun === panel.view?.id,
+    routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),
   };

@@ -4,6 +4,7 @@
  * planner's lines and what it says) is shown as plain text, never markup.
  */
 
+import { describeStep, ROUTINE_LIMITS, type PilotRoutine, type PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
 import { pilotPhaseLabel } from '@flexcrew/core/services/flexPilot/session/pilotPresence.js';
@@ -43,10 +44,12 @@ export interface FlexPilotPanel {
   result: TaskResult | null;
   /** How long the finished run's actions took. */
   timing: RunTiming | null;
+  /** The finished run as a routine the user may save, when it can be one. */
+  routine: PilotRoutinePlan | null;
   nextId: number;
 }
 
-export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, timing: null, nextId: 1 };
+export const EMPTY_PANEL: FlexPilotPanel = { view: null, log: [], questions: [], result: null, timing: null, routine: null, nextId: 1 };
 
 function withEntry(panel: FlexPilotPanel, entry: Omit<FlexPilotLogEntry, 'id'>): FlexPilotPanel {
   const log = [...panel.log, { ...entry, id: panel.nextId }].slice(-FLEX_PILOT_LOG_LIMIT);
@@ -80,7 +83,7 @@ export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): F
     case 'confirm-ended':
       return { ...panel, questions: panel.questions.filter((q) => q.id !== event.id) };
     case 'finished':
-      return { ...panel, result: event.result, timing: event.timing, questions: [] };
+      return { ...panel, result: event.result, timing: event.timing, routine: event.routine ?? null, questions: [] };
     default:
       return panel;
   }
@@ -337,4 +340,39 @@ export interface SpokenTaskState {
  */
 export function spokenTaskReady(state: SpokenTaskState): boolean {
   return state.heard && !state.listening && !state.transcribing && !state.running && state.problem === null;
+}
+
+/** The task that runs saved routine `name`. */
+export function routineTask(name: string): string {
+  return `run ${name}`;
+}
+
+/** A routine's steps in words, for the user to review before saving. */
+export function routineSteps(plan: PilotRoutinePlan): string[] {
+  return plan.steps.map((step) => describeStep(step, plan.request));
+}
+
+/** The name a routine is offered under: the start of its request, cut at a word. */
+export function defaultRoutineName(request: string): string {
+  const words = request.trim().split(/\s+/);
+  let name = '';
+  for (const word of words) {
+    const next = name ? `${name} ${word}` : word;
+    if (next.length > 40) break;
+    name = next;
+  }
+  return (name || request.trim()).slice(0, ROUTINE_LIMITS.nameChars);
+}
+
+export interface RoutineRow {
+  name: string;
+  detail: string;
+}
+
+/** Saved routines as the bar lists them. */
+export function routineRows(routines: readonly PilotRoutine[]): RoutineRow[] {
+  return routines.map((r) => {
+    const count = r.plan.steps.length;
+    return { name: r.name, detail: `${count} ${count === 1 ? 'step' : 'steps'} · ${r.plan.app ?? 'the whole screen'}` };
+  });
 }

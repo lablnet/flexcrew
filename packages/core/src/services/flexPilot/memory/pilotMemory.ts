@@ -12,6 +12,7 @@
  */
 
 import { looksLikeSecret } from '../../../utils/text/looksLikeSecret.js';
+import { mentionsCredential } from '../../../utils/text/mentionsCredential.js';
 import { plainLine } from '../../../utils/text/plainLine.js';
 
 export const MEMORY_LIMITS = {
@@ -43,9 +44,6 @@ export interface PilotMemoryContext {
   recentTasks: string[];
 }
 
-/** Words that mark text as being about a credential: such text is never kept at all. */
-const CREDENTIAL_WORDS = /\b(?:password|passcode|passphrase|pin code|api[ _-]?key|secret|token|2fa|one[- ]time code)s?\b/i;
-
 /** A word that looks like a key or token: long, only key characters, letters and digits mixed. */
 function looksLikeKeyWord(word: string): boolean {
   const core = word.replace(/^[^\w]+|[^\w]+$/g, '');
@@ -58,7 +56,7 @@ function looksLikeKeyWord(word: string): boolean {
  */
 export function memoryEntryText(text: unknown): string | null {
   if (typeof text !== 'string') return null;
-  if (CREDENTIAL_WORDS.test(text) || looksLikeSecret(text)) return null;
+  if (mentionsCredential(text) || looksLikeSecret(text)) return null;
   const words = plainLine(text, 4000).split(' ').filter((w) => w && !looksLikeKeyWord(w));
   const line = plainLine(words.join(' '), MEMORY_LIMITS.entryChars);
   return line || null;

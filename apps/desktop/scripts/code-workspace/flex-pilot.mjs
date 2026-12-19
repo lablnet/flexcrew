@@ -15,6 +15,12 @@ export default async function flexPilot(t) {
   const inBar = (js) => barWindow().webContents.executeJavaScript(js);
   const bar = (method, ...args) => inBar(`window.flexPilotBarApi.${method}(...${JSON.stringify(args)})`);
 
+  // A saved routine, written before the bar opens so the bar lists it (it reads routines when it starts).
+  writeFileSync(join(process.env.FLEXCREW_HOME, 'flex-pilot-routines.json'), JSON.stringify([
+    { name: 'New note', plan: { request: 'make a note', app: 'Notes', steps: [{ action: 'press', role: 'AXButton', label: 'New Note' }] }, savedAt: 1 },
+    { name: 'Tampered', plan: { request: 'x', app: null, steps: [{ action: 'click', x: 1, y: 1 }] }, savedAt: 2 },
+  ]));
+
   // The palette opens the bar: its own window, over the app.
   assert.ok(await runFromPalette('Flex Pilot: do a task', 'Flex Pilot'), 'The palette lists Flex Pilot');
   await waitFor(async () => !!barWindow()?.isVisible(), 'The Flex Pilot bar did not open');
@@ -42,6 +48,17 @@ export default async function flexPilot(t) {
   const readiness = await bar('readiness');
   assert.equal(readiness.ready, false);
   assert.match(readiness.items.find((item) => item.id === 'model')?.label ?? '', /cannot see the screen/);
+
+  // Routines: a tampered one is dropped; a routine runs only as "run <name>" in a mode that acts; the
+  // window can save only what the host itself recorded, and can remove one.
+  assert.deepEqual((await bar('routines')).map((r) => r.name), ['New note'], 'A routine that does not pass the checks is dropped');
+  await waitFor(async () => inBar(`!!document.querySelector('[aria-label="Run routine: New note"]')`), 'The bar lists the saved routine');
+  assert.deepEqual(await bar('start', { task: 'run new note', mode: 'guide', app: null }), { started: false, reason: 'a routine acts: choose In the background or Take over to run it' });
+  assert.match((await bar('start', { task: 'run new note', mode: 'background', app: null })).reason, /cannot see the screen/, 'A routine run goes through the same checks as any task');
+  assert.deepEqual(await bar('saveRoutine', 'some-run', 'Mine'), { ok: false, reason: 'that task can no longer be saved as a routine' });
+  await inBar(`document.querySelector('[aria-label="Remove routine: New note"]').click()`);
+  await waitFor(async () => inBar(`!document.querySelector('section[aria-label="Routines"]')`), 'A routine can be removed');
+  assert.deepEqual(await bar('routines'), []);
 
   // The bar itself: the microphone, what is missing, the task, the modes and Drive's consent.
   assert.equal(await inBar(`!!document.querySelector('[aria-label="Type while speaking"]')`), true, 'The task can be spoken');
@@ -207,5 +224,5 @@ export default async function flexPilot(t) {
   assert.deepEqual(await api('flexPilotMemory'), { tasks: [], preferences: [] });
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.body.innerText.includes('Your instructions and app notes')`), 'Settings did not close');
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

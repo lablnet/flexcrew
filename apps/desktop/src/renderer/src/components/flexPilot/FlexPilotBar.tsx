@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
+import { Bookmark, MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
 import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
@@ -149,9 +149,43 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             {panel.view?.task && <p className="m-0 whitespace-pre-wrap break-words text-xs font-medium">{panel.view.task}</p>}
             <p className="m-0 break-words text-[11px] text-white">{resultLine(panel.result)}</p>
             {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
+            {pilot.routineOffer && (
+              <form aria-label="Save as a routine" className="mt-1 flex flex-col gap-1.5 border-t border-white/[0.06] pt-2" onSubmit={(event) => { event.preventDefault(); void pilot.saveRoutine(); }}>
+                <p className="m-0 text-[11px] text-subtle">Save this as a routine to run it again by name. Its steps:</p>
+                <ol className="m-0 flex list-decimal flex-col gap-0.5 pl-4 text-[11px] text-white">
+                  {pilot.routineOffer.steps.map((step, index) => <li key={index} className="min-w-0 break-words">{step}</li>)}
+                </ol>
+                <div className="flex gap-1.5">
+                  <input aria-label="Routine name" value={pilot.routineName} onChange={(event) => pilot.setRoutineName(event.target.value)}
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand/50" />
+                  <button type="submit" disabled={!pilot.routineName.trim()} className={button}><Bookmark size={12} />Save routine</button>
+                </div>
+              </form>
+            )}
+            {pilot.routineSaved && <p role="status" className="m-0 text-[11px] text-subtle">Saved. Say or type "run {pilot.routineName.trim()}" to run it again.</p>}
             {pilot.canContinueInChat && (
               <button type="button" onClick={pilot.continueInChat} className={`${button} self-start`} title="Open a new chat with this task and what Flex Pilot did, ready to send"><MessageSquare size={12} />Continue in a chat</button>
             )}
+          </section>
+        )}
+
+        {!running && pilot.routines.length > 0 && (
+          <section aria-label="Routines" className="flex flex-col gap-1">
+            <h2 className={heading}>Routines</h2>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {pilot.routines.map((row) => (
+                <li key={row.name} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 hover:bg-white/[0.04]">
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 truncate text-xs" title={row.name}>{row.name}</p>
+                    <p className="m-0 truncate text-[10px] text-subtle" title={row.detail}>{row.detail}</p>
+                  </div>
+                  <button type="button" aria-label={`Run routine: ${row.name}`} title="Run it again with the mode chosen above" onClick={() => void pilot.runRoutine(row.name)}
+                    className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><Play size={12} /></button>
+                  <button type="button" aria-label={`Remove routine: ${row.name}`} title="Remove this routine" onClick={() => void pilot.removeRoutine(row.name)}
+                    className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><X size={12} /></button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

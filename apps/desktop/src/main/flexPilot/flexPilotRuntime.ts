@@ -8,6 +8,8 @@ import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHis
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { PilotMemoryFile } from '@flexcrew/core/services/flexPilot/desktop/pilotMemoryFile.js';
+import { PilotRoutinesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotRoutinesFile.js';
+import type { PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
 import { spokenRequestProblem } from '@flexcrew/core/services/flexPilot/session/spokenRequest.js';
 import { StructuredDecider } from '@flexcrew/core/services/flexPilot/decide/structuredDecider.js';
@@ -78,6 +80,9 @@ const pilotNotes = new PilotNotesFile();
 /** What Flex Pilot remembers of the user's recent tasks, while memory is on in Settings. */
 const pilotMemory = new PilotMemoryFile();
 const memoryOn = (): boolean => desktopSettings.store.read().preferences.flexPilotMemory === true;
+/** Saved routines, and the routine the last finished run offered (only it can be saved). */
+const pilotRoutines = new PilotRoutinesFile();
+let offered: { id: string; plan: PilotRoutinePlan } | null = null;
 
 /** The run as the Crew last heard of it. */
 let presence = EMPTY_PILOT_PRESENCE;
@@ -115,6 +120,7 @@ const controller = new PilotController({
     flexPilotBar.setProtected(now !== null);
     // A question is answered in the bar: it opens wherever the user is.
     if (event.type === 'confirm') void flexPilotBar.show();
+    if (event.type === 'finished') offered = event.routine ? { id: event.id, plan: event.routine } : null;
     const record = recorder.feed(event);
     if (record) {
       try {
@@ -162,6 +168,8 @@ export const flexPilot = createFlexPilotHost(controller, {
   notes: pilotNotes,
   memory: pilotMemory,
   memoryOn,
+  routines: pilotRoutines,
+  candidate: (id) => (offered?.id === id ? offered.plan : null),
   probe: probeReadiness,
   pace: () => desktopSettings.store.read().preferences.flexPilotPace,
   // A text question to Flex Pilot's own model; without a model the run is refused anyway.

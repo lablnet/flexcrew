@@ -362,6 +362,40 @@ describe('the Flex Pilot controller', () => {
     expect(drive.opened).toEqual([['app', 'Notes', { background: false }]]);
   });
 
+  it('offers a finished task as a routine, and never a task that was itself a routine', async () => {
+    const t = setup(['open "Notes"\n', 'done "ok"\n'], { opener: true });
+    t.controller.start({ task: 'show me my notes', mode: 'background', app: null });
+    await t.finished();
+    const finished = t.events.find((e) => e.type === 'finished');
+    expect(finished?.type === 'finished' && finished.routine).toEqual({ request: 'show me my notes', app: null, steps: [{ action: 'open', label: 'Notes' }] });
+
+    const replay = setup([], { opener: true });
+    const routine = { request: 'open my notes', app: null, steps: [{ action: 'open' as const, label: 'Notes' }] };
+    expect(replay.controller.start({ task: 'open my notes', mode: 'background', app: null, routine })).toMatchObject({ started: true });
+    expect(await replay.finished()).toMatchObject({ status: 'done', summary: 'open my notes' });
+    // The routine ran without asking the model, through the same app policy and opener.
+    expect(replay.texts).toEqual([]);
+    expect(replay.opened).toEqual([['app', 'Notes', { background: true }]]);
+    const replayed = replay.events.find((e) => e.type === 'finished');
+    expect(replayed?.type === 'finished' && replayed.routine).toBeUndefined();
+  });
+
+  it('refuses a routine that does not match the task or does not pass the checks', () => {
+    const t = setup([]);
+    const routine = { request: 'open my notes', app: null, steps: [{ action: 'open' as const, label: 'Notes' }] };
+    expect(t.controller.start({ task: 'something else', mode: 'background', routine })).toEqual({ started: false, reason: 'that routine cannot run' });
+    expect(t.controller.start({ task: 'open my notes', mode: 'background', routine: { ...routine, steps: [{ action: 'open', label: '/etc' }] } })).toEqual({ started: false, reason: 'that routine cannot run' });
+  });
+
+  it('hands a routine step it cannot find to the planner, saying so', async () => {
+    const t = setup(['done "finished by the planner"\n']);
+    const routine = { request: 'make a note', app: 'Notes', steps: [{ action: 'press' as const, role: 'AXButton', label: 'New Note' }] };
+    t.controller.start({ task: 'make a note', mode: 'background', app: 'Notes', routine });
+    expect(await t.finished()).toMatchObject({ status: 'done', summary: 'finished by the planner' });
+    expect(t.texts[0]).toContain('Saved routine: 0 of 1 steps ran');
+    expect(t.acts).toEqual([]);
+  });
+
   it('checks a claimed done on the screen with the checking model, and continues when it is not', async () => {
     const t = setup(['click 400 300\ndone "saved"\n', 'click 410 300\ndone "saved"\n'], { doneScores: [0.1, 0.2, 0.95] });
     t.controller.start({ task: 'save the note', mode: 'background', app: 'Notes' });

@@ -134,7 +134,8 @@ export function useComposerDictation({
     onDismissError: speech.clearError,
   };
 
-  return { listening, finish, button, strip, start: speech.start };
+  /** `cancel` stops listening at once and drops what was not transcribed yet (nothing more is sent). */
+  return { listening, finish, button, strip, start: speech.start, cancel: speech.abort };
 }
 
 export type ComposerDictation = ReturnType<typeof useComposerDictation>;

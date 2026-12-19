@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steering.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
@@ -6,11 +6,16 @@ import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/r
 import type { FlexPilotBarApi, FlexPilotSummon } from '../../../shared/types/flexPilotBar.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
-import { answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
+import { createPersistedFlag } from '../lib/persistedFlag.js';
+import { isMacPlatform } from '../lib/shortcuts/accelerator.js';
 
 /** How long the bar has to show before a summon opens the microphone. */
 const SUMMON_LISTEN_DELAY_MS = 250;
+/** The bar's microphone mute, kept between openings: muted, the bar never listens. */
+const micMuted = createPersistedFlag('flexcrew.flexPilot.micMuted.v1', false);
+const MAC = isMacPlatform();
 
 /**
  * The Flex Pilot bar: the run the host reports, the task for the next one, and the actions. The
@@ -148,12 +153,13 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   const taskRef = useRef<HTMLTextAreaElement>(null);
   const running = isRunning(panel);
   const setTask = useCallback((task: string) => change({ task }), [change]);
-  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, oneRequest: true, disabled: running });
+  const muted = useSyncExternalStore(micMuted.subscribe, micMuted.get);
+  const dictation = useComposerDictation({ fieldRef: taskRef, value: form.task, setValue: setTask, pushToTalk: false, oneRequest: true, disabled: running || muted });
 
   // Opened from another app: aim at it and, from the shortcut, listen. A running task is left alone.
   const startListening = useRef<() => void>(() => undefined);
   startListening.current = () => {
-    if (!running && !dictation.listening) void dictation.start();
+    if (voiceSwitch({ listening: dictation.listening, muted, running }) === 'start') void dictation.start();
   };
   useEffect(() => api.onSummon((summon: FlexPilotSummon) => {
     setError(null);
@@ -167,6 +173,31 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   useEffect(() => {
     if (dictation.listening) heard.current = true;
   }, [dictation.listening]);
+  // Muting stops the microphone at once and drops what was not transcribed yet; nothing starts.
+  const toggleMute = useCallback(() => {
+    const next = !micMuted.get();
+    if (next && dictation.listening) {
+      heard.current = false;
+      dictation.cancel();
+    }
+    micMuted.set(next);
+  }, [dictation]);
+
+  // ⌘D (Ctrl+D): talking goes back to typing with the words so far kept and nothing started, or
+  // typing starts listening.
+  const switchVoice = useCallback(() => {
+    const action = voiceSwitch({ listening: dictation.listening, muted: micMuted.get(), running });
+    if (action === 'stop') {
+      heard.current = false;
+      void dictation.finish().then(() => taskRef.current?.focus());
+    } else if (action === 'start') void dictation.start();
+  }, [dictation, running]);
+  const voiceKey = useCallback((event: KeyboardEvent) => {
+    if (!isVoiceSwitchKey(event, MAC)) return;
+    event.preventDefault();
+    switchVoice();
+  }, [switchVoice]);
+
   const problem = formProblem(form);
   useEffect(() => {
     if (!spokenTaskReady({ heard: heard.current, listening: dictation.listening, transcribing: dictation.strip.transcribing, running, problem })) return;
@@ -177,7 +208,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
 
   return {
     panel, form, change, running, problem, error, status: statusLine(panel, problem), target: targetLabel(form), aimAtScreen: () => change({ app: '' }),
-    start, stop, answer, hold, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel),
+    start, stop, answer, hold, taskRef, dictation, muted, toggleMute, voiceKey, voiceHint: voiceSwitchHint(MAC), steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),

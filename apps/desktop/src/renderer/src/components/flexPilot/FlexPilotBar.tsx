@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { MessageSquare, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
+import { MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
 import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
@@ -29,7 +29,7 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
   const dot = waiting || pilot.problems.length > 0 ? 'bg-amber-400' : running ? 'bg-brand' : 'bg-emerald-400';
   return (
     <div ref={root} aria-label="Flex Pilot" className="flex max-h-screen flex-col overflow-hidden rounded-xl border border-white/10 bg-surface-sidebar text-white shadow-2xl"
-      onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) pilot.hide(); }}>
+      onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) pilot.hide(); else pilot.voiceKey(event); }}>
       <header className="app-drag flex shrink-0 items-center gap-2 px-3.5 pb-2 pt-3">
         <MousePointer2 size={15} className="shrink-0 text-brand-lighter" />
         <h1 className="m-0 text-sm font-semibold">Flex Pilot</h1>
@@ -90,6 +90,8 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             <DictationStatusStrip {...pilot.dictation.strip} />
             <div className="flex items-start gap-1.5 rounded-lg border border-white/10 bg-surface-input px-1.5 py-1 focus-within:border-brand/50">
               <VoiceInputButton {...pilot.dictation.button} />
+              <button type="button" aria-pressed={pilot.muted} aria-label={pilot.muted ? 'Unmute the microphone' : 'Mute the microphone'} title={pilot.muted ? 'Microphone muted: Flex Pilot does not listen' : 'Mute the microphone'} onClick={pilot.toggleMute}
+                className={`mt-0.5 grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent hover:bg-white/[0.08] ${pilot.muted ? 'text-amber-300' : 'text-subtle hover:text-white'}`}><MicOff size={13} /></button>
               <textarea ref={pilot.taskRef} aria-label="What should Flex Pilot do?" placeholder="Ask Flex Pilot to do something" value={form.task} rows={2} autoFocus
                 onChange={(event) => change({ task: event.target.value })}
                 onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void pilot.start(); } }}
@@ -98,7 +100,7 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             <div className="flex min-w-0 items-center gap-2 text-[11px] text-subtle">
               <span className="min-w-0 truncate" title={pilot.target}>In: <span className="text-white">{pilot.target}</span></span>
               {form.app.trim() && <button type="button" aria-label="Work on the whole screen instead" onClick={pilot.aimAtScreen} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-subtle hover:text-white"><X size={11} /></button>}
-              <span className="ml-auto shrink-0">Enter to start · Esc to close</span>
+              <span className="ml-auto min-w-0 truncate" title={`${pilot.voiceHint} · Enter to start · Esc to close`}>{pilot.muted ? 'Microphone muted' : pilot.voiceHint} · Enter to start · Esc to close</span>
             </div>
             <div role="radiogroup" aria-label="How Flex Pilot may act" className="grid grid-cols-4 gap-0.5 rounded-lg bg-black/20 p-0.5">
               {MODE_CHOICES.map((choice) => (

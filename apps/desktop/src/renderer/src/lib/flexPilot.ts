@@ -101,6 +101,27 @@ export function answerProblem(outcome: string): string | null {
   return null;
 }
 
+/** The bar's switch between talking and typing: ⌘D on macOS, Ctrl+D elsewhere, nothing else held. */
+export function isVoiceSwitchKey(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac: boolean): boolean {
+  const mod = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  return mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd';
+}
+
+/** How the switch key and the mute button are named in the bar. */
+export function voiceSwitchHint(mac: boolean): string {
+  return mac ? '⌘D talk or type' : 'Ctrl+D talk or type';
+}
+
+/**
+ * What the switch does now: listening goes back to typing (the words so far are kept, nothing
+ * starts); typing starts listening, unless the microphone is muted or a task is running.
+ */
+export function voiceSwitch(state: { listening: boolean; muted: boolean; running: boolean }): 'start' | 'stop' | 'none' {
+  if (state.listening) return 'stop';
+  if (state.muted || state.running) return 'none';
+  return 'start';
+}
+
 /** Whether a run is going on (the form is locked and Stop is offered). */
 export function isRunning(panel: FlexPilotPanel): boolean {
   return panel.view !== null && panel.result === null;

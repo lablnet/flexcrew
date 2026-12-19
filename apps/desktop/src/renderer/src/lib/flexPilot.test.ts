@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
 import {
+  isVoiceSwitchKey,
+  voiceSwitch,
+  voiceSwitchHint,
   answerProblem,
   countdownLeft,
   canSteer,
@@ -241,5 +244,30 @@ describe('a spoken task', () => {
     const long = lineReason('failed', 'x'.repeat(500))!;
     expect(long).toHaveLength(200);
     expect(long.endsWith('…')).toBe(true);
+  });
+});
+
+describe('switching between talking and typing', () => {
+  const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+
+  it('is ⌘D on macOS and Ctrl+D elsewhere, with nothing else held', () => {
+    expect(isVoiceSwitchKey(key('d', { metaKey: true }), true)).toBe(true);
+    expect(isVoiceSwitchKey(key('D', { metaKey: true }), true)).toBe(true);
+    expect(isVoiceSwitchKey(key('d', { ctrlKey: true }), true)).toBe(false);
+    // ⇧⌘D opens Changes in the app window: never the switch.
+    expect(isVoiceSwitchKey(key('d', { metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isVoiceSwitchKey(key('d', { ctrlKey: true }), false)).toBe(true);
+    expect(isVoiceSwitchKey(key('d', { ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(isVoiceSwitchKey(key('e', { metaKey: true }), true)).toBe(false);
+    expect(voiceSwitchHint(true)).toBe('⌘D talk or type');
+    expect(voiceSwitchHint(false)).toBe('Ctrl+D talk or type');
+  });
+
+  it('stops listening to type, and starts only when the microphone may listen', () => {
+    expect(voiceSwitch({ listening: true, muted: false, running: false })).toBe('stop');
+    expect(voiceSwitch({ listening: true, muted: true, running: false })).toBe('stop');
+    expect(voiceSwitch({ listening: false, muted: false, running: false })).toBe('start');
+    expect(voiceSwitch({ listening: false, muted: true, running: false })).toBe('none');
+    expect(voiceSwitch({ listening: false, muted: false, running: true })).toBe('none');
   });
 });

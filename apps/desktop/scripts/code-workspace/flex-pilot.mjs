@@ -46,6 +46,19 @@ export default async function flexPilot(t) {
   // The bar itself: the microphone, what is missing, the task, the modes and Drive's consent.
   assert.equal(await inBar(`!!document.querySelector('[aria-label="Type while speaking"]')`), true, 'The task can be spoken');
   assert.equal(await inBar(`!!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), true, 'The bar says what is missing');
+
+  // The microphone mute: muted, neither ⌘D nor the shortcut's summon opens the microphone.
+  const muteButton = `document.querySelector('[aria-label="Mute the microphone"], [aria-label="Unmute the microphone"]')`;
+  await inBar(`${muteButton}.click()`);
+  await waitFor(async () => inBar(`${muteButton}.getAttribute('aria-pressed') === 'true' && document.body.innerText.includes('Microphone muted')`), 'The mute button mutes the microphone');
+  assert.equal(await inBar(`document.querySelector('[aria-label="Type while speaking"]').disabled`), true, 'A muted microphone cannot be started');
+  const mac = process.platform === 'darwin';
+  await inBar(`document.querySelector('[aria-label="Flex Pilot"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: ${mac}, ctrlKey: ${!mac}, bubbles: true }))`);
+  barWindow().webContents.send('flex-pilot:summon', { app: null, listen: true });
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await inBar(`!!document.querySelector('[aria-label="Stop dictation"]')`), false, 'Muted, nothing starts listening');
+  await inBar(`${muteButton}.click()`);
+  await waitFor(async () => inBar(`${muteButton}.getAttribute('aria-pressed') === 'false' && document.body.innerText.includes('talk or type')`), 'Unmuting shows the talk or type switch again');
   const startDisabled = () => inBar(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Start')?.disabled ?? null`);
   assert.equal(await startDisabled(), true, 'Start waits for a task');
   await inBar(`(() => { const el = document.querySelector('[aria-label="What should Flex Pilot do?"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(el, 'Open the File menu'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);

@@ -1,5 +1,5 @@
 import { type GitRemote } from '../gitHost.js';
-import { jsonParserFor, assertSafeBranch } from './adapterUtils.js';
+import { jsonParserFor, assertPullRequestNumber, assertSafeBranch } from './adapterUtils.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 import { createCurlCaller } from './curlApi.js';
 
@@ -47,6 +47,11 @@ export function createBitbucketServerAdapter(run: CliRunner, remote: Pick<GitRem
         query: { at: `refs/heads/${branch}`, direction: 'OUTGOING', state: 'ALL', order: 'NEWEST', limit: '1' },
       }, 'Could not look up the pull request'), 'pull requests') as { values?: unknown[] };
       return page.values?.length ? pullRequest(page.values[0]) : null;
+    },
+
+    async getPullRequest(cwd, number) {
+      assertPullRequestNumber(number);
+      return pullRequest(parse(await call(cwd, { url: `${repo}/pull-requests/${number}` }, 'Could not look up the pull request'), 'a pull request'));
     },
 
     async createPullRequest(cwd, draft) {

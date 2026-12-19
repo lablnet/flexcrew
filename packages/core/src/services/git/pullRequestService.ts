@@ -43,13 +43,19 @@ async function gitText(run: CliRunner, cwd: string, args: readonly string[]): Pr
   return result.code === 0 ? result.stdout.trim() : null;
 }
 
-/** Remote, current branch and the branch pull requests go into. Throws `GitHostError` in words for the user. */
-export async function repositoryInfo(cwd: string, deps: Pick<PullRequestDeps, 'run' | 'knownHosts'>): Promise<RepositoryInfo> {
+/** The repository's "origin" remote, whatever is checked out. Throws `GitHostError` in words for the user. */
+export async function originRemote(cwd: string, deps: Pick<PullRequestDeps, 'run' | 'knownHosts'>): Promise<GitRemote> {
   if ((await gitText(deps.run, cwd, ['rev-parse', '--is-inside-work-tree'])) !== 'true') throw new GitHostError('This folder is not a Git repository.');
   const url = await gitText(deps.run, cwd, ['remote', 'get-url', 'origin']);
   if (!url) throw new GitHostError('This repository has no remote named "origin" to push to.');
   const remote = detectGitHost(url, typeof deps.knownHosts === 'function' ? deps.knownHosts() : deps.knownHosts);
   if (!remote) throw new GitHostError('FlexCrew does not understand the address of the "origin" remote.');
+  return remote;
+}
+
+/** Remote, current branch and the branch pull requests go into. Throws `GitHostError` in words for the user. */
+export async function repositoryInfo(cwd: string, deps: Pick<PullRequestDeps, 'run' | 'knownHosts'>): Promise<RepositoryInfo> {
+  const remote = await originRemote(cwd, deps);
   const branch = await gitText(deps.run, cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   if (!branch) throw new GitHostError('No branch is checked out. Create a branch for your changes first.');
   if (!isSafeBranchName(branch)) throw new GitHostError('The branch name has characters FlexCrew cannot pass on safely.');
@@ -158,4 +164,54 @@ export async function pullRequestEvidence(cwd: string, deps: PullRequestDeps): P
   }
   const comments = adapter.capabilities.reviewComments ? await adapter.listReviewComments(cwd, pullRequest) : [];
   return { pullRequest, failing, comments };
+}
+
+/** The repository's adapter when its host's tool is ready to use; throws `GitHostError` in words for the user otherwise. */
+async function readyAdapter(cwd: string, deps: PullRequestDeps): Promise<{ remote: GitRemote; adapter: GitHostPort }> {
+  const remote = await originRemote(cwd, deps);
+  const adapter = deps.adapter(remote.kind, remote);
+  if (!adapter) throw new GitHostError('FlexCrew cannot read pull requests on this host.');
+  const availability = await adapter.availability(cwd);
+  if (!availability.ok) throw new GitHostError(availability.reason);
+  return { remote, adapter };
+}
+
+/**
+ * One pull request of the repository in `cwd` by its number, whatever branch is checked out.
+ * Null when the host has none with that number or its adapter cannot look one up by number.
+ * Throws `GitHostError` when the host cannot be asked.
+ */
+export async function pullRequestByNumber(cwd: string, number: number, deps: PullRequestDeps): Promise<{ remote: GitRemote; pullRequest: PullRequest | null }> {
+  const { remote, adapter } = await readyAdapter(cwd, deps);
+  return { remote, pullRequest: adapter.getPullRequest ? await adapter.getPullRequest(cwd, number) : null };
+}
+
+export interface PullRequestFeedback {
+  pullRequest: PullRequest;
+  checks: CheckRun[];
+  /** Failing checks with the end of their logs (the first few). */
+  failing: Array<{ check: CheckRun; log: string }>;
+  comments: Awaited<ReturnType<GitHostPort['listReviewComments']>>;
+  /** What this host cannot report (no checks, no review comments, …). */
+  unavailable: string[];
+}
+
+/**
+ * Checks, the end of failed logs and review comments of one pull request of the repository in
+ * `cwd`, in any state. Read only. Throws `GitHostError` in words for the user.
+ */
+export async function pullRequestFeedback(cwd: string, number: number, deps: PullRequestDeps): Promise<PullRequestFeedback> {
+  const { adapter } = await readyAdapter(cwd, deps);
+  if (!adapter.getPullRequest) throw new GitHostError('FlexCrew cannot look up a pull request by number on this host.');
+  const pullRequest = await adapter.getPullRequest(cwd, number);
+  if (!pullRequest) throw new GitHostError(`There is no pull request #${number} in this repository.`);
+  const unavailable: string[] = [];
+  const checks = adapter.capabilities.checks ? await adapter.getChecks(cwd, pullRequest) : (unavailable.push('checks'), []);
+  const failing: PullRequestFeedback['failing'] = [];
+  for (const check of checks.filter(entry => entry.state === 'failing').slice(0, 3)) {
+    failing.push({ check, log: adapter.capabilities.failedLog ? await adapter.getFailedLog(cwd, check) : '' });
+  }
+  if (!adapter.capabilities.failedLog && failing.length) unavailable.push('failed logs');
+  const comments = adapter.capabilities.reviewComments ? await adapter.listReviewComments(cwd, pullRequest) : (unavailable.push('review comments'), []);
+  return { pullRequest, checks, failing, comments, unavailable };
 }

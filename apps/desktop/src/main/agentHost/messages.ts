@@ -189,6 +189,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
       out.push({
         id: m.id ?? fallbackId,
         role: 'user',
+        // Text only: a message with pictures stores them as content blocks, shown through `attachments`.
         content: humanText,
         kind: 'text',
         timestamp,

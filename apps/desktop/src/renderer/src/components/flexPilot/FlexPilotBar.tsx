@@ -149,6 +149,7 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             {panel.view?.task && <p className="m-0 whitespace-pre-wrap break-words text-xs font-medium">{panel.view.task}</p>}
             <p className="m-0 break-words text-[11px] text-white">{resultLine(panel.result)}</p>
             {timing && <p className="m-0 break-words text-[11px] text-subtle">{timing}</p>}
+            {pilot.taskCost && <p className="m-0 break-words text-[11px] text-subtle">{pilot.taskCost}</p>}
             {pilot.routineOffer && (
               <form aria-label="Save as a routine" className="mt-1 flex flex-col gap-1.5 border-t border-white/[0.06] pt-2" onSubmit={(event) => { event.preventDefault(); void pilot.saveRoutine(); }}>
                 <p className="m-0 text-[11px] text-subtle">Save this as a routine to run it again by name. Its steps:</p>
@@ -215,7 +216,8 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
 
       <footer className="flex shrink-0 items-center gap-3 border-t border-white/[0.06] px-3.5 py-2">
         <button type="button" onClick={pilot.openSettings} className={link}>Settings</button>
-        <span className="ml-auto truncate text-[10px] text-subtle">Asks before anything risky · Stop anytime</span>
+        {pilot.usage && <span aria-label="Spent today" className="shrink-0 text-[10px] text-subtle" title="Estimated spend today in all of FlexCrew; today's limit applies to it">{pilot.usage}</span>}
+        <span className="ml-auto min-w-0 truncate text-[10px] text-subtle" title="Asks before anything risky · Stop anytime">Asks before anything risky · Stop anytime</span>
       </footer>
     </div>
   );

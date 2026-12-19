@@ -33,6 +33,8 @@ import {
   routineRows,
   routineSteps,
   routineTask,
+  taskCostLine,
+  usageLine,
 } from './flexPilot.js';
 
 const timing = (count: number, p50: number, max: number) => {
@@ -295,5 +297,20 @@ describe('routines in the bar', () => {
       { name: 'Screen', detail: '1 step · the whole screen' },
     ]);
     expect(routineTask('Find')).toBe('run Find');
+  });
+});
+
+describe('what Flex Pilot spent', () => {
+  it('shows today against the daily limit when one is set', () => {
+    expect(usageLine(null)).toBeNull();
+    expect(usageLine({ todayUsd: 0.4234, dailyLimitUsd: 5, lastTask: null })).toBe('Today $0.42 of $5.00');
+    expect(usageLine({ todayUsd: 1, dailyLimitUsd: null, lastTask: null })).toBe('Today $1.00');
+  });
+
+  it('shows what the shown task cost, and nothing for another one', () => {
+    const usage = { todayUsd: 1, dailyLimitUsd: null, lastTask: { id: 'r1', usd: 0.031 } };
+    expect(taskCostLine(usage, 'r1')).toBe('This task cost about $0.03.');
+    expect(taskCostLine(usage, 'r2')).toBeNull();
+    expect(taskCostLine(null, 'r1')).toBeNull();
   });
 });

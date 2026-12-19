@@ -64,6 +64,10 @@ export default async function flexPilot(t) {
   await waitFor(async () => inBar(`!document.querySelector('section[aria-label="Routines"]')`), 'A routine can be removed');
   assert.deepEqual(await bar('routines'), []);
 
+  // What Flex Pilot spent: today's total in the footer (the fixture spends nothing here).
+  assert.deepEqual(await bar('usage'), { todayUsd: (await bar('usage')).todayUsd, dailyLimitUsd: null, lastTask: null });
+  await waitFor(async () => inBar(`/^Today \\$\\d+\\.\\d\\d$/.test(document.querySelector('[aria-label="Spent today"]')?.textContent ?? '')`), 'The bar shows what was spent today');
+
   // The bar itself: the microphone, what is missing, the task, the modes and Drive's consent.
   assert.equal(await inBar(`!!document.querySelector('[aria-label="Type while speaking"]')`), true, 'The task can be spoken');
   assert.equal(await inBar(`!!document.querySelector('[aria-label="Before Flex Pilot can work"]')`), true, 'The bar says what is missing');

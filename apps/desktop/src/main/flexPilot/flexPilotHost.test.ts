@@ -338,6 +338,12 @@ describe('the Flex Pilot host', () => {
     });
   });
 
+  it('reports what Flex Pilot spent, or nothing without a source', () => {
+    const usage = { todayUsd: 0.5, dailyLimitUsd: 5, lastTask: { id: 'run-1', usd: 0.1 } };
+    expect(createFlexPilotHost(fakeController().controller as never, { usage: () => usage }).usage()).toEqual(usage);
+    expect(createFlexPilotHost(fakeController().controller as never).usage()).toEqual({ todayUsd: 0, dailyLimitUsd: null, lastTask: null });
+  });
+
   it('shows and deletes the record of flagged steps', () => {
     let steps = [{ at: 1, app: 'Mail', line: 'press #3', reason: 'sends', outcome: 'allowed' as const }];
     const host = createFlexPilotHost(fakeController().controller as never, { flagged: { list: () => steps, clear: () => void (steps = []) } });

@@ -60,6 +60,7 @@ export const FLEX_PILOT_BAR_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'flex-pilot:history',
   'flex-pilot:history-clear',
   'flex-pilot:replay',
+  'flex-pilot:usage',
   'flex-pilot:routines',
   'flex-pilot:routine-save',
   'flex-pilot:routine-remove',

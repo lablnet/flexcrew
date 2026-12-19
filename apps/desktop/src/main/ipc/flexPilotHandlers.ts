@@ -7,7 +7,7 @@ import { parseHandoffPrompt } from '../../shared/flexPilotHandoff.js';
 export interface FlexPilotBarPort {
   show(): Promise<void>;
   hide(): void;
-  resize(height: unknown): void;
+  resize(height: unknown, zoom?: unknown): void;
   /** Bring the app window forward and ask it to do something for the bar. */
   toWindow(request: FlexPilotWindowRequest): void;
 }
@@ -32,6 +32,7 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:history', () => pilot.history());
   handle('flex-pilot:history-clear', () => pilot.clearHistory());
   handle('flex-pilot:replay', (_event, id: unknown) => pilot.replay(id));
+  handle('flex-pilot:usage', () => pilot.usage());
   handle('flex-pilot:routines', () => pilot.routines());
   handle('flex-pilot:routine-save', (_event, id: unknown, name: unknown) => pilot.saveRoutine(id, name));
   handle('flex-pilot:routine-remove', (_event, name: unknown) => pilot.removeRoutine(name));
@@ -44,7 +45,7 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   // The bar (and the app window, for show-bar): the bar itself, and requests to the app window.
   handle('flex-pilot:show-bar', () => bar.show());
   handle('flex-pilot-bar:hide', () => bar.hide());
-  handle('flex-pilot-bar:resize', (_event, height: unknown) => bar.resize(height));
+  handle('flex-pilot-bar:resize', (_event, height: unknown, zoom: unknown) => bar.resize(height, zoom));
   handle('flex-pilot-bar:open-settings', () => bar.toWindow({ action: 'open-settings' }));
   handle('flex-pilot-bar:continue-in-chat', (_event, prompt: unknown) => {
     const text = parseHandoffPrompt(prompt);

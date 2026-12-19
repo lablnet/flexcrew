@@ -26,6 +26,8 @@ export interface FlexPilotBarDeps {
 export class FlexPilotBar {
   private win: BrowserWindow | null = null;
   private ready: Promise<void> | null = null;
+  /** The zoom the page last measured its height at; null: ask the window. */
+  private pageZoom: number | null = null;
   /** The icon the bar hangs from, kept so a resize keeps it in place. */
   private anchor: Rect | null = null;
   private contentHeight: number = BAR_SIZE.minHeight;
@@ -64,9 +66,12 @@ export class FlexPilotBar {
   }
 
   /** The page's content height changed: the window follows, inside the display. */
-  resize(height: unknown): void {
+  resize(height: unknown, zoom?: unknown): void {
     if (typeof height !== 'number' || !Number.isFinite(height)) return;
     this.contentHeight = height;
+    // The zoom the page measured at; the layout keeps it within sane limits. Without one the
+    // window's own zoom factor is used.
+    this.pageZoom = typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0 ? zoom : null;
     this.place();
   }
 
@@ -92,7 +97,7 @@ export class FlexPilotBar {
     const point = this.anchor ? { x: this.anchor.x, y: this.anchor.y } : screen.getCursorScreenPoint();
     const workArea = screen.getDisplayNearestPoint(point).workArea;
     // The page's zoom is shared with the app window (same origin): the window follows it.
-    win.setBounds(barBounds(workArea, this.contentHeight, this.anchor, win.webContents.getZoomFactor()));
+    win.setBounds(barBounds(workArea, this.contentHeight, this.anchor, this.pageZoom ?? win.webContents.getZoomFactor()));
   }
 
   private window(): BrowserWindow {

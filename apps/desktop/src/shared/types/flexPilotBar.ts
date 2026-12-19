@@ -11,6 +11,15 @@ export interface FlexPilotSummon {
   listen: boolean;
 }
 
+/** What Flex Pilot has spent, in estimated dollars, as the bar shows it. */
+export interface FlexPilotUsage {
+  /** Today's total for all of FlexCrew, which today's limit applies to. */
+  todayUsd: number;
+  dailyLimitUsd: number | null;
+  /** What the last finished task cost. */
+  lastTask: { id: string; usd: number } | null;
+}
+
 /** What the bar asks the app window to do for it (`flex-pilot:to-window`). */
 export type FlexPilotWindowRequest = { action: 'open-settings' } | { action: 'continue-in-chat'; prompt: string };
 
@@ -33,6 +42,7 @@ export interface FlexPilotBarApi {
   history: () => Promise<PilotRunRecord[]>;
   clearHistory: () => Promise<void>;
   replay: (id: string) => Promise<PilotStartResult>;
+  usage: () => Promise<FlexPilotUsage>;
   /** Saved routines; a routine runs by starting the task `run <name>`. */
   routines: () => Promise<PilotRoutine[]>;
   /** Save what finished run `id` did; the host uses its own record of the steps, never the window's. */
@@ -43,7 +53,7 @@ export interface FlexPilotBarApi {
   /** Close the bar (Esc, or after starting a task that takes the pointer). */
   hide: () => Promise<void>;
   /** The bar's content height, so the window fits it. */
-  resize: (height: number) => Promise<void>;
+  resize: (height: number, zoom?: number) => Promise<void>;
   openSettings: () => Promise<void>;
   /** A new chat with `prompt` in its box, not sent. */
   continueInChat: (prompt: string) => Promise<void>;

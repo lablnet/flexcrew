@@ -4,10 +4,10 @@ import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steer
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import type { PilotRoutine } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
-import type { FlexPilotBarApi, FlexPilotSummon } from '../../../shared/types/flexPilotBar.js';
+import type { FlexPilotBarApi, FlexPilotSummon, FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
-import { defaultRoutineName, routineRows, routineSteps, routineTask, isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { taskCostLine, usageLine, defaultRoutineName, routineRows, routineSteps, routineTask, isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { createPersistedFlag } from '../lib/persistedFlag.js';
 import { isMacPlatform } from '../lib/shortcuts/accelerator.js';
@@ -46,6 +46,13 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   }, [api]);
   useEffect(loadHistory, [loadHistory]);
 
+  // What Flex Pilot spent: read when the bar starts and again when a run ends.
+  const [usage, setUsage] = useState<FlexPilotUsage | null>(null);
+  const loadUsage = useCallback(() => {
+    void api.usage().then(setUsage).catch(() => undefined);
+  }, [api]);
+  useEffect(loadUsage, [loadUsage]);
+
   // Saved routines: read when the bar starts and after each change.
   const [routines, setRoutines] = useState<PilotRoutine[]>([]);
   const loadRoutines = useCallback(() => {
@@ -65,9 +72,12 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
       const spoken = spokenRun.current !== null ? spokenUpdate(event) : null;
       if (spoken) getReadAloudPlayer().toggle(`flex-pilot:${spokenRun.current}:${++spokenCount.current}`, spoken);
       if (event.type === 'finished' && event.id === spokenRun.current) spokenRun.current = null;
-      if (event.type === 'finished') loadHistory();
+      if (event.type === 'finished') {
+        loadHistory();
+        loadUsage();
+      }
     });
-  }, [api, loadHistory]);
+  }, [api, loadHistory, loadUsage]);
 
   const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
 
@@ -253,6 +263,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     start, stop, answer, hold, taskRef, dictation, muted, toggleMute, voiceKey, voiceHint: voiceSwitchHint(MAC), steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
     routineOffer: offer && savedRun !== panel.view?.id ? { steps: routineSteps(offer) } : null, routineSaved: savedRun !== null && savedRun === panel.view?.id,
+    usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id),
     routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),

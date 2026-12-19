@@ -3,7 +3,9 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { app, clipboard, globalShortcut, nativeImage, shell } from 'electron';
-import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { PilotController, type PilotHostEvent } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
+import { PILOT_USAGE_KEY } from '@flexcrew/core/services/flexPilot/product.js';
+import { sessionUsageUsd, todayUsage } from '../agentHost/sessionRuntimes.js';
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
@@ -82,6 +84,14 @@ const pilotNotes = new PilotNotesFile();
 /** What Flex Pilot remembers of the user's recent tasks, while memory is on in Settings. */
 const pilotMemory = new PilotMemoryFile();
 const memoryOn = (): boolean => desktopSettings.store.read().preferences.flexPilotMemory === true;
+/** What each run cost: Flex Pilot's own total when it started, and the last finished run's share. */
+let runStart: { id: string; usd: number } | null = null;
+let lastTask: { id: string; usd: number } | null = null;
+function noteUsage(event: PilotHostEvent): void {
+  if (event.type === 'state' && runStart?.id !== event.view.id) runStart = { id: event.view.id, usd: sessionUsageUsd(PILOT_USAGE_KEY) };
+  if (event.type === 'finished' && runStart?.id === event.id) lastTask = { id: event.id, usd: Math.max(0, sessionUsageUsd(PILOT_USAGE_KEY) - runStart.usd) };
+}
+
 /** The local record of steps the safety rules flagged: text only, redacted, bounded. */
 const flaggedSteps = new FlaggedStepsFile();
 
@@ -125,6 +135,7 @@ const controller = new PilotController({
     flexPilotBar.setProtected(now !== null);
     // A question is answered in the bar: it opens wherever the user is.
     if (event.type === 'confirm') void flexPilotBar.show();
+    noteUsage(event);
     if (event.type === 'finished') offered = event.routine ? { id: event.id, plan: event.routine } : null;
     const record = recorder.feed(event);
     if (record) {
@@ -181,6 +192,7 @@ export const flexPilot = createFlexPilotHost(controller, {
   memory: pilotMemory,
   memoryOn,
   flagged: flaggedSteps,
+  usage: () => ({ todayUsd: todayUsage().usd, dailyLimitUsd: desktopSettings.store.read().preferences.dailyCostLimitUsd ?? null, lastTask }),
   routines: pilotRoutines,
   candidate: (id) => (offered?.id === id ? offered.plan : null),
   probe: probeReadiness,

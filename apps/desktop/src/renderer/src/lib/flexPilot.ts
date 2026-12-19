@@ -5,6 +5,8 @@
  */
 
 import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
+import { formatUsd } from '@flexcrew/core/services/budget/usageBudget.js';
+import type { FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
 import { describeStep, ROUTINE_LIMITS, type PilotRoutine, type PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
@@ -400,4 +402,16 @@ export function flaggedRows(steps: readonly FlaggedStep[]): FlaggedRow[] {
     step: s.app ? `${s.line} in ${s.app}` : s.line,
     detail: `${s.reason} · ${FLAGGED_OUTCOMES[s.outcome]}`,
   }));
+}
+
+/** Today's spend for the bar's footer: against the daily limit when one is set. */
+export function usageLine(usage: FlexPilotUsage | null): string | null {
+  if (!usage) return null;
+  return usage.dailyLimitUsd ? `Today ${formatUsd(usage.todayUsd)} of ${formatUsd(usage.dailyLimitUsd)}` : `Today ${formatUsd(usage.todayUsd)}`;
+}
+
+/** What finished run `id` cost, when it is the last one the host measured. */
+export function taskCostLine(usage: FlexPilotUsage | null, id: string | undefined): string | null {
+  if (!usage?.lastTask || !id || usage.lastTask.id !== id) return null;
+  return `This task cost about ${formatUsd(usage.lastTask.usd)}.`;
 }

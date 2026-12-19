@@ -83,7 +83,8 @@ export function raisedLimit(breach: BudgetBreach): number {
 }
 
 const formatTokens = (value: number) => Math.round(value).toLocaleString('en-US');
-const formatUsd = (value: number) => `$${value.toFixed(2)}`;
+/** An estimated cost in dollars, to the cent. */
+export const formatUsd = (value: number) => `$${value.toFixed(2)}`;
 
 /** One sentence for the user about a reached limit. */
 /** The limit a breach reached, as the user set it ("50,000 tokens", "$5.00"). */

@@ -19,6 +19,7 @@ import { remoteStatusOf } from '@flexcrew/core/services/flexPilot/remote/remoteP
 import type { RemotePilotPort } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
 import { abortableDelay } from '@flexcrew/core/utils/async/abortableDelay.js';
 import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
+import type { FlexPilotUsage } from '../../shared/types/flexPilotBar.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
 
@@ -77,6 +78,8 @@ export interface FlexPilotHostParts {
   /** Whether memory is on in Settings; absent: off. */
   memoryOn?: () => boolean;
   flagged?: PilotFlaggedPort;
+  /** What Flex Pilot has spent; absent: nothing is shown. */
+  usage?: () => FlexPilotUsage;
   routines?: PilotRoutinesPort;
   /** The routine finished run `id` offered, kept by the host from the run's own events; null otherwise. */
   candidate?: (id: string) => PilotRoutinePlan | null;
@@ -116,6 +119,7 @@ export interface FlexPilotHost {
    * never Take over, never remembered, and questions are answered in the bar.
    */
   remote: RemotePilotPort;
+  usage(): FlexPilotUsage;
   /** Steps the safety rules flagged, newest first. */
   flaggedSteps(): FlaggedStep[];
   clearFlaggedSteps(): void;
@@ -285,6 +289,7 @@ export function createFlexPilotHost(
       },
       stop: () => controller.stop(),
     },
+    usage: () => parts.usage?.() ?? { todayUsd: 0, dailyLimitUsd: null, lastTask: null },
     flaggedSteps: () => parts.flagged?.list() ?? [],
     clearFlaggedSteps: () => parts.flagged?.clear(),
     routines: () => saved.list(),

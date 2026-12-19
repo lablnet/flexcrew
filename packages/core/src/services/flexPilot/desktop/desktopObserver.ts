@@ -1,17 +1,21 @@
 /**
  * Flex Pilot's look at the screen through the desktop-control bridge: one
  * screenshot per turn (of the session's app window, or the display), plus the
- * zoom an `inspect` line asked for. Observation is allowed only while the
+ * zoom an `inspect` line asked for. After a turn that posted input it looks
+ * again a few times, briefly, until the screen shows a change (an app can take
+ * a moment to redraw), so the next turn is not planned on the screen as it was
+ * before the input; when nothing changes in that time it says so. Observation is allowed only while the
  * desktop is free or the session holds it; the bridge enforces that.
  */
 
 import { createHash } from 'node:crypto';
 import { abortableDelay } from '../../../utils/async/abortableDelay.js';
 import { isAppWindowMissing } from '../../desktopControl/appWindows.js';
+import { changedRegion, type LumaGrid } from '../../desktopControl/frameChange.js';
 import { imagePixelToLogicalPoint } from '../../desktopControl/coordinates.js';
 import type { DesktopBounds, DesktopCaptureResult, DesktopControlBridge } from '../../../types/desktopControl.js';
 import type { Rect } from '../grammar/types.js';
-import type { Observation, ObservationPort } from '../planner/taskRunner.js';
+import type { Observation, ObservationPort, ObserveOptions } from '../planner/taskRunner.js';
 import type { PilotFrame, PilotScreen } from './pilotScreen.js';
 import type { PilotAppAccess } from './appAccess.js';
 import { elementsFromTree, type PilotElements } from './elementTable.js';
@@ -26,6 +30,9 @@ const TREE_NODES = 600;
  */
 export const WINDOW_WAIT = { tries: 5, pauseMs: 400 } as const;
 
+/** After input: how many more looks, and the pause before each, wait for the screen to change. */
+export const CHANGE_WAIT = { tries: 6, pauseMs: 250 } as const;
+
 export interface DesktopObserverDeps {
   bridge: Pick<DesktopControlBridge, 'observe'> & Partial<Pick<DesktopControlBridge, 'accessibility'>>;
   owner: string;
@@ -37,6 +44,11 @@ export interface DesktopObserverDeps {
   displayId?: string;
   /** Told about each screenshot of the run's app, so the run can stay with that app's process. */
   seen?: (capture: DesktopCaptureResult) => void;
+  /**
+   * The screenshot's brightness grid, for telling a real change from none; without it (or when it
+   * cannot be read) two screenshots count as the same only when they are identical.
+   */
+  signature?: (capture: DesktopCaptureResult) => LumaGrid | null;
   /** The wait between tries for a window; tests pass their own. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -53,24 +65,66 @@ export function rectToLogical(rect: Rect, capture: DesktopCaptureResult): Deskto
   return { x: a.x, y: a.y, width: Math.max(1, b.x - a.x), height: Math.max(1, b.y - a.y) };
 }
 
+interface Look {
+  capture: DesktopCaptureResult;
+  /** Only a digest and a small grid are kept: screenshots are large. */
+  digest: string;
+  grid: LumaGrid | null;
+}
+
 export class DesktopObserver implements ObservationPort {
   private changes = 0;
-  private lastImage: string | null = null;
+  private last: Omit<Look, 'capture'> | null = null;
 
   constructor(private readonly deps: DesktopObserverDeps) {}
 
-  async observe(signal: AbortSignal): Promise<(Observation & { frame: PilotFrame }) | null> {
+  async observe(signal: AbortSignal, options: ObserveOptions = {}): Promise<(Observation & { frame: PilotFrame }) | null> {
     const { screen, target } = this.deps;
-    const capture = await this.capture(signal);
-    if (!isCapture(capture)) return null;
+    let look = await this.look(signal);
+    if (!look) return null;
+    let changed = this.differs(look);
+    const wait = this.deps.wait ?? abortableDelay;
+    for (let attempt = 0; options.afterInput && !changed && attempt < CHANGE_WAIT.tries && !signal.aborted; attempt++) {
+      await wait(CHANGE_WAIT.pauseMs, signal);
+      // A look that fails while waiting keeps the one already taken.
+      const again = await this.look(signal).catch(() => null);
+      if (!again) break;
+      look = again;
+      changed = this.differs(look);
+    }
+    const { capture } = look;
+    if (this.last !== null && changed) this.changes++;
+    this.last = { digest: look.digest, grid: look.grid };
     if (target?.appName || target?.pid) this.deps.seen?.(capture);
-    // Only a digest is kept: screenshots are large, and equality is all the repeat check needs.
-    const digest = createHash('sha256').update(capture.dataUrl).digest('hex');
-    if (this.lastImage !== null && digest !== this.lastImage) this.changes++;
-    this.lastImage = digest;
     screen.observed(capture);
     const elements = await this.elements(capture, signal);
-    return { frame: { capture, zoom: await this.zoom(capture, signal), ...(elements ? { elements } : {}) }, changes: this.changes };
+    return {
+      frame: { capture, zoom: await this.zoom(capture, signal), ...(elements ? { elements } : {}) },
+      changes: this.changes,
+      ...(options.afterInput && !changed ? { unchanged: true } : {}),
+    };
+  }
+
+  private async look(signal: AbortSignal): Promise<Look | null> {
+    const capture = await this.capture(signal);
+    if (!isCapture(capture)) return null;
+    let grid: LumaGrid | null = null;
+    try {
+      grid = this.deps.signature?.(capture) ?? null;
+    } catch {
+      grid = null;
+    }
+    return { capture, digest: createHash('sha256').update(capture.dataUrl).digest('hex'), grid };
+  }
+
+  /** Whether this look shows the screen changed since the last one returned. */
+  private differs(look: Look): boolean {
+    const last = this.last;
+    if (!last) return true;
+    if (last.digest === look.digest) return false;
+    if (!last.grid || !look.grid) return true;
+    // A digest also changes for noise (a blinking caret, encoding); the grid says whether the picture did.
+    return changedRegion(last.grid, look.grid, look.capture.imageWidth, look.capture.imageHeight) !== null;
   }
 
   /** One screenshot of the run's app (waiting a little for a window it is still opening) or of the display. */

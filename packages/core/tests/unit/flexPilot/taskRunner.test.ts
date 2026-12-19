@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  UNCHANGED_FEEDBACK,
   DEFAULT_TASK_LIMITS,
   PilotSessionMachine,
   PlanRunner,
@@ -29,7 +30,7 @@ function scripted(turns: string[]): PlannerPort & { requests: PlanRequest[] } {
 function setup(
   mode: PilotMode,
   turns: string[],
-  opts: { screen?: () => number; verifier?: StepDonePort; noScreen?: boolean; maxTurns?: number; deny?: boolean; fail?: (raw: string) => string | undefined } = {},
+  opts: { screen?: () => number; unchanged?: boolean; verifier?: StepDonePort; noScreen?: boolean; maxTurns?: number; deny?: boolean; fail?: (raw: string) => string | undefined } = {},
 ) {
   const session = new PilotSessionMachine(createPilotSession('p1', mode, 'com.example.app'));
   const planner = scripted(turns);
@@ -42,11 +43,13 @@ function setup(
     },
   };
   let changes = 0;
+  const looks: Array<boolean | undefined> = [];
   const observer: ObservationPort = {
-    async observe() {
+    async observe(_signal, options) {
+      looks.push(options?.afterInput);
       if (opts.noScreen) return null;
       changes = opts.screen ? opts.screen() : changes + 1;
-      return { frame: `frame-${changes}`, changes };
+      return { frame: `frame-${changes}`, changes, ...(opts.unchanged && options?.afterInput ? { unchanged: true } : {}) };
     },
   };
   const runner = new PlanRunner({
@@ -67,10 +70,24 @@ function setup(
     limits: { maxTurns: opts.maxTurns ?? 6 },
     wait: async (ms) => void waits.push(ms),
   });
-  return { session, planner, ran, waits, run: () => task.run('find Jev', 'user', new AbortController().signal) };
+  return { session, planner, ran, waits, looks, run: () => task.run('find Jev', 'user', new AbortController().signal) };
 }
 
 describe('TaskRunner', () => {
+  it('asks the look after a turn that posted input to wait for the screen, and says when it did not change', async () => {
+    const t = setup('background', ['note "looking"\n', 'click 10 20\n', 'done "found"\n'], { unchanged: true });
+    await t.run();
+    expect(t.looks.slice(0, 3)).toEqual([false, false, true]);
+    expect(t.planner.requests[1].feedback).not.toContain(UNCHANGED_FEEDBACK);
+    expect(t.planner.requests[2].feedback).toContain(UNCHANGED_FEEDBACK);
+  });
+
+  it('never waits after a Plan-only turn, which posts nothing', async () => {
+    const t = setup('dry-run', ['click 10 20\n', 'done "found"\n'], { unchanged: true });
+    await t.run();
+    expect(t.looks.every((after) => after === false)).toBe(true);
+  });
+
   it('tells each turn its number, the earlier notes and the commands that ran', async () => {
     const t = setup('background', ['note "search field is top right"\nclick 10 20\n', 'done "found"\n'], { maxTurns: 4 });
     const result = await t.run();

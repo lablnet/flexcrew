@@ -10,7 +10,8 @@
  */
 
 import { evaluateDesktopAppAccess, type AppAccessDecision, type AppTargetDescriptor } from '../../desktopControl/appPolicy.js';
-import type { DesktopControlBridge, DesktopControlState, DesktopPlatform } from '../../../types/desktopControl.js';
+import type { DesktopCaptureResult, DesktopControlBridge, DesktopControlState, DesktopPlatform } from '../../../types/desktopControl.js';
+import type { LumaGrid } from '../../desktopControl/frameChange.js';
 import { plainLine } from '../../../utils/text/plainLine.js';
 import type { Decider } from '../decide/decider.js';
 import { deciderRiskScorer, deciderStepDone } from '../decide/deciderPorts.js';
@@ -98,6 +99,10 @@ export interface OverlayHost {
 export const OVERLAY_LINGER_MS = 10_000;
 
 export interface PilotControllerDeps {
+  /** The pauses between looks while waiting for a window or a change; tests pass their own. */
+  observerWait?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** A screenshot's brightness grid, so a look after input can tell when the screen really changed. */
+  frameSignature?: (capture: DesktopCaptureResult) => LumaGrid | null;
   bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'>;
   platform: DesktopPlatform;
   /** The planner model for a new run, resolved when it starts; null when none is set up. */
@@ -385,6 +390,8 @@ export class PilotController {
       },
       access,
       seen: (capture) => binding.saw(run.session.state.targetApp, capture.window?.pid),
+      signature: deps.frameSignature,
+      wait: deps.observerWait,
     });
     const runner = new PlanRunner({
       planner,

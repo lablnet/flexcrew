@@ -101,6 +101,8 @@ function setup(
       }
     : undefined;
   const controller = new PilotController({
+    // Looks after input wait for a change; these fakes never change, so the waits are instant.
+    observerWait: async () => undefined,
     confirmSettleMs: opts.settleMs ?? 0,
     countdownSeconds: opts.countdownSeconds,
     checker: checker ? () => checker : undefined,

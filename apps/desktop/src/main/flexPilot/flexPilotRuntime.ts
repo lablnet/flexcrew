@@ -7,6 +7,8 @@ import { PilotController } from '@flexcrew/core/services/flexPilot/desktop/pilot
 import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHistoryFile.js';
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
+import { lumaGrid, type LumaGrid } from '@flexcrew/core/services/desktopControl/frameChange.js';
+import type { DesktopCaptureResult } from '@flexcrew/core/types/desktopControl.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { pilotChecker, pilotPlannerModel } from './pilotModels.js';
 import type { PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
@@ -56,6 +58,14 @@ const osDeps: PilotOsDeps = {
   },
 };
 
+/** A screenshot's brightness grid, decoded here (Electron's bitmaps are BGRA); null when it cannot be read. */
+function frameSignature(capture: DesktopCaptureResult): LumaGrid | null {
+  const picture = nativeImage.createFromDataURL(capture.dataUrl);
+  if (picture.isEmpty()) return null;
+  const { width, height } = picture.getSize();
+  return lumaGrid(picture.toBitmap(), width, height, 'bgra');
+}
+
 /** Past runs: text only (task, lines, outcome), in a private file. */
 const runHistory = new RunHistoryFile();
 const recorder = new RunRecorder();
@@ -85,6 +95,7 @@ const controller = new PilotController({
   platform: platform(),
   planner: pilotPlannerModel,
   checker: pilotChecker,
+  frameSignature,
   countdownSeconds: () => desktopSettings.store.read().preferences.flexPilotCountdown,
   // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
   allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,

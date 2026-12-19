@@ -14,6 +14,7 @@ import {
 import {
   DesktopExecutor,
   AppBinding,
+  CHANGE_WAIT,
   DesktopObserver,
   WINDOW_WAIT,
   PilotScreen,
@@ -310,6 +311,45 @@ describe('Flex Pilot desktop observer', () => {
     expect(look?.frame.zoom?.screenshot_id).toBe('zoom');
     expect(fake.looks[1]).toMatchObject({ target: 'region', region: { x: 300, y: 200, width: 100, height: 50 } });
     expect((await observer.observe(signal))?.frame.zoom).toBeUndefined();
+  });
+
+  /** A grid per fake image: same letter, same picture; `~` marks noise that keeps the picture. */
+  const grids = (capture: DesktopCaptureResult) => {
+    const name = capture.dataUrl.split(',')[1].replace(/~+$/, '');
+    return { cols: 2, rows: 1, luma: new Uint8Array([(name.charCodeAt(0) * 10) % 256, 0]) };
+  };
+
+  it('after input, looks again until the screen changes, then counts it', async () => {
+    const fake = fakeBridge({ images: ['a', 'a', 'a~', 'b'] });
+    const waits: number[] = [];
+    const observer = new DesktopObserver({ bridge: fake.bridge, owner: 'pilot-1', screen: new PilotScreen(), signature: grids, wait: async (ms) => void waits.push(ms) });
+    await observer.observe(signal);
+    const look = await observer.observe(signal, { afterInput: true });
+    expect(look).toMatchObject({ changes: 1 });
+    expect(look?.unchanged).toBeUndefined();
+    expect(look?.frame.capture.screenshot_id).toBe('shot-4');
+    // The noisy copy (another digest, the same picture) did not count as a change.
+    expect(waits).toEqual([CHANGE_WAIT.pauseMs, CHANGE_WAIT.pauseMs]);
+  });
+
+  it('says when input left the screen as it was, after a bounded wait', async () => {
+    const fake = fakeBridge({ images: Array(10).fill('a') });
+    const waits: number[] = [];
+    const observer = new DesktopObserver({ bridge: fake.bridge, owner: 'pilot-1', screen: new PilotScreen(), signature: grids, wait: async (ms) => void waits.push(ms) });
+    await observer.observe(signal);
+    expect(await observer.observe(signal, { afterInput: true })).toMatchObject({ changes: 0, unchanged: true });
+    expect(waits).toHaveLength(CHANGE_WAIT.tries);
+    // Without input there is nothing to wait for.
+    expect(await observer.observe(signal)).not.toHaveProperty('unchanged');
+    expect(waits).toHaveLength(CHANGE_WAIT.tries);
+  });
+
+  it('keeps the look it has when a later look fails while waiting', async () => {
+    let n = 0;
+    const bridge = { async observe() { n++; if (n > 2) throw new Error('gone'); return capture(`shot-${n}`, 'a'); } };
+    const observer = new DesktopObserver({ bridge, owner: 'pilot-1', screen: new PilotScreen(), signature: grids, wait: async () => undefined });
+    await observer.observe(signal);
+    expect(await observer.observe(signal, { afterInput: true })).toMatchObject({ unchanged: true, frame: { capture: { screenshot_id: 'shot-2' } } });
   });
 
   it('converts a screenshot rectangle to the points it covers', () => {

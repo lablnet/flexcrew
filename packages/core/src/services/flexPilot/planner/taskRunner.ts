@@ -34,14 +34,25 @@ function lookFailure(error: unknown): { failed: string } | null {
 }
 
 /** One look at the screen. `changes` counts screen changes since the session started. */
+/** Told to the planner when its input did not change the screen. */
+export const UNCHANGED_FEEDBACK =
+  'The screen looks the same as before your last actions: they may not have landed, or the app has not caught up. Check the screenshot before repeating them.';
+
 export interface Observation {
   frame: unknown;
   changes: number;
+  /** Asked after input, and the screen still looked as before it when the wait ran out. */
+  unchanged?: boolean;
+}
+
+export interface ObserveOptions {
+  /** The turn before posted input: wait a moment for the screen to show it. */
+  afterInput?: boolean;
 }
 
 export interface ObservationPort {
   /** A frame newer than the last action, or null when the screen is not available. */
-  observe(signal: AbortSignal): Promise<Observation | null>;
+  observe(signal: AbortSignal, options?: ObserveOptions): Promise<Observation | null>;
 }
 
 /** Scores 0..1 whether the latest screen shows the task done; null when it cannot tell. */
@@ -139,6 +150,8 @@ export class TaskRunner {
     let last: { actions: string[]; changes: number } | null = null;
     let before: string[] | null = null;
     let repeats = 0;
+    /** Whether the turn before posted input, so this look waits for the screen to show it. */
+    let lastTurnPosted = false;
     /** The failure the last turns ended on, and how many turns in a row ended on it. */
     let failure: SameFailure | null = null;
     const end = (status: TaskStatus, summary: string, turns: number): TaskResult => ({ status, summary, turns, commands });
@@ -148,9 +161,10 @@ export class TaskRunner {
     for (let turn = 1; turn <= budget; turn++) {
       if (!live()) return end('stopped', 'stopped', turn - 1);
       if (this.now() - started > this.limits.maxMs) return end('timeout', 'the task took too long', turn - 1);
-      const look = await observer.observe(signal).catch((error: unknown) => lookFailure(error));
+      const look = await observer.observe(signal, { afterInput: lastTurnPosted }).catch((error: unknown) => lookFailure(error));
       if (!live()) return end('stopped', 'stopped', turn - 1);
       if (!look || 'failed' in look) return end('error', look ? `the screen is not available: ${look.failed}` : 'the screen is not available', turn - 1);
+      if (look.unchanged) feedback.push(UNCHANGED_FEEDBACK);
 
       // The last turn repeated the one before it on a screen that did not change.
       if (last && last.actions.length > 0) {
@@ -181,12 +195,14 @@ export class TaskRunner {
       if (live() && steering?.pending) {
         commands += outcome.ran;
         feedback.length = 0;
+        lastTurnPosted = outcome.actions.length > 0 && modePostsInput(mode);
         keepLatest(confirmed, outcome.actions, KEPT_CONFIRMED);
         budget = Math.min(budget + 1, this.limits.maxTurns * 2);
         continue;
       }
       commands += outcome.ran;
       feedback.length = 0;
+      lastTurnPosted = outcome.actions.length > 0 && modePostsInput(mode);
       keepLatest(notes, outcome.notes, KEPT_NOTES);
       keepLatest(confirmed, outcome.actions, KEPT_CONFIRMED);
       if (outcome.actions.length > 0) {

@@ -11,6 +11,7 @@ import { DailyUsageStore } from '@flexcrew/core/services/budget/dailyUsageStore.
 import { SessionUsageStore } from '@flexcrew/core/services/budget/sessionUsageStore.js';
 import { describeBudgetBreach, raisedLimit, withCostCap, type BudgetKey, type UsageLimits } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { DesktopPreferences } from '@flexcrew/core/services/settings/preferences.js';
+import { PILOT_USAGE_KEY } from '@flexcrew/core/services/flexPilot/product.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { getPrimaryWindow } from '../windowRegistry.js';
 
@@ -55,7 +56,9 @@ export function sessionRuntimes(): SessionRuntimeRegistry {
       dayUsage,
       // Kept on disk so "used by this chat" and the per-chat limits do not start again at zero after a restart.
       sessionUsage: new SessionUsageStore(join(getFlexCrewHome(), 'usage', 'sessions.json')),
-      limits: sessionName => withCostCap(limitsFromPreferences(desktopSettings.store.read().preferences), costCaps.get(sessionName)),
+      // Flex Pilot's calls only count: its runs check today's limits themselves and end at one,
+      // because a run never waits at the gate for a chat's Resume (`flexPilot/pilotModels.ts`).
+      limits: sessionName => (sessionName === PILOT_USAGE_KEY ? {} : withCostCap(limitsFromPreferences(desktopSettings.store.read().preferences), costCaps.get(sessionName))),
       onChange: sessionName => listeners.forEach(listener => listener(sessionName)),
       onPaused: (_sessionName, breach) => {
         // The pause shows in the chat; a notification is only for when the app is not in front.

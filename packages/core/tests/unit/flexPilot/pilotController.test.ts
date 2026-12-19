@@ -283,12 +283,12 @@ describe('the Flex Pilot controller', () => {
       emit: () => undefined,
       newId: () => 'x',
     });
-    expect(controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'Flex Pilot needs a chat model; open a chat first' });
+    expect(controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'Flex Pilot needs a model; set one up in Settings' });
   });
 
   it('does not start with a planner that cannot see', () => {
     const t = setup(['click 1 1\n'], { vision: false });
-    expect(t.controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'openai:gpt-5 cannot see the screen; choose a model that can' });
+    expect(t.controller.start({ task: 'x', mode: 'background' })).toEqual({ started: false, reason: 'openai:gpt-5 cannot see the screen; choose one that can in Settings › Flex Pilot' });
     expect(t.controller.view()).toBeNull();
   });
 

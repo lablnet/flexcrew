@@ -86,8 +86,13 @@ const formatTokens = (value: number) => Math.round(value).toLocaleString('en-US'
 const formatUsd = (value: number) => `$${value.toFixed(2)}`;
 
 /** One sentence for the user about a reached limit. */
+/** The limit a breach reached, as the user set it ("50,000 tokens", "$5.00"). */
+export function breachedLimit(breach: BudgetBreach): string {
+  return breach.unit === 'tokens' ? `${formatTokens(breach.limit)} tokens` : formatUsd(breach.limit);
+}
+
 export function describeBudgetBreach(breach: BudgetBreach): string {
-  const amount = breach.unit === 'tokens' ? `${formatTokens(breach.limit)} tokens` : formatUsd(breach.limit);
+  const amount = breachedLimit(breach);
   return breach.period === 'session'
     ? `This chat reached its limit of ${amount}. It is paused before the next step.`
     : `Today's limit of ${amount} is reached. This chat is paused before the next step.`;

@@ -15,7 +15,7 @@ export interface PilotReadinessInput {
   helper: boolean;
   /** The OS permissions, when the helper could report them. */
   permissions: { screenRecording: Permission; accessibility: Permission } | null;
-  /** The model Flex Pilot would plan with, or null when no chat is open. */
+  /** The model Flex Pilot would plan with, or null while Settings has none set up. */
   model: { name: string; vision: boolean } | null;
 }
 
@@ -57,8 +57,8 @@ export function pilotReadiness(input: PilotReadinessInput): PilotReadiness {
   if (input.helper) {
     items.push(permissionItem('screen', input.permissions?.screenRecording, input.platform), permissionItem('accessibility', input.permissions?.accessibility, input.platform));
   }
-  if (!input.model) items.push({ id: 'model', ok: false, label: 'No model yet', fix: 'Open a chat with a model first.' });
-  else if (!input.model.vision) items.push({ id: 'model', ok: false, label: `${input.model.name} cannot see the screen`, fix: 'Choose a model that can see images, in the chat or in Settings › Model for Flex Pilot.' });
+  if (!input.model) items.push({ id: 'model', ok: false, label: 'No model yet', fix: 'Set up a model provider in Settings, or choose one in Settings › Flex Pilot.' });
+  else if (!input.model.vision) items.push({ id: 'model', ok: false, label: `${input.model.name} cannot see the screen`, fix: 'Choose a model that can see images in Settings › Flex Pilot.' });
   else items.push({ id: 'model', ok: true, label: `Plans with ${input.model.name}` });
   return { ready: items.every((item) => item.ok), items };
 }

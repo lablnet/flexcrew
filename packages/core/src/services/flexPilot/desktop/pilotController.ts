@@ -204,8 +204,8 @@ export class PilotController {
       if (decision.status === 'blocked') return { started: false, reason: decision.reason };
     }
     const model = this.deps.planner();
-    if (!model) return { started: false, reason: `${PILOT_NAME} needs a chat model; open a chat first` };
-    if (!model.vision) return { started: false, reason: `${model.name} cannot see the screen; choose a model that can` };
+    if (!model) return { started: false, reason: `${PILOT_NAME} needs a model; set one up in Settings` };
+    if (!model.vision) return { started: false, reason: `${model.name} cannot see the screen; choose one that can in Settings › Flex Pilot` };
     const id = this.deps.newId();
     const owner = pilotOwnerId(id);
     const session = new PilotSessionMachine(createPilotSession(owner, request.mode, app));

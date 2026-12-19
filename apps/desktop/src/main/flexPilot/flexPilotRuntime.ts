@@ -1,4 +1,4 @@
-/** The real Flex Pilot host: the desktop-control service, the open chat's model, the app window. */
+/** The real Flex Pilot host: the desktop-control service, Flex Pilot's own model, the bar. */
 
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +8,7 @@ import { RunHistoryFile } from '@flexcrew/core/services/flexPilot/desktop/runHis
 import { PilotNotesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotNotesFile.js';
 import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { RunRecorder } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
-import { openChatPilotChecker, openChatPilotModel } from '../agentHost.js';
+import { pilotChecker, pilotPlannerModel } from './pilotModels.js';
 import type { PilotReadinessInput } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -83,8 +83,8 @@ export const pilotOverlay = new PilotOverlayWindow();
 const controller = new PilotController({
   bridge: desktopControlService,
   platform: platform(),
-  planner: openChatPilotModel,
-  checker: openChatPilotChecker,
+  planner: pilotPlannerModel,
+  checker: pilotChecker,
   countdownSeconds: () => desktopSettings.store.read().preferences.flexPilotCountdown,
   // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
   allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
@@ -130,7 +130,7 @@ async function probeReadiness(): Promise<PilotReadinessInput> {
   const permissions = helper ? await desktopControlService.getPermissions().catch(() => null) : null;
   let model: PilotReadinessInput['model'] = null;
   try {
-    const planner = openChatPilotModel();
+    const planner = pilotPlannerModel();
     model = planner ? { name: planner.name, vision: planner.vision } : null;
   } catch {
     model = null;

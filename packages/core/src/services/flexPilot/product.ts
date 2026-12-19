@@ -16,3 +16,6 @@ export function pilotOwnerId(runId: string): string {
 export function isPilotOwnerId(id: string): boolean {
   return id.startsWith(PILOT_OWNER_PREFIX) && id.length > PILOT_OWNER_PREFIX.length;
 }
+
+/** Where Flex Pilot's model calls are counted, beside the chats' own totals (it is not a chat). */
+export const PILOT_USAGE_KEY = 'flex-pilot:usage';

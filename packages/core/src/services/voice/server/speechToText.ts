@@ -4,6 +4,7 @@ import { getInstalledWhisperModel } from './offline/offlineModelStore.js';
 import { backendNotConfiguredMessage, privateDictationBackend, resolveDictationBackend } from '../speechBackends.js';
 import { loopbackSpeechUrl } from '../loopbackUrl.js';
 import { transcribeWithWhisperServer } from './adapters/local/whisperServer.js';
+import { transcribeWithGroq } from './adapters/groq/transcription.js';
 import type { ProviderId } from '../../settings/types.js';
 import type { TranscribeAudioInput, TranscribeAudioOutput } from '../types.js';
 import { transcribeWithGemini } from './adapters/gemini/transcription.js';
@@ -65,6 +66,7 @@ export async function transcribeAudio(
     preference: prefs.voiceDictationBackend,
     localSttAvailable: localStatus.available,
     whisperServerReady,
+    groqKeyReady: Boolean(settings.speechServiceKey?.('groq')),
   });
 
   if (backend === 'none') {
@@ -80,6 +82,11 @@ export async function transcribeAudio(
 
   if (backend === 'whisper-server') {
     const text = await transcribeWithWhisperServer(prefs.voiceWhisperServerUrl, audioBytes, request.mimeType, language);
+    return { text: cleanTranscript(text), backend };
+  }
+
+  if (backend === 'groq') {
+    const text = await transcribeWithGroq(settings.speechServiceKey?.('groq'), audioBytes, request.mimeType, language);
     return { text: cleanTranscript(text), backend };
   }
 

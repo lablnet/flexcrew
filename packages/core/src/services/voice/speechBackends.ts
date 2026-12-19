@@ -15,8 +15,10 @@ export function resolveDictationBackend(input: {
   localSttAvailable?: boolean;
   /** A usable address for a speech server on this computer is saved. */
   whisperServerReady?: boolean;
+  /** A Groq key for speech to text is saved. */
+  groqKeyReady?: boolean;
 }): ResolvedDictationBackend {
-  const { activeProvider, configuredProviders, preference, localSttAvailable = false, whisperServerReady = false } = input;
+  const { activeProvider, configuredProviders, preference, localSttAvailable = false, whisperServerReady = false, groqKeyReady = false } = input;
   // Explicit choices are honoured exactly or reported unusable ('none'); never silently
   // fall through to a different (possibly cloud) provider the user did not pick.
   switch (preference) {
@@ -27,6 +29,9 @@ export function resolveDictationBackend(input: {
     // Only ever chosen by name: Automatic never sends audio to a server the user did not pick.
     case 'whisper-server':
       return whisperServerReady ? 'whisper-server' : 'none';
+    // Its key is for speech only, so it too is used only when chosen.
+    case 'groq':
+      return groqKeyReady ? 'groq' : 'none';
     case 'openai':
     case 'compatible':
       return configuredProviders.has(preference) ? preference : 'none';
@@ -84,6 +89,7 @@ export function resolveTtsBackend(input: {
 const DICTATION_LABELS: Readonly<Record<string, string>> = {
   local: 'Offline',
   'whisper-server': 'Whisper server on this computer',
+  groq: 'Groq',
   openai: 'OpenAI',
   gemini: 'Google Gemini',
   compatible: 'OpenAI-compatible',

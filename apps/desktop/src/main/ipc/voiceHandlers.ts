@@ -175,6 +175,7 @@ export function registerVoiceAndCrewHandlers(handle: IpcHandle, actions: CrewHos
           preference: prefs.voiceDictationBackend,
           localSttAvailable: localStt.available,
           whisperServerReady: loopbackSpeechUrl(prefs.voiceWhisperServerUrl) !== null,
+          groqKeyReady: desktopSettings.snapshot().hasGroqSpeechKey,
         }),
       ttsBackend: prefs.privateMode ? (voiceOnnxManager.isKokoroInstalled() ? 'local' : 'none') : resolveTtsBackend({
         activeProvider: provider ?? undefined,

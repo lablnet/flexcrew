@@ -47,7 +47,7 @@ export function usePreferencesDraft({ snapshot, onSaved, onDirty, afterSave, sav
    * Save the draft plus write-only fields (new keys) that are never part of the draft itself.
    * Resolves to true when the host accepted the save.
    */
-  const saveWithSecrets = useCallback(async (secrets: Partial<Pick<PreferencesInput, 'marketApiKey' | 'removeMarketApiKey'>>) => {
+  const saveWithSecrets = useCallback(async (secrets: Partial<Pick<PreferencesInput, 'marketApiKey' | 'removeMarketApiKey' | 'groqSpeechKey' | 'removeGroqSpeechKey'>>) => {
     setBusy(true);
     setError('');
     try {

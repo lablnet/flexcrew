@@ -38,6 +38,20 @@ type PrepareActivation = () => (() => void) | undefined;
 
 const privateVerificationKey = (model: string, endpoint: string) => `${model}\n${endpoint}`;
 
+/** A pasted key must be short and have no spaces; refused before any credential is written. */
+function assertKeyShape(secret: string | undefined): void {
+  if (secret && (secret.length > 512 || /\s/.test(secret)))
+    throw new Error('That API key does not look right. Paste it again without spaces.');
+}
+
+/** What a save does to a key saved for one speech service: keep it, forget it, or store a new one. */
+function nextSpeechKey(value: string | undefined, remove: boolean | undefined): { action: 'keep' | 'clear' } | { action: 'replace'; value: string } {
+  const secret = value?.trim();
+  assertKeyShape(secret);
+  if (remove) return { action: 'clear' };
+  return secret ? { action: 'replace', value: secret } : { action: 'keep' };
+}
+
 export class DesktopSettingsService {
   private draft?: AppSettings;
   private credentialStore?: CredentialStore;
@@ -173,7 +187,7 @@ export class DesktopSettingsService {
       enabledModels: [settings.preferences.privateModel.slice(defaultProvider!.length + 1)],
     })) : providers;
     const selected = providers.find((p) => p.id === defaultProvider);
-    const { proxyPasswordId, marketApiKeyId, ...preferences } = settings.preferences;
+    const { proxyPasswordId, marketApiKeyId, voiceGroqKeyId, ...preferences } = settings.preferences;
     return {
       revision: settings.revision,
       defaultProvider,
@@ -182,6 +196,7 @@ export class DesktopSettingsService {
       hasProxyPassword: this.credentials.has(proxyPasswordId),
       browserProxies: publicProxies(savedProxies(settings)),
       hasMarketApiKey: this.credentials.has(marketApiKeyId),
+      hasGroqSpeechKey: this.credentials.has(voiceGroqKeyId),
       needsSetup:
         !selected?.model ||
         (selected.enabledModels !== undefined &&
@@ -398,6 +413,7 @@ export class DesktopSettingsService {
       ...input,
       proxyPasswordId: settings.preferences.proxyPasswordId,
       marketApiKeyId: settings.preferences.marketApiKeyId,
+      voiceGroqKeyId: settings.preferences.voiceGroqKeyId,
     });
     if (preferences.privateMode) {
       const provider = privateModelProvider({ ...preferences, providers: settings.providers });
@@ -413,6 +429,7 @@ export class DesktopSettingsService {
       }
     }
     const marketKey = this.nextMarketApiKey(settings.preferences, preferences, input);
+    const groqKey = nextSpeechKey(input.groqSpeechKey, input.removeGroqSpeechKey);
     if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:')
       throw new Error('VM image release URL must use HTTPS.');
 
@@ -450,6 +467,8 @@ export class DesktopSettingsService {
       }
       if (marketKey.action === 'clear') preferences.marketApiKeyId = undefined;
       else if (marketKey.action === 'replace') preferences.marketApiKeyId = storeSecret(marketKey.value);
+      if (groqKey.action === 'clear') preferences.voiceGroqKeyId = undefined;
+      else if (groqKey.action === 'replace') preferences.voiceGroqKeyId = storeSecret(groqKey.value);
       this.commit({ ...settings, preferences, browserProxies: catalog }, prepare);
     } catch (error) {
       for (const id of newIds) this.removeCredential(id);
@@ -463,6 +482,9 @@ export class DesktopSettingsService {
     }
     if (settings.preferences.marketApiKeyId !== preferences.marketApiKeyId) {
       this.removeCredential(settings.preferences.marketApiKeyId);
+    }
+    if (settings.preferences.voiceGroqKeyId !== preferences.voiceGroqKeyId) {
+      this.removeCredential(settings.preferences.voiceGroqKeyId);
     }
     return this.snapshot();
   }
@@ -499,13 +521,21 @@ export class DesktopSettingsService {
     input: PreferencesInput
   ): { action: 'keep' | 'clear' } | { action: 'replace'; value: string } {
     const secret = input.marketApiKey?.trim();
-    if (secret && (secret.length > 512 || /\s/.test(secret)))
-      throw new Error('That API key does not look right. Paste it again without spaces.');
+    assertKeyShape(secret);
     if (input.removeMarketApiKey || next.marketPriceProvider === 'none') return { action: 'clear' };
     if (secret) return { action: 'replace', value: secret };
     // Other Settings pages save the whole preference set; they must not fail over this key.
     if (previous.marketPriceProvider === next.marketPriceProvider) return { action: 'keep' };
     throw new Error('Enter the API key for the price provider you chose.');
+  }
+
+  /** The Groq key saved for speech to text, read on demand by the voice host; undefined when none or locked. */
+  groqSpeechKey(): string | undefined {
+    try {
+      return this.credentials.get(this.read().preferences.voiceGroqKeyId) || undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Market data settings and the decrypted price key, read on demand by the Finance tools. */

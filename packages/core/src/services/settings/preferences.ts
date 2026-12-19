@@ -126,7 +126,7 @@ export const preferencesSchema = z.object({
   vmEnvironment: vmEnvironmentSchema.default([]),
   vmEnvironments: z.array(vmEnvironmentProfileSchema).max(50).default([]),
   vmActiveEnvironmentId: z.string().nullable().default(null),
-  voiceDictationBackend: z.enum(['auto', 'local', 'whisper-server', 'openai', 'gemini', 'compatible', 'browser']).default('auto'),
+  voiceDictationBackend: z.enum(['auto', 'local', 'whisper-server', 'openai', 'groq', 'gemini', 'compatible', 'browser']).default('auto'),
   /** A speech server on this computer (`whisper-server`): a literal loopback address only. */
   voiceWhisperServerUrl: z.string().trim().max(200).refine(value => value === '' || loopbackUrlProblem(value) === null, { message: 'Enter a speech server address on this computer, such as http://127.0.0.1:8080/v1.' }).default(''),
   voiceDictationLanguage: z.string().trim().max(32).refine(value => value === '' || LANGUAGE_TAG_PATTERN.test(value), { message: 'Enter a language tag such as en or en-US.' }).default(''),
@@ -178,6 +178,8 @@ export const preferencesSchema = z.object({
   marketPriceProvider: z.enum(['none', ...MARKET_PRICE_PROVIDERS]).default('none'),
   /** Credential-store id of the price provider's API key; never sent to the renderer. */
   marketApiKeyId: z.string().uuid().optional(),
+  /** The Groq key used only for speech to text, kept in the system keychain. */
+  voiceGroqKeyId: z.string().uuid().optional(),
 }).superRefine((preferences, context) => {
   const profiles = preferences.vmEnvironments;
   if (new Set(profiles.map(item => item.id)).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Environment IDs must be unique.' });
@@ -187,7 +189,7 @@ export const preferencesSchema = z.object({
 });
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;
 /** Preference fields that hold credential ids. They stay in the host and are never sent to the renderer. */
-export type PreferenceSecretIds = 'proxyPasswordId' | 'marketApiKeyId';
+export type PreferenceSecretIds = 'proxyPasswordId' | 'marketApiKeyId' | 'voiceGroqKeyId';
 export type PreferencesInput = Omit<DesktopPreferences, PreferenceSecretIds> & {
   browserProxies?: BrowserProxyChanges;
   proxyPassword?: string;
@@ -195,6 +197,9 @@ export type PreferencesInput = Omit<DesktopPreferences, PreferenceSecretIds> & {
   /** A new market price provider API key; omit to keep the saved one. */
   marketApiKey?: string;
   removeMarketApiKey?: boolean;
+  /** A new Groq key for speech to text; omit to keep the saved one. */
+  groqSpeechKey?: string;
+  removeGroqSpeechKey?: boolean;
   revision: number;
 };
 

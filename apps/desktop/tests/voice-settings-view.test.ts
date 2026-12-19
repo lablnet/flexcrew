@@ -10,6 +10,8 @@ import {
   voiceAvailability,
   voiceChoices,
   voicePresetGroups,
+  speechKeyProblem,
+  speechKeyStatus,
   whisperServerProblem,
 } from '../src/renderer/src/lib/voice/voiceSettingsView.js';
 import { isElectronAccelerator } from '@flexcrew/core/services/settings/preferences.js';
@@ -150,4 +152,17 @@ test('the speech server is offered with no key and named in the status', () => {
   const server = choices.dictationBackends.find((option) => option.value === 'whisper-server');
   assert.ok(server);
   assert.equal(server.unavailableReason, undefined);
+});
+
+test('Groq needs a key only while it is chosen, and the key status never shows the key', () => {
+  assert.equal(speechKeyProblem(false, false, false, false), null);
+  assert.match(speechKeyProblem(true, false, false, false) ?? '', /Enter the key/);
+  assert.equal(speechKeyProblem(true, false, true, false), null);
+  assert.equal(speechKeyProblem(true, true, false, false), null);
+  assert.match(speechKeyProblem(true, true, false, true) ?? '', /Enter the key/);
+  assert.match(speechKeyStatus(true, false), /saved in your system keychain/);
+  assert.match(speechKeyStatus(true, true), /will be removed/);
+  const groq = voiceChoices(voiceAvailability([], null)).dictationBackends.find((option) => option.value === 'groq');
+  assert.ok(groq);
+  assert.equal(groq.unavailableReason, undefined);
 });

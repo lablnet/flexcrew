@@ -87,4 +87,6 @@ export interface SettingsSnapshot {
   browserProxies?: BrowserProxyList;
   /** A market price provider key is saved (the key itself never leaves the host). */
   hasMarketApiKey: boolean;
+  /** A Groq key for speech to text is saved (the key itself never leaves the host). */
+  hasGroqSpeechKey: boolean;
 }

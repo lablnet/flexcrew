@@ -4,9 +4,10 @@ import {
   optionDescription,
   voiceAvailability,
   voiceBackendWarnings,
-  voiceChoices, whisperServerProblem } from '../lib/voice/voiceSettingsView.js';
+  voiceChoices, speechKeyProblem, speechKeyStatus, whisperServerProblem } from '../lib/voice/voiceSettingsView.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { usePreferencesDraft } from './usePreferencesDraft.js';
+import { useWriteOnlySecret } from './useWriteOnlySecret.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import {
   SPEECH_RATE_MAX,
@@ -167,6 +168,14 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
   const dictationHelp = optionDescription(choices.dictationBackends, prefs.draft.voiceDictationBackend);
   const ttsHelp = optionDescription(choices.ttsBackends, prefs.draft.voiceTtsBackend);
   const whisperServerChosen = prefs.draft.voiceDictationBackend === 'whisper-server';
+  const groqChosen = prefs.draft.voiceDictationBackend === 'groq';
+  const groqKey = useWriteOnlySecret(prefs.markChanged);
+  const { saveWithSecrets } = prefs;
+  // Saves the draft with a typed or removed Groq key; the key itself is never read back.
+  const save = useCallback(async () => {
+    const ok = await saveWithSecrets({ groqSpeechKey: groqKey.typed, removeGroqSpeechKey: groqKey.remove });
+    if (ok) groqKey.reset();
+  }, [saveWithSecrets, groqKey]);
   const whisperServerError = whisperServerProblem(prefs.draft.voiceWhisperServerUrl ?? '', whisperServerChosen);
 
   return {
@@ -182,6 +191,14 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     /** The speech server address field shows while that service is chosen; Save waits for a usable address. */
     whisperServerChosen,
     whisperServerError,
+    save,
+    /** The Groq key field shows while Groq is chosen; write-only. */
+    groqChosen,
+    groqKey,
+    groqKeyStatus: speechKeyStatus(snapshot.hasGroqSpeechKey, groqKey.remove),
+    hasGroqKey: snapshot.hasGroqSpeechKey,
+    /** Save waits for a usable speech server address and, with Groq chosen, a key. */
+    saveBlocked: !!whisperServerError || !!speechKeyProblem(groqChosen, snapshot.hasGroqSpeechKey, !!groqKey.typed, groqKey.remove),
     speechRate,
     speechRateText: speechRateLabel(speechRate),
     speechRateRange: { min: SPEECH_RATE_MIN, max: SPEECH_RATE_MAX, step: SPEECH_RATE_STEP },

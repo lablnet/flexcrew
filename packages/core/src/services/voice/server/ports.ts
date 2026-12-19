@@ -35,6 +35,8 @@ export interface VoiceSettingsPort {
   configuredProviders(): ReadonlySet<ProviderId>;
   /** The chat model saved for a provider, if any. */
   savedModel(provider: ProviderId): string | undefined;
+  /** A key saved for one speech service only (not a chat provider); undefined when none is saved. */
+  speechServiceKey?(service: 'groq'): string | undefined;
 }
 
 /**

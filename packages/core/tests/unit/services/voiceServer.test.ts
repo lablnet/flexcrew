@@ -36,9 +36,11 @@ function fakeSettings(options: {
   keys?: Partial<Record<ProviderId, string>>;
   prefs?: Partial<VoicePreferences>;
   models?: Partial<Record<ProviderId, string>>;
+  groqKey?: string;
 } = {}): VoiceSettingsPort {
   const keys = options.keys ?? {};
   return {
+    speechServiceKey: () => options.groqKey,
     credentials: (provider) => ({ apiKey: keys[provider], baseURL: `https://${provider}.example/v1/` }),
     preferences: () => ({ ...basePrefs, ...options.prefs }),
     defaultProvider: () => 'anthropic',
@@ -147,6 +149,41 @@ describe('a speech server on this computer', () => {
   it('says when the server does not answer', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(transcribeAudio(deps(fakeSettings({ prefs: server })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/did not answer/);
+  });
+});
+
+describe('Groq speech to text', () => {
+  it('uses the key saved for speech only, the fast model first, and refuses redirects', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: ' hello ' })));
+    const result = await transcribeAudio(deps(fakeSettings({ groqKey: 'gsk-test', prefs: { voiceDictationBackend: 'groq', voiceDictationLanguage: 'de' } })), { audioBase64: audio, mimeType: 'audio/wav' });
+    expect(result).toEqual({ text: 'hello', backend: 'groq' });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer gsk-test');
+    expect(init?.redirect).toBe('error');
+    expect((init?.body as FormData).get('model')).toBe('whisper-large-v3-turbo');
+    expect((init?.body as FormData).get('language')).toBe('de');
+  });
+
+  it('is used only when chosen with a key, and says what to fix', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ text: 'hi' })));
+    await transcribeAudio(deps(fakeSettings({ groqKey: 'gsk-test', keys: { openai: 'sk-test' } })), { audioBase64: audio, mimeType: 'audio/wav' });
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://openai.example/v1/audio/transcriptions');
+    fetchMock.mockReset();
+    await expect(transcribeAudio(deps(fakeSettings({ keys: { openai: 'sk-test' }, prefs: { voiceDictationBackend: 'groq' } })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/Groq speech-to-text is selected/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    await expect(transcribeAudio(deps(fakeSettings({ groqKey: 'bad', prefs: { voiceDictationBackend: 'groq' } })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/Groq refused the key/);
+  });
+
+  it('is never used in private mode', async () => {
+    configurePrivacy({ ...privacyPreferencesSchema.parse({ privateMode: true, privateModel: 'ollama:llama3' }), providers: [] });
+    try {
+      await expect(transcribeAudio(deps(fakeSettings({ groqKey: 'gsk-test', prefs: { voiceDictationBackend: 'groq' } })), { audioBase64: audio, mimeType: 'audio/wav' })).rejects.toThrow(/Private mode requires/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      configurePrivacy({ ...privacyPreferencesSchema.parse({}), providers: [] });
+    }
   });
 });
 

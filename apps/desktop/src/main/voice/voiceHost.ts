@@ -27,6 +27,7 @@ export const desktopVoiceSettings: VoiceSettingsPort = {
   defaultProvider: () => desktopSettings.snapshot().defaultProvider,
   configuredProviders: getConfiguredProviders,
   savedModel: (provider) => desktopSettings.snapshot().providers.find((p) => p.id === provider)?.model,
+  speechServiceKey: (service) => (service === 'groq' ? desktopSettings.groqSpeechKey() : undefined),
 };
 
 /** Settings plus the ONNX utility process, as handed to every voice service. */

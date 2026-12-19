@@ -159,6 +159,7 @@ export const DICTATION_BACKEND_OPTIONS: ReadonlyArray<ExplainedOption<VoiceDicta
   { value: 'local', label: 'On this computer (offline)', description: 'Your voice never leaves your computer.' },
   { value: 'whisper-server', label: 'Whisper server on this computer', description: 'A whisper.cpp or faster-whisper server you run yourself. Your voice never leaves your computer.' },
   { value: 'openai', label: 'OpenAI (cloud)', description: 'Very accurate. Uses your OpenAI key.' },
+  { value: 'groq', label: 'Groq (cloud)', description: 'Very fast Whisper in the cloud. Uses a Groq key you enter below, for speech only.' },
   { value: 'gemini', label: 'Google Gemini (cloud)', description: 'Uses your Google key.' },
   { value: 'compatible', label: 'Custom server', description: 'An OpenAI-compatible server you configured under Models & providers.' },
   { value: 'browser', label: 'Basic browser speech', description: 'Last-resort fallback; may not work in every setup.' },
@@ -228,6 +229,7 @@ export interface VoiceStatusRow {
 const DICTATION_NAMES: Record<string, string> = {
   local: 'On this computer (offline)',
   'whisper-server': 'Whisper server on this computer',
+  groq: 'Groq (cloud)',
   openai: 'OpenAI (cloud)',
   gemini: 'Google Gemini (cloud)',
   compatible: 'Your custom server',
@@ -309,4 +311,23 @@ export const WHISPER_SERVER_SETTING = {
 export function whisperServerProblem(address: string, chosen: boolean): string | null {
   if (!address.trim()) return chosen ? 'Enter the address your speech server listens on.' : null;
   return loopbackUrlProblem(address);
+}
+
+/** Copy for the Groq key, which is used for speech to text only. */
+export const GROQ_KEY_SETTING = {
+  label: 'Groq API key',
+  placeholder: 'Paste your Groq key (starts with gsk_)',
+  savedPlaceholder: 'Saved. Enter a new key to replace it',
+} as const;
+
+/** Why Settings cannot be saved with a speech service whose key is missing, or null. */
+export function speechKeyProblem(chosen: boolean, saved: boolean, typed: boolean, removing: boolean): string | null {
+  if (!chosen) return null;
+  return removing || (!saved && !typed) ? 'Enter the key, or choose another service.' : null;
+}
+
+/** Whether a key for one speech service is saved, in words. */
+export function speechKeyStatus(saved: boolean, removing: boolean): string {
+  if (removing) return 'The saved key will be removed when you save.';
+  return saved ? 'A key is saved in your system keychain. It is only used for speech to text.' : 'No key saved yet. It is kept in your system keychain and only used for speech to text.';
 }

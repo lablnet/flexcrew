@@ -3,7 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import { CALL_SUMMARY_SETTING, CHAT_ANNOUNCE_SETTING, dictationLanguageOptions, optionLabel, WHISPER_SERVER_SETTING } from '../../lib/voice/voiceSettingsView.js';
+import { CALL_SUMMARY_SETTING, CHAT_ANNOUNCE_SETTING, dictationLanguageOptions, optionLabel, GROQ_KEY_SETTING, WHISPER_SERVER_SETTING } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
@@ -339,6 +339,30 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 <p className={`m-0 mt-1 break-words text-[11px] ${vm.whisperServerError ? 'text-amber-300' : 'text-subtle'}`}>{vm.whisperServerError ?? WHISPER_SERVER_SETTING.description}</p>
               </div>
             )}
+            {vm.groqChosen && (
+              <div className="mt-2">
+                <label htmlFor="setting-groqSpeechKey" className="mb-1 block text-xs font-medium text-white">{GROQ_KEY_SETTING.label}</label>
+                <input
+                  id="setting-groqSpeechKey"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={settingsInputClass}
+                  value={vm.groqKey.value}
+                  placeholder={vm.hasGroqKey && !vm.groqKey.remove ? GROQ_KEY_SETTING.savedPlaceholder : GROQ_KEY_SETTING.placeholder}
+                  onChange={(e) => vm.groqKey.setValue(e.target.value)}
+                />
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="m-0 min-w-0 flex-1 break-words text-[11px] text-subtle">{vm.groqKeyStatus}</p>
+                  {vm.hasGroqKey && (
+                    <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-subtle">
+                      <input type="checkbox" checked={vm.groqKey.remove} onChange={(e) => vm.groqKey.setRemove(e.target.checked)} />
+                      Remove the saved key
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
             {vm.capabilities?.localStt && (
               <p className="m-0 mt-2 text-[11px] text-subtle">
                 Offline on this computer: <strong className="text-white">{vm.capabilities.localStt.label}</strong>. {vm.capabilities.localStt.detail}
@@ -386,7 +410,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
       <SettingsSaveBar
         changed={vm.changed}
         busy={vm.busy}
-        disabled={disabled || !!vm.whisperServerError}
+        disabled={disabled || vm.saveBlocked}
         saved={vm.saved}
         error={vm.error}
         savedText="Voice settings saved."

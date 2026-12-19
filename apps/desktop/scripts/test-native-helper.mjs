@@ -17,6 +17,7 @@ const sources = resolve(repoRoot, 'native/desktop-control/mac/Sources');
 const checks = [
   { check: 'SecureFieldMaskCheck.swift', uses: ['SecureFieldMask.swift'] },
   { check: 'AppCaptureCheck.swift', uses: ['AppCapture.swift'] },
+  { check: 'TextVerificationCheck.swift', uses: ['TextVerification.swift'] },
 ];
 const out = mkdtempSync(join(tmpdir(), 'flexcrew-native-check-'));
 try {

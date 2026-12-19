@@ -94,6 +94,8 @@ final class HelperState {
     var axCounter: Int = 0
     var takeoverTap: CFMachPort?
     var takeoverSource: CFRunLoopSource?
+    /// The last select-all confirmed in a background app; any other input forgets it.
+    var backgroundSelection: BackgroundSelection?
 
     func cacheElement(_ el: AXUIElement) -> String {
         axCounter += 1
@@ -656,10 +658,14 @@ func performKeyboardAction(params: [String: Any]) -> [String: Any] {
     let src = CGEventSource(stateID: .hidSystemState)
 
     if type == "type_text" {
-        if isFocusedElementSecure() {
+        let text = params["text"] as? String ?? ""
+        // In the background the field is the target process's own, not the front app's.
+        if bg, let pid {
+            if let result = backgroundType(pid: pid, text: text) { return result }
+            if let el = appFocusedElement(pid: pid), isSecureElement(el) { return ["ok": false, "blockedSecureField": true] }
+        } else if isFocusedElementSecure() {
             return ["ok": false, "blockedSecureField": true]
         }
-        let text = params["text"] as? String ?? ""
         for scalar in text.utf16 {
             var ch = scalar
             if let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
@@ -676,8 +682,14 @@ func performKeyboardAction(params: [String: Any]) -> [String: Any] {
     guard let key = params["key"] as? String, let code = keyCodeFor(key) else {
         return ["ok": false, "error": "Unsupported key"]
     }
+    let modifierNames = params["modifiers"] as? [String] ?? []
+    if bg, let pid, type == "press_key" || type == "key_press", isSelectAllKey(key, modifiers: modifierNames),
+       let result = backgroundSelectAll(pid: pid) {
+        return result
+    }
+    state.backgroundSelection = nil
     var flags: CGEventFlags = []
-    for mod in (params["modifiers"] as? [String] ?? []) {
+    for mod in modifierNames {
         switch mod {
         case "Control": flags.insert(.maskControl)
         case "Alt": flags.insert(.maskAlternate)
@@ -844,6 +856,7 @@ func handleRequest(_ req: RpcRequest) {
             respondError(id: req.id, message: "Target application not found")
         }
     case "mouse_action":
+        state.backgroundSelection = nil
         respond(id: req.id, result: performMouseAction(params: params))
     case "keyboard_action":
         respond(id: req.id, result: performKeyboardAction(params: params))

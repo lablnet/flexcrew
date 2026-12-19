@@ -4,7 +4,10 @@ import { projectIdFromCoworkSession, type CoworkProject } from '@flexcrew/core/t
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
 import { useChatProjects, type OpenChatPlace } from './useChatProjects.js';
 import { useChatListView } from './useChatListView.js';
-import { useChatPullRequests } from './useChatPullRequests.js';
+import { useChatPullRequestLists, useChatPullRequests } from './useChatPullRequests.js';
+import { useLinkPullRequest } from './useLinkPullRequest.js';
+import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
+import { pullRequestMenuEntries } from '../lib/chatPullRequests.js';
 import { mergeSearchResults } from '../lib/sessionSearchResults.js';
 import { sessionTitle } from '../lib/sessionTitle.js';
 import { useChatTitles } from './useChatTitles.js';
@@ -15,10 +18,10 @@ import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { sessionRowStatus, type SessionActivity } from '../../../shared/sessionActivity.js';
 
-export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside' | 'window';
+export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside' | 'window' | 'pull-request' | 'link';
 
 export interface SessionMenuAction {
-  id: 'rename' | 'pin' | 'archive' | 'delete' | 'beside' | 'window';
+  id: 'rename' | 'pin' | 'archive' | 'delete' | 'beside' | 'window' | 'link-pull-request' | `pull-request-${number}`;
   label: string;
   icon: SessionMenuIcon;
   danger?: boolean;
@@ -54,6 +57,8 @@ interface Options {
 export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: Options) {
   const { titleFor, rename } = useChatTitles();
   const pullRequests = useChatPullRequests(sessions);
+  const pullRequestLists = useChatPullRequestLists();
+  const linkPullRequest = useLinkPullRequest();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -111,6 +116,14 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
       ...(!isActive && !session.archived && (activeTab === 'code' || activeTab === 'cowork')
         ? [{ id: 'window' as const, label: 'Open in new window', icon: 'window' as const, run: () => void report(window.agentApi.openChatWindow(session.name).then(() => null, (error: unknown) => ipcErrorMessage(error, 'The window could not be opened.'))) }]
         : []),
+      // The chat's pull requests (newest first), and linking one more: a Code chat works in a repository.
+      ...pullRequestMenuEntries(pullRequestLists.get(session.name)).map((entry, index) => ({
+        id: `pull-request-${index}` as const, label: entry.label, icon: 'pull-request' as const, title: entry.url,
+        run: () => void report(window.agentApi.openChatPullRequest(session.name, entry.url).then(() => null, (error: unknown) => ipcErrorMessage(error, 'The pull request could not be opened.'))),
+      })),
+      ...(!session.archived && (sessionModeForName(session.name) === 'build' || pullRequestLists.has(session.name))
+        ? [{ id: 'link-pull-request' as const, label: 'Link pull request…', icon: 'link' as const, run: () => linkPullRequest.open(session.name) }]
+        : []),
       { id: 'rename', label: 'Rename', icon: 'rename', run: () => startEdit(session.name) },
       { id: 'pin', label: session.pinned ? 'Unpin' : 'Pin to top', icon: session.pinned ? 'unpin' : 'pin', run: () => void report(onPin(session.name, !session.pinned)) },
       { id: 'archive', label: session.archived ? 'Restore from archive' : 'Archive', icon: session.archived ? 'restore' : 'archive', run: () => void report(onArchive(session.name, !session.archived)) },
@@ -120,7 +133,7 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
         run: () => { setDeleteError(null); setDeleteTarget(session.name); },
       },
     ];
-  }, [menu, sessions, activeSession, activeTab, deleteBlocked, onPin, onArchive, startEdit]);
+  }, [menu, sessions, activeSession, activeTab, deleteBlocked, onPin, onArchive, startEdit, pullRequestLists]);
 
   const cancelDelete = () => { if (!deleteBusy) { setDeleteTarget(null); setDeleteError(null); } };
   const confirmDelete = async () => {
@@ -153,6 +166,8 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
   return {
     // one chat's row
     rowOf,
+    // "Link pull request…" from the row menu
+    linkPullRequest,
     // project header
     projects,
     // order, forks and the archive (see `useChatListView`)

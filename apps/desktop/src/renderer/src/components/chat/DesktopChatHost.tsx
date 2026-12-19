@@ -10,6 +10,8 @@ import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
 import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
 import { renderChatCard } from '../cards/renderChatCard.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
+import { useChatPullRequestLists } from '../../hooks/useChatPullRequests.js';
+import { pullRequestLinkLookup } from '../../lib/chatPullRequests.js';
 
 /** Speaker button: reads the message aloud, or stops it while it's playing. */
 function ReadAloudButton({ text }: { text: string }) {
@@ -59,9 +61,12 @@ export function DesktopChatHost({ canRunCommands = false, children }: { canRunCo
   const { openFile } = useFileViewer();
   const run = useTerminalController()?.run;
   const runCommand = canRunCommands ? run : undefined;
+  // Pull request chips show the state and title the host knows; a new list redraws them.
+  const lists = useChatPullRequestLists();
+  const pullRequestLink = useMemo(() => pullRequestLinkLookup(lists), [lists]);
   const value = useMemo<ChatHostApi>(
-    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight, ErrorAction }),
-    [openFile, runCommand],
+    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, pullRequestLink, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight, ErrorAction }),
+    [openFile, runCommand, pullRequestLink],
   );
   return <ChatHostProvider value={value}>{children}</ChatHostProvider>;
 }

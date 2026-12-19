@@ -1,9 +1,14 @@
 import { ChevronDown, GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, MoreHorizontal, Pin } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+import type { PullRequestBadgeState } from '@flexcrew/core/services/git/chatPullRequestSummary.js';
 
 export interface SessionPullRequestBadge {
-  state: 'open' | 'draft' | 'merged' | 'closed';
+  /** The state worth attention most (an open one before a merged one). */
+  state: PullRequestBadgeState;
+  /** What a screen reader and the tooltip say: every pull request of the chat. */
   label: string;
+  /** How many pull requests the chat has; the number shows beside the icon when more than one. */
+  count?: number;
 }
 
 interface SessionRowProps {
@@ -42,9 +47,15 @@ const PR_ICONS = {
   closed: { Icon: GitPullRequestClosed, color: 'text-red-400' },
 };
 
-function PullRequestBadge({ state, label }: SessionPullRequestBadge) {
+function PullRequestBadge({ state, label, count }: SessionPullRequestBadge) {
   const { Icon, color } = PR_ICONS[state];
-  return <span role="img" aria-label={label} title={label} className={cn('flex shrink-0', color)}><Icon className="h-3.5 w-3.5" aria-hidden="true" /></span>;
+  const several = typeof count === 'number' && count > 1;
+  return (
+    <span role="img" aria-label={label} title={label} data-pr-count={count ?? 1} className={cn('flex shrink-0 items-center gap-0.5', color)}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {several && <span aria-hidden="true" className="text-[11px] font-medium leading-none tabular-nums">{count > 99 ? '99+' : count}</span>}
+    </span>
+  );
 }
 
 /** One chat in the list: click to open, double-click to rename, "⋯" or right-click for more. */

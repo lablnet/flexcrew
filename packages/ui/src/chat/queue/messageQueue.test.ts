@@ -138,10 +138,12 @@ describe('message queue admission', () => {
 });
 
 describe('adding a waiting message to the running turn', () => {
-  it('allows plain text only, never a command, a file or a message already handed over', () => {
+  it('allows text and files, never a command, an empty message or one already handed over', () => {
     expect(canSteer(message('a'), false)).toBe(true);
     expect(canSteer(message('a'), true)).toBe(false);
-    expect(canSteer(message('a', 'chat-a', { attachments: ['file'] }), false)).toBe(false);
+    expect(canSteer(message('a', 'chat-a', { attachments: ['file'] }), false)).toBe(true);
+    expect(canSteer(message('a', 'chat-a', { text: '', attachments: ['file'] }), false)).toBe(true);
+    expect(canSteer(message('a', 'chat-a', { text: '', attachments: ['file'] }), true)).toBe(false);
     expect(canSteer(message('a', 'chat-a', { text: '   ' }), false)).toBe(false);
     expect(canSteer(message('a', 'chat-a', { steering: true }), false)).toBe(false);
   });

@@ -19,6 +19,7 @@ const flexPilotBarApi: FlexPilotBarApi = {
   start: (request) => ipcRenderer.invoke('flex-pilot:start', request),
   stop: () => ipcRenderer.invoke('flex-pilot:stop'),
   answer: (id, approved) => ipcRenderer.invoke('flex-pilot:answer', id, approved),
+  hold: (id, holding) => ipcRenderer.invoke('flex-pilot:hold', id, holding),
   steer: (id, text) => ipcRenderer.invoke('flex-pilot:steer', id, text),
   readiness: () => ipcRenderer.invoke('flex-pilot:readiness'),
   history: () => ipcRenderer.invoke('flex-pilot:history'),

@@ -4,6 +4,7 @@ import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { FlexPilotQuestion } from './FlexPilotQuestion.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { MODE_CHOICES, lineReason, outcomeLabel, resultLine, timingLine } from '../../lib/flexPilot.js';
 
@@ -56,14 +57,14 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
         {/* Pinned while the list scrolls: a question, a problem, and the running task with Stop stay in view. */}
         <div className="sticky top-0 z-10 -mx-3.5 flex flex-col gap-2.5 bg-surface-sidebar px-3.5 pb-1.5 empty:hidden">
           {panel.questions.map((q) => (
-            <div key={q.id} role="alertdialog" aria-label="Flex Pilot asks" className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-2.5">
-              <p className="m-0 break-words text-xs font-medium text-white">{q.summary}</p>
-              <p className="m-0 break-words text-[11px] text-subtle">{q.reason}</p>
-              <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" onClick={() => void pilot.answer(q.id, false)} className={button}>No</button>
-                <button type="button" onClick={() => void pilot.answer(q.id, true)} className={primary}>Yes, go ahead</button>
-              </div>
-            </div>
+            <FlexPilotQuestion
+              key={q.id}
+              question={q}
+              onAnswer={(approved) => void pilot.answer(q.id, approved)}
+              onHold={(holding) => pilot.hold(q.id, holding)}
+              buttonClass={button}
+              primaryClass={primary}
+            />
           ))}
 
           {pilot.error && <p role="alert" className="m-0 break-words text-xs text-amber-300">{pilot.error}</p>}

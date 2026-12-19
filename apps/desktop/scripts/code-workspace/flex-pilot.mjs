@@ -117,6 +117,29 @@ export default async function flexPilot(t) {
   assert.ok(await inBar(`(() => { const now = document.querySelector('[aria-label="Now"]').getBoundingClientRect(); return now.top >= 0 && now.bottom <= window.innerHeight; })()`), 'The running task and Stop stay in view while the list scrolls');
   assert.ok(await inBar(`[...document.querySelectorAll('[aria-label="What Flex Pilot did"] li')].some(li => li.innerText.includes('click 1 1'))`), 'Every step is kept in the list');
   if (folder) writeFileSync(join(folder, 'flex-pilot-bar-long.png'), (await barWindow().webContents.capturePage()).toPNG());
+  // A risky step counts down and is cancelled unless the user says yes; pointing at it pauses the countdown.
+  const risky = { type: 'confirm', id: 'q-risky', summary: 'press Send', reason: 'it sends a message', countdownMs: 5000 };
+  sendEvent({ ...risky, expiresAt: Date.now() + 5000 });
+  const question = `document.querySelector('[aria-label="Flex Pilot asks"]')`;
+  await waitFor(
+    async () => inBar(`(() => { const q = ${question}; return !!q && /Cancelled in [1-5] s/.test(q.innerText) && !!q.querySelector('[role="progressbar"]') && q.innerText.includes('Do it'); })()`),
+    'A risky step shows its countdown, Cancel and Do it',
+  );
+  const holds = [];
+  const holdHandler = ipcMain._invokeHandlers?.get('flex-pilot:hold');
+  assert.ok(holdHandler, 'flex-pilot:hold is registered');
+  ipcMain._invokeHandlers.set('flex-pilot:hold', (event, id, holding) => (holds.push([id, holding]), holdHandler(event, id, holding)));
+  try {
+    await inBar(`${question}.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))`);
+    await waitFor(async () => holds.some(([id, holding]) => id === 'q-risky' && holding === true), 'Pointing at the question asks Flex Pilot to hold it');
+  } finally {
+    ipcMain._invokeHandlers.set('flex-pilot:hold', holdHandler);
+  }
+  sendEvent({ ...risky, expiresAt: Date.now() + 60_000, held: true, remainingMs: 3000 });
+  await waitFor(async () => inBar(`${question}?.innerText.includes('Paused while you read') === true`), 'A held question says its countdown is paused');
+  sendEvent({ type: 'confirm-ended', id: 'q-risky', how: 'timed_out' });
+  await waitFor(async () => inBar(`!${question}`), 'A question that ran out leaves the bar');
+
   sendEvent({ type: 'finished', id: 'test-run', result: { status: 'stuck', summary: 'open "Notes" failed: Notes is not allowed yet (3 times in a row)', turns: 3, commands: 60 }, timing: null });
   await waitFor(async () => inBar(`(() => { const last = document.querySelector('[aria-label="Last task"]'); return !!last && last.innerText.includes(${JSON.stringify(longTask)}) && last.innerText.includes('Ended: it got stuck: open "Notes" failed'); })()`), 'The ended task and its result are shown in full');
 

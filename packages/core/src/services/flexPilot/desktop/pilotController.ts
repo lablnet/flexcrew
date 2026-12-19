@@ -28,7 +28,7 @@ import { DEFAULT_PILOT_PACE, pacePauseMs, type PilotPace } from '../pacing.js';
 import { createSessionClock, TimingLog, type DerivedClock } from '../timing/actionClocks.js';
 import type { LatencySummary } from '../../../utils/stats/latency.js';
 import { PILOT_NAME, pilotOwnerId } from '../product.js';
-import { ConfirmationBroker, type ConfirmationEnd, type CurrentState } from '../safety/confirmations.js';
+import { ConfirmationBroker, countdownMs, type AnswerResult, type ConfirmationEnd, type CurrentState } from '../safety/confirmations.js';
 import type { TextRules } from '../safety/keyRules.js';
 import { SafetyGate } from '../safety/safetyGate.js';
 import { textRules as defaultTextRules } from '../safety/text/textRules.js';
@@ -59,7 +59,19 @@ export type PilotHostEvent =
   | { type: 'state'; view: PilotView }
   | { type: 'line'; line: string; outcome: string; reason?: string }
   | { type: 'said'; text: string }
-  | { type: 'confirm'; id: string; summary: string; reason: string; expiresAt: number }
+  | {
+      type: 'confirm';
+      id: string;
+      summary: string;
+      reason: string;
+      /** When it ends as a no (wall clock, ms). Sent again with the same id when it is held or let go. */
+      expiresAt: number;
+      /** The countdown's full length, for a risky action; absent for a question with the plain limit. */
+      countdownMs?: number;
+      /** Held by the user: the countdown stands still, with `remainingMs` left. */
+      held?: boolean;
+      remainingMs?: number;
+    }
   | { type: 'confirm-ended'; id: string; how: ConfirmationEnd }
   | { type: 'finished'; id: string; result: TaskResult; timing: RunTiming };
 
@@ -112,6 +124,10 @@ export interface PilotControllerDeps {
   emit(event: PilotHostEvent): void;
   newId(): string;
   limits?: Partial<TaskLimits>;
+  /** Seconds a question about a risky action counts down before it ends as a no; read at each question. */
+  countdownSeconds?: () => number;
+  /** How soon after a question appears a yes counts; `CONFIRMATION_SETTLE_MS` when absent. */
+  confirmSettleMs?: number;
   /** Timers and clock for confirmations; real ones when absent. */
   now?: () => number;
   /** Monotonic milliseconds for the action clocks; `performance.now` when absent. */
@@ -152,12 +168,23 @@ export class PilotController {
     this.broker = new ConfirmationBroker({
       now: this.now,
       newId: deps.newId,
+      settleMs: deps.confirmSettleMs,
       setTimer: deps.setTimer ?? ((run, ms) => setTimeout(run, ms)),
       clearTimer: deps.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>)),
-      notify: (event) =>
-        'pending' in event
-          ? deps.emit({ type: 'confirm', id: event.pending.id, summary: event.pending.summary, reason: event.pending.reason, expiresAt: event.pending.expiresAt })
-          : deps.emit({ type: 'confirm-ended', id: event.ended, how: event.how }),
+      notify: (event) => {
+        if (!('pending' in event)) return deps.emit({ type: 'confirm-ended', id: event.ended, how: event.how });
+        const { id, summary, reason, expiresAt, countdownMs: total, held, remainingMs } = event.pending;
+        deps.emit({
+          type: 'confirm',
+          id,
+          summary,
+          reason,
+          expiresAt,
+          ...(total !== undefined ? { countdownMs: total } : {}),
+          ...(held !== undefined ? { held } : {}),
+          ...(remainingMs !== undefined ? { remainingMs } : {}),
+        });
+      },
     });
   }
 
@@ -227,10 +254,17 @@ export class PilotController {
   }
 
   /** The user's answer to a confirmation; counts only for the open question of the current run. */
-  answer(id: string, approved: boolean): 'accepted' | 'stale' | 'unknown' {
+  answer(id: string, approved: boolean): AnswerResult {
     const run = this.run;
     if (!run) return 'unknown';
     return this.broker.answer(id, approved === true, this.current(run));
+  }
+
+  /** The user is reading question `id` (true) or moved away (false): its countdown stands still meanwhile. */
+  hold(id: string, holding: boolean): void {
+    const run = this.run;
+    if (!run || !this.broker.open(run.owner).some((q) => q.id === id)) return;
+    this.broker.hold(id, holding === true);
   }
 
   /** The desktop service's state changed: a pause of this run's control ends the run. */
@@ -377,7 +411,7 @@ export class PilotController {
         scorer: decider === localDecider ? null : deciderRiskScorer(decider),
       }),
       session: run.session,
-      confirm: this.broker.portFor(() => this.current(run)),
+      confirm: this.broker.portFor(() => this.current(run), () => countdownMs(deps.countdownSeconds?.())),
       parser: (request) => planner.parserOptions(request),
       assessContext: (_command: PilotCommand, request) => ({ frame: request.frame, context: `Task: ${request.task}` }),
       onEvent: (event) => this.report(event),

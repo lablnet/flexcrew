@@ -85,6 +85,7 @@ const controller = new PilotController({
   platform: platform(),
   planner: openChatPilotModel,
   checker: openChatPilotChecker,
+  countdownSeconds: () => desktopSettings.store.read().preferences.flexPilotCountdown,
   // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
   allowAnyApp: () => desktopSettings.store.read().preferences.desktopControlAllowAnyApp === true,
   emit: (event) => {

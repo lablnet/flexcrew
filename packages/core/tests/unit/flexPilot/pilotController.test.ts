@@ -34,6 +34,9 @@ function setup(
     /** The checker's answers to "is it done?", one per check; without it no checker is given. */
     doneScores?: number[];
     checkerCanSee?: boolean;
+    /** How soon a yes counts; 0 here unless a case checks it. */
+    settleMs?: number;
+    countdownSeconds?: () => number;
   } = {},
 ) {
   const acts: { owner: string; req: DesktopActRequest }[] = [];
@@ -98,6 +101,8 @@ function setup(
       }
     : undefined;
   const controller = new PilotController({
+    confirmSettleMs: opts.settleMs ?? 0,
+    countdownSeconds: opts.countdownSeconds,
     checker: checker ? () => checker : undefined,
     overlay: opts.overlay ? { show: (shapes) => void shown.push(shapes.map((x) => x.kind)), clear: (ms) => void shown.push(`clear ${ms}`) } : undefined,
     opener: opts.opener
@@ -216,6 +221,40 @@ describe('the Flex Pilot controller', () => {
     expect(t.acts.map((a) => a.req.action)).toEqual(['type_text']);
   });
 
+  it('counts a risky question down from the setting and ends it as a no, posting nothing', async () => {
+    const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true, countdownSeconds: () => 1 });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
+    const asked = await t.confirmation();
+    expect(asked).toMatchObject({ countdownMs: 1000 });
+    expect(await t.finished()).toMatchObject({ status: 'denied' });
+    expect(t.acts).toHaveLength(0);
+    expect(t.events).toContainEqual({ type: 'confirm-ended', id: asked.id, how: 'timed_out' });
+  });
+
+  it('ignores a yes that comes the moment the question appears', async () => {
+    const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true, settleMs: 60_000 });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
+    const asked = await t.confirmation();
+    expect(t.controller.answer(asked.id, true)).toBe('early');
+    expect(t.acts).toHaveLength(0);
+    expect(t.controller.answer(asked.id, false)).toBe('accepted');
+    expect(await t.finished()).toMatchObject({ status: 'denied' });
+  });
+
+  it('holds a question while the user reads it, and says so to the bar', async () => {
+    const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true, countdownSeconds: () => 1 });
+    t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
+    const asked = await t.confirmation();
+    t.controller.hold(asked.id, true);
+    t.controller.hold('not-an-id', true);
+    const held = t.events.filter((e): e is Extract<PilotHostEvent, { type: 'confirm' }> => e.type === 'confirm' && e.id === asked.id);
+    expect(held.at(-1)).toMatchObject({ held: true, countdownMs: 1000 });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(t.acts).toHaveLength(0);
+    expect(t.controller.answer(asked.id, true)).toBe('accepted');
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+  });
+
   it('ends the task on a no, posting nothing', async () => {
     const t = setup(['type "rm -x"\n', 'done "typed"\n'], { confirmTyped: true });
     t.controller.start({ task: 'enter the cleanup command', mode: 'background' });
@@ -279,6 +318,8 @@ describe('the Flex Pilot controller', () => {
     t.controller.start({ task: 'x', mode: 'background', app: 'Notes' });
     const asked = await t.confirmation();
     expect(asked).toMatchObject({ summary: 'Let Flex Pilot control Notes', reason: 'policy says ask' });
+    // Allowing an app is not a risky action: it waits the full minute, with no countdown.
+    expect(asked.countdownMs).toBeUndefined();
     expect(t.acts).toHaveLength(0);
     t.controller.answer(asked.id, true);
     expect(await t.finished()).toMatchObject({ status: 'done' });

@@ -54,6 +54,7 @@ export const FLEX_PILOT_BAR_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'flex-pilot:start',
   'flex-pilot:stop',
   'flex-pilot:answer',
+  'flex-pilot:hold',
   'flex-pilot:steer',
   'flex-pilot:readiness',
   'flex-pilot:history',

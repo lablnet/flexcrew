@@ -27,7 +27,13 @@ export interface FlexPilotQuestion {
   id: string;
   summary: string;
   reason: string;
+  /** When it ends as a no (wall clock, ms). */
   expiresAt: number;
+  /** The countdown's full length, for a risky step; absent for a question with the plain limit. */
+  countdownMs?: number;
+  /** Held while the user reads it: the countdown stands still with `remainingMs` left. */
+  held?: boolean;
+  remainingMs?: number;
 }
 
 export interface FlexPilotPanel {
@@ -57,9 +63,20 @@ export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): F
       return withEntry(panel, { kind: 'line', text: event.line, outcome: event.outcome, reason: event.reason });
     case 'said':
       return withEntry(panel, { kind: 'said', text: event.text });
-    case 'confirm':
-      if (panel.questions.some((q) => q.id === event.id)) return panel;
-      return { ...panel, questions: [...panel.questions, { id: event.id, summary: event.summary, reason: event.reason, expiresAt: event.expiresAt }] };
+    case 'confirm': {
+      // The same question comes again when it is held or let go: it replaces the one shown.
+      const question: FlexPilotQuestion = {
+        id: event.id,
+        summary: event.summary,
+        reason: event.reason,
+        expiresAt: event.expiresAt,
+        ...(event.countdownMs !== undefined ? { countdownMs: event.countdownMs } : {}),
+        ...(event.held !== undefined ? { held: event.held } : {}),
+        ...(event.remainingMs !== undefined ? { remainingMs: event.remainingMs } : {}),
+      };
+      const known = panel.questions.some((q) => q.id === event.id);
+      return { ...panel, questions: known ? panel.questions.map((q) => (q.id === event.id ? question : q)) : [...panel.questions, question] };
+    }
     case 'confirm-ended':
       return { ...panel, questions: panel.questions.filter((q) => q.id !== event.id) };
     case 'finished':
@@ -67,6 +84,21 @@ export function reduceFlexPilot(panel: FlexPilotPanel, event: PilotHostEvent): F
     default:
       return panel;
   }
+}
+
+/** What is left of a question's countdown at `now`: whole seconds (rounded up) and the share left; null without one. */
+export function countdownLeft(question: FlexPilotQuestion, now: number): { seconds: number; fraction: number } | null {
+  const total = question.countdownMs;
+  if (total === undefined || !(total > 0)) return null;
+  const left = Math.max(0, Math.min(total, question.held ? (question.remainingMs ?? 0) : question.expiresAt - now));
+  return { seconds: Math.ceil(left / 1000), fraction: left / total };
+}
+
+/** What the bar says about an answer that did not count; null when it did. */
+export function answerProblem(outcome: string): string | null {
+  if (outcome === 'stale') return 'That question no longer applies; the task moved on.';
+  if (outcome === 'early') return 'Read the step first, then choose.';
+  return null;
 }
 
 /** Whether a run is going on (the form is locked and Stop is offered). */

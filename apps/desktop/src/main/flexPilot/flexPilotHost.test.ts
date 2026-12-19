@@ -26,6 +26,9 @@ function fakeController(opts: { refuse?: string } = {}) {
         calls.push(['answer', id, approved]);
         return 'accepted' as const;
       },
+      hold: (id: string, holding: boolean) => {
+        calls.push(['hold', id, holding]);
+      },
       steer: (id: string, text: unknown) => {
         calls.push(['steer', id, text]);
         return { ok: true as const };
@@ -80,6 +83,19 @@ describe('the Flex Pilot host', () => {
     expect(fake.calls).toEqual([]);
     expect(host.answer('c-1', true)).toBe('accepted');
     expect(fake.calls).toEqual([['answer', 'c-1', true]]);
+  });
+
+  it('holds a question only for a string id and a real boolean', () => {
+    const fake = fakeController();
+    const host = createFlexPilotHost(fake.controller as never);
+    host.hold('c-1', 'true');
+    host.hold(7, true);
+    host.hold('', true);
+    host.hold('x'.repeat(129), false);
+    expect(fake.calls).toEqual([]);
+    host.hold('c-1', true);
+    host.hold('c-1', false);
+    expect(fake.calls).toEqual([['hold', 'c-1', true], ['hold', 'c-1', false]]);
   });
 
   it('stops and disposes through the controller', async () => {

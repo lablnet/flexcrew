@@ -6,7 +6,7 @@ import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/r
 import type { FlexPilotBarApi, FlexPilotSummon } from '../../../shared/types/flexPilotBar.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
-import { canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 
 /** How long the bar has to show before a summon opens the microphone. */
@@ -91,10 +91,16 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   const answer = useCallback(async (id: string, approved: boolean) => {
     try {
       const outcome = await api.answer(id, approved);
-      if (outcome === 'stale') setError('That question no longer applies; the task moved on.');
+      const problem = answerProblem(outcome);
+      if (problem) setError(problem);
     } catch (e) {
       setError(ipcErrorMessage(e, 'The answer did not reach Flex Pilot.'));
     }
+  }, [api]);
+
+  // The user reads a question: its countdown stands still until they move away.
+  const hold = useCallback((id: string, holding: boolean) => {
+    void api.hold(id, holding).catch(() => undefined);
   }, [api]);
 
   // Changing the task while it runs: the words go to the run the bar shows, by its id.
@@ -171,7 +177,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
 
   return {
     panel, form, change, running, problem, error, status: statusLine(panel, problem), target: targetLabel(form), aimAtScreen: () => change({ app: '' }),
-    start, stop, answer, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel),
+    start, stop, answer, hold, taskRef, dictation, steerText, setSteerText, steer, steerable: canSteer(panel),
     canContinueInChat: handoff !== null, continueInChat, history: historyRows(records, Date.now()), replay, clearHistory,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
 import {
+  answerProblem,
+  countdownLeft,
   canSteer,
   EMPTY_FORM,
   EMPTY_PANEL,
@@ -80,6 +82,29 @@ describe('the Flex Pilot panel', () => {
     panel = reduceFlexPilot(panel, { type: 'finished', id: 'r1', result: { status: 'stopped', summary: '', turns: 0, commands: 0 }, timing: timing(0, 0, 0) });
     expect(panel.questions).toEqual([]);
     expect(resultLine(panel.result!)).toBe('Stopped');
+  });
+
+  it('replaces a question that comes again, held or let go, instead of adding it twice', () => {
+    let panel = reduceFlexPilot(EMPTY_PANEL, { type: 'state', view: view('r1') });
+    panel = reduceFlexPilot(panel, { type: 'confirm', id: 'q1', summary: 'press Send', reason: 'sends', expiresAt: 5000, countdownMs: 5000 });
+    panel = reduceFlexPilot(panel, { type: 'confirm', id: 'q1', summary: 'press Send', reason: 'sends', expiresAt: 60_000, countdownMs: 5000, held: true, remainingMs: 3000 });
+    expect(panel.questions).toEqual([{ id: 'q1', summary: 'press Send', reason: 'sends', expiresAt: 60_000, countdownMs: 5000, held: true, remainingMs: 3000 }]);
+  });
+
+  it('works out what is left of a countdown, held or running', () => {
+    const q = { id: 'q', summary: 's', reason: 'r', expiresAt: 10_000, countdownMs: 5000 };
+    expect(countdownLeft(q, 5000)).toEqual({ seconds: 5, fraction: 1 });
+    expect(countdownLeft(q, 7600)).toEqual({ seconds: 3, fraction: 0.48 });
+    expect(countdownLeft(q, 20_000)).toEqual({ seconds: 0, fraction: 0 });
+    expect(countdownLeft(q, 0)).toEqual({ seconds: 5, fraction: 1 });
+    expect(countdownLeft({ ...q, held: true, remainingMs: 2500 }, 99_999)).toEqual({ seconds: 3, fraction: 0.5 });
+    expect(countdownLeft({ id: 'q', summary: 's', reason: 'r', expiresAt: 10_000 }, 0)).toBeNull();
+  });
+
+  it('says why an answer did not count', () => {
+    expect(answerProblem('accepted')).toBeNull();
+    expect(answerProblem('early')).toBe('Read the step first, then choose.');
+    expect(answerProblem('stale')).toContain('no longer applies');
   });
 
   it('words phases and outcomes for people', () => {

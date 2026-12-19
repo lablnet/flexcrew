@@ -22,7 +22,10 @@ export interface FlexPilotBarApi {
   state: () => Promise<PilotView | null>;
   start: (request: { task: string; mode: PilotMode; app: string | null; driveConsent?: boolean }) => Promise<PilotStartResult>;
   stop: () => Promise<void>;
-  answer: (id: string, approved: boolean) => Promise<'accepted' | 'stale' | 'unknown' | 'invalid'>;
+  /** `early`: a yes the moment the question appeared, ignored; the question stays open. */
+  answer: (id: string, approved: boolean) => Promise<'accepted' | 'early' | 'stale' | 'unknown' | 'invalid'>;
+  /** The pointer or focus is on question `id` (true) or left it (false): its countdown stands still meanwhile. */
+  hold: (id: string, holding: boolean) => Promise<void>;
   steer: (id: string, text: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   readiness: () => Promise<PilotReadiness>;
   history: () => Promise<PilotRunRecord[]>;

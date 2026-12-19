@@ -19,7 +19,8 @@ const MAX_ID_CHARS = 128;
 
 export type FlexPilotSteerResult = { ok: true } | { ok: false; reason: string };
 
-export type FlexPilotAnswerResult = 'accepted' | 'stale' | 'unknown' | 'invalid';
+/** `early`: a yes that came the moment the question appeared, ignored (the question stays open). */
+export type FlexPilotAnswerResult = 'accepted' | 'early' | 'stale' | 'unknown' | 'invalid';
 
 /** Where past runs are kept (a private file in the desktop host). */
 export interface PilotHistoryPort {
@@ -51,6 +52,8 @@ export interface FlexPilotHost {
   start(request: unknown): PilotStartResult;
   stop(): Promise<void>;
   answer(id: unknown, approved: unknown): FlexPilotAnswerResult;
+  /** The user's pointer or focus is on question `id` (true) or left it (false): its countdown stands still meanwhile. */
+  hold(id: unknown, holding: unknown): void;
   /** The user's words added to the running task `id`. */
   steer(id: unknown, text: unknown): FlexPilotSteerResult;
   /** A live call's `flex_pilot` call: runs the task and returns, when it ends, JSON for the model. */
@@ -82,7 +85,7 @@ const NO_HISTORY: PilotHistoryPort = { list: () => [], find: () => null, clear: 
 const NO_NOTES: PilotNotesPort = { read: () => EMPTY_PILOT_NOTES, write: () => undefined };
 
 export function createFlexPilotHost(
-  controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'steer' | 'dispose' | 'finished'>,
+  controller: Pick<PilotController, 'view' | 'start' | 'stop' | 'answer' | 'hold' | 'steer' | 'dispose' | 'finished'>,
   parts: FlexPilotHostParts = {},
 ): FlexPilotHost {
   const runs = parts.history ?? NO_HISTORY;
@@ -107,6 +110,10 @@ export function createFlexPilotHost(
     answer(id, approved) {
       if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS || typeof approved !== 'boolean') return 'invalid';
       return controller.answer(id, approved);
+    },
+    hold(id, holding) {
+      if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS || typeof holding !== 'boolean') return;
+      controller.hold(id, holding);
     },
     steer(id, text) {
       if (typeof id !== 'string' || !id || id.length > MAX_ID_CHARS) return { ok: false, reason: 'invalid request' };

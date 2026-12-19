@@ -93,6 +93,17 @@ describe('pilot session', () => {
     expect(pilotTransition(base(), { type: 'target', app: '  ' }).refused).toBe('invalid');
   });
 
+  it('lets a running Background task with no app adopt the app it opened, and nothing else', () => {
+    const whole = () => createPilotSession('p1', 'background', null);
+    const adopt: PilotEvent = { type: 'adopt', app: 'Notes' };
+    expect(pilotTransition(run(whole(), ask()).state, adopt).state.targetApp).toBe('Notes');
+    // Not before a task runs, not for a task that has an app, not in another mode, not with no name.
+    expect(pilotTransition(whole(), adopt).refused).toBe('busy');
+    expect(pilotTransition(run(base(), ask()).state, adopt).refused).toBe('busy');
+    expect(pilotTransition(run(createPilotSession('p1', 'drive', null), ask()).state, adopt).refused).toBe('busy');
+    expect(pilotTransition(run(whole(), ask()).state, { type: 'adopt', app: ' ' }).refused).toBe('invalid');
+  });
+
   it('plans again within the same generation, never after Stop', () => {
     const working = run(base(), ask(), { type: 'planned', generation: 1 }).state;
     expect(run(working, { type: 'replan', generation: 1 }).state.phase).toBe('thinking');

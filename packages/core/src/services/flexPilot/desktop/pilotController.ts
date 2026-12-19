@@ -36,7 +36,7 @@ import { startRequestProblem, type PilotStartRequest } from '../session/startReq
 import type { LastScroll } from '../instant/instantCommands.js';
 import { pilotInterruptReason } from './desktopInterrupts.js';
 import { OverlayScene, type OverlayShape, type ScreenPoint } from './overlayScene.js';
-import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
+import { appOpenedBy, copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor } from './desktopExecutor.js';
 import { DesktopObserver } from './desktopObserver.js';
@@ -288,12 +288,28 @@ export class PilotController {
     return { ok: true };
   }
 
+  /**
+   * Carry out an `open` line. An app opened in Background stays behind the user's windows, so the
+   * steps after it could neither see it nor reach it: a Background task with no app adopts it, as
+   * the reference does, and looks at and acts in that app from then on.
+   */
+  private async open(run: Run, host: OpenHost, raw: string, options: Parameters<typeof openTarget>[2], signal: AbortSignal): Promise<ExecuteResult> {
+    const result = await openTarget(host, raw, options, signal);
+    const opened = result.ok ? appOpenedBy(raw) : null;
+    if (opened && run.session.state.mode === 'background' && run.session.state.targetApp === null) run.session.dispatch({ type: 'adopt', app: opened });
+    return result;
+  }
+
   /** The pieces of one run, wired to each other and to the host's ports. */
   private assemble(run: Run, app: string | null): { tasks: TaskRunner; screen: PilotScreen } {
     const { deps } = this;
     const decider = deps.decider ?? localDecider;
     const screen = new PilotScreen();
-    const target = app ? { appName: app } : undefined;
+    // Read when each step runs: a Background task with no app adopts the app it opens.
+    const runTarget = () => {
+      const current = run.session.state.targetApp;
+      return current ? { appName: current } : undefined;
+    };
     const mode = run.session.state.mode;
     const model = new ModelPlanner({ model: run.model, platform: deps.platform, view: pilotFrameView, held: () => screen.held, draw: Boolean(deps.overlay), guidance: deps.guidance?.(app) });
     const scene = new OverlayScene();
@@ -316,7 +332,15 @@ export class PilotController {
       evaluate: (t) => this.evaluateApp(t),
       approve: (app, reason) => this.approveApp(run, app, reason),
     });
-    const observer = new DesktopObserver({ bridge: deps.bridge, owner: run.owner, screen, target, access });
+    const observer = new DesktopObserver({
+      bridge: deps.bridge,
+      owner: run.owner,
+      screen,
+      get target() {
+        return runTarget();
+      },
+      access,
+    });
     const runner = new PlanRunner({
       planner,
       clock,
@@ -328,10 +352,12 @@ export class PilotController {
         screen,
         focusMode: mode === 'drive' ? 'foreground' : 'background',
         pauseAfterMs: pacePauseMs(run.pace),
-        target,
+        get target() {
+          return runTarget();
+        },
         access,
         overlay: deps.overlay ? (command) => this.show(scene, screen, command) : undefined,
-        open: deps.opener ? (raw, signal) => openTarget(deps.opener!, raw, { access, background: mode !== 'drive' }, signal) : undefined,
+        open: deps.opener ? (raw, signal) => this.open(run, deps.opener!, raw, { access, background: mode !== 'drive' }, signal) : undefined,
         copy: deps.clipboard ? (capture, region, signal) => copyCapture(deps.clipboard!, capture, region, signal) : undefined,
       }),
       gate: new SafetyGate({

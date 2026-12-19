@@ -60,6 +60,8 @@ export type PilotEvent =
   | { type: 'stop' }
   | { type: 'mode'; mode: PilotMode }
   | { type: 'target'; app: string | null }
+  /** A Background task with no app adopts the app it opened: its steps go there from now on. */
+  | { type: 'adopt'; app: string }
   | { type: 'consent'; app: string | null; given: boolean };
 
 export type PilotRefusal = 'busy' | 'stale' | 'not_running' | 'drive_consent' | 'invalid' | 'empty_request';
@@ -160,6 +162,11 @@ export function pilotTransition(state: PilotSessionState, event: PilotEvent): Pi
       if (isRunning(state)) return refuse('busy');
       // Consent was for one app.
       return next({ targetApp: event.app, driveConsent: event.app === state.targetApp && state.driveConsent });
+    case 'adopt':
+      // Only while a Background task runs without an app: it never moves a task off the app it was given.
+      if (typeof event.app !== 'string' || !event.app.trim()) return refuse('invalid');
+      if (!isRunning(state) || state.mode !== 'background' || state.targetApp !== null) return refuse('busy');
+      return next({ targetApp: event.app.trim() });
     case 'consent':
       // Consent names the app it was given for; for another app it means nothing.
       if (event.app !== state.targetApp) return refuse('stale');

@@ -30,7 +30,7 @@ export interface DesktopExecutorDeps {
   screen: PilotScreen;
   /** Background acts without the user's focus; drive uses the real pointer. */
   focusMode: Exclude<DesktopFocusMode, 'auto'>;
-  /** The app the session works in, when it has one. */
+  /** The app the session works in, when it has one; read at every step (a Background task can adopt the app it opens). */
   target?: { appName?: string; pid?: number; windowId?: string };
   /** The app policy, checked before every input; without it nothing is checked (tests only). */
   access?: PilotAppAccess;

@@ -54,6 +54,12 @@ export function classifyOpenTarget(raw: string): OpenTarget {
   return { kind: 'app', name };
 }
 
+/** The app an `open` line names, or null for a link, a folder or an invalid target. */
+export function appOpenedBy(raw: string): string | null {
+  const target = classifyOpenTarget(raw);
+  return target.kind === 'app' ? target.name : null;
+}
+
 /** The OS calls behind `open`. Each gets only a checked target. */
 export interface OpenHost {
   openLink(url: string): Promise<void>;

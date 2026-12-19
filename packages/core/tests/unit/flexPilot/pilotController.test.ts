@@ -26,6 +26,8 @@ function setup(
   const acts: { owner: string; req: DesktopActRequest }[] = [];
   const stopped: string[] = [];
   const events: PilotHostEvent[] = [];
+  /** The app each look was aimed at (undefined = the whole screen). */
+  const looks: (string | undefined)[] = [];
   let shot = 0;
   const bridge: Pick<DesktopControlBridge, 'act' | 'accessibility' | 'observe' | 'stop' | 'resolveTargetApp'> = {
     async resolveTargetApp(req) {
@@ -38,7 +40,8 @@ function setup(
     async accessibility() {
       return { kind: 'desktop_action_result', ok: true, appliedMode: 'ax', message: 'ok' };
     },
-    async observe() {
+    async observe(_owner, req) {
+      looks.push('appName' in req ? req.appName : undefined);
       return capture(++shot);
     },
     async stop(owner) {
@@ -97,7 +100,7 @@ function setup(
       };
       check();
     });
-  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts };
+  return { controller, acts, stopped, events, finished, confirmation, opened, shown, texts, looks };
 }
 
 describe('the Flex Pilot controller', () => {
@@ -280,6 +283,29 @@ describe('the Flex Pilot controller', () => {
     drive.controller.start({ task: 'show me my notes', mode: 'drive', app: 'Notes', driveConsent: true });
     await drive.finished();
     expect(drive.opened).toEqual([['app', 'Notes', { background: false }]]);
+  });
+
+  it('makes the app a Background task opens its app: later looks and keys go to it', async () => {
+    const t = setup(['open "Notes"\n', 'type "hello"\n', 'done "ok"\n'], { opener: true });
+    t.controller.start({ task: 'open Notes and type hello', mode: 'background' });
+    expect(await t.finished()).toMatchObject({ status: 'done' });
+    expect(t.looks[0]).toBeUndefined();
+    expect(t.looks.slice(1).every((app) => app === 'Notes')).toBe(true);
+    const typed = t.acts.find((a) => a.req.action === 'type_text');
+    expect(typed?.req).toMatchObject({ appName: 'Notes', focusMode: 'background' });
+    const views = t.events.filter((e): e is Extract<PilotHostEvent, { type: 'state' }> => e.type === 'state');
+    expect(views.at(-1)?.view.app).toBe('Notes');
+  });
+
+  it('never moves a task off the app it was given, and leaves Take over on the whole screen', async () => {
+    const aimed = setup(['open "Safari"\n', 'done "ok"\n'], { opener: true });
+    aimed.controller.start({ task: 'x', mode: 'background', app: 'Notes' });
+    await aimed.finished();
+    expect(aimed.looks.every((app) => app === 'Notes')).toBe(true);
+    const drive = setup(['open "Notes"\n', 'done "ok"\n'], { opener: true });
+    drive.controller.start({ task: 'x', mode: 'drive', driveConsent: true });
+    await drive.finished();
+    expect(drive.looks.every((app) => app === undefined)).toBe(true);
   });
 
   it('never opens a protected app, and ends the task', async () => {

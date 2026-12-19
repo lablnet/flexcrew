@@ -21,7 +21,7 @@ export interface DesktopObserverDeps {
   bridge: Pick<DesktopControlBridge, 'observe'> & Partial<Pick<DesktopControlBridge, 'accessibility'>>;
   owner: string;
   screen: PilotScreen;
-  /** The app window to look at; the whole display when absent. */
+  /** The app window to look at, read at every look; the whole display when absent. */
   target?: { appName?: string; windowId?: string; pid?: number };
   /** Reads the app's controls only where the run may already act; without it none are read. */
   access?: Pick<PilotAppAccess, 'permits'>;

@@ -71,7 +71,13 @@ export default async function flexPilot(t) {
   await setField('How Flex Pilot may act', 'background', 'HTMLSelectElement');
   await waitFor(async () => (await startDisabled()) === false, 'Leaving Drive offers Start again');
   assert.ok(await clickButton('Start'), 'Start can be pressed');
-  await waitFor(async () => evaluate(`document.querySelector('[aria-label="Flex Pilot"] [role="alert"]')?.textContent.includes('cannot see the screen') ?? false`), 'The refusal is shown in the dialog');
+  const alertText = () => evaluate(`document.querySelector('[aria-label="Flex Pilot"] [role="alert"]')?.textContent ?? ''`);
+  try {
+    await waitFor(async () => (await alertText()).includes('cannot see the screen'), 'The refusal is shown in the dialog');
+  } catch (error) {
+    // Say what the dialog showed instead, so a failure in a long run can be told apart.
+    throw new Error(`${error.message}; the dialog showed: ${JSON.stringify(await alertText())}`);
+  }
   await shot('flex-pilot-dialog');
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await waitFor(async () => evaluate(`!document.querySelector('[aria-label="Flex Pilot"]')`), 'The dialog did not close');

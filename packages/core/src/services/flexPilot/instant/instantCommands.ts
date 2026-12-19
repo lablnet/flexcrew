@@ -72,14 +72,16 @@ export interface InstantContext {
 
 
 /** Words that make a phrase a task for the model rather than an instant command. */
-const TASKY = new RegExp(
+/** Words and marks that make a request a task rather than one plain name. */
+export const TASKY = new RegExp(
   `${word('and|then|in|into|on|onto|to|with|for|from|at|about|after|before|until|so|that|which|if')}|[,;:!?]`,
   'iu',
 );
 const ARTICLE = new RegExp(`^${word('a|an|the|my|some|this|that|new')}`, 'iu');
 const OPEN_NAME = /^[\p{L}\p{N}_ .'&+~/-]+$/u;
-const POLITE = /^(?:please\s+|hey\s+(?:flex\s+)?pilot[,\s]+|(?:flex\s+)?pilot[,\s]+|can you\s+|could you\s+)+/iu;
-const PLEASE_SUFFIX = /\splease[.!]*$/iu;
+/** "please", "hey Flex Pilot" and the like at the start of a request. */
+export const POLITE = /^(?:please\s+|hey\s+(?:flex\s+)?pilot[,\s]+|(?:flex\s+)?pilot[,\s]+|can you\s+|could you\s+)+/iu;
+export const PLEASE_SUFFIX = /\splease[.!]*$/iu;
 const SCROLL =
   /^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|lines))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$/iu;
 const SPOKEN_NUMBERS: Readonly<Record<string, number>> = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };

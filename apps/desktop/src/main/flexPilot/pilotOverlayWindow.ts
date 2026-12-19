@@ -1,5 +1,5 @@
 /**
- * Flex Pilot's see-through overlay: one transparent window over a display that shows the run's
+ * Flex Pilot's see-through overlay: one transparent window over each display that shows the run's
  * drawings and Guide's pointers. It never takes focus or clicks (they pass through to the apps
  * below), is kept out of screen captures so Flex Pilot never reads its own marks, cannot navigate
  * or open windows, and has no preload: the scene goes in as data through `executeJavaScript`.
@@ -9,21 +9,28 @@ import { BrowserWindow, screen } from 'electron';
 import type { OverlayHost } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import type { OverlayShape } from '@flexcrew/core/services/flexPilot/desktop/overlayScene.js';
 import { PILOT_OVERLAY_PAGE } from './pilotOverlayPage.js';
-import { shapeAnchor, shapesOnDisplay, type DisplayArea } from './pilotOverlayLayout.js';
+import { scenesByDisplay, type DisplayArea } from './pilotOverlayLayout.js';
 
 const PAGE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(PILOT_OVERLAY_PAGE)}`;
 
+interface DisplayWindow {
+  win: BrowserWindow;
+  ready: Promise<void>;
+}
+
 export class PilotOverlayWindow implements OverlayHost {
-  private window: BrowserWindow | null = null;
-  private ready: Promise<void> | null = null;
+  /** One window per display that shows shapes, by display id. */
+  private readonly windows = new Map<number, DisplayWindow>();
   private clearTimer: ReturnType<typeof setTimeout> | null = null;
 
   show(shapes: readonly OverlayShape[]): void {
     this.cancelClear();
     if (shapes.length === 0) return this.hide();
-    const first = shapeAnchor(shapes[0]!);
-    const display = screen.getDisplayNearestPoint({ x: Math.round(first.x), y: Math.round(first.y) }).bounds;
-    void this.render(shapesOnDisplay(shapes, display), display);
+    const displays: DisplayArea[] = screen.getAllDisplays().map((d) => ({ id: d.id, ...d.bounds }));
+    const parts = scenesByDisplay(shapes, displays);
+    // A display with no shapes left is cleared; every other one draws its part.
+    for (const [id, entry] of this.windows) if (!parts.has(id)) hideWindow(entry.win);
+    for (const [id, part] of parts) void this.render(id, part.shapes, part.display);
   }
 
   clear(afterMs: number): void {
@@ -34,26 +41,22 @@ export class PilotOverlayWindow implements OverlayHost {
 
   dispose(): void {
     this.cancelClear();
-    if (this.window && !this.window.isDestroyed()) this.window.destroy();
-    this.window = null;
-    this.ready = null;
+    for (const { win } of this.windows.values()) if (!win.isDestroyed()) win.destroy();
+    this.windows.clear();
   }
 
-  private async render(shapes: OverlayShape[], display: DisplayArea): Promise<void> {
-    const win = this.ensureWindow();
-    await this.ready;
+  private async render(id: number, shapes: OverlayShape[], display: DisplayArea): Promise<void> {
+    const { win, ready } = this.windowFor(id);
+    await ready;
     if (win.isDestroyed()) return;
-    win.setBounds(display);
+    win.setBounds({ x: display.x, y: display.y, width: display.width, height: display.height });
     // JSON is a plain data literal here; the page draws it with text nodes and SVG attributes.
     await win.webContents.executeJavaScript(`window.render(${JSON.stringify(shapes)})`).catch(() => undefined);
     if (!win.isVisible()) win.showInactive();
   }
 
   private hide(): void {
-    const win = this.window;
-    if (!win || win.isDestroyed()) return;
-    void win.webContents.executeJavaScript('window.render([])').catch(() => undefined);
-    win.hide();
+    for (const { win } of this.windows.values()) hideWindow(win);
   }
 
   private cancelClear(): void {
@@ -61,8 +64,9 @@ export class PilotOverlayWindow implements OverlayHost {
     this.clearTimer = null;
   }
 
-  private ensureWindow(): BrowserWindow {
-    if (this.window && !this.window.isDestroyed()) return this.window;
+  private windowFor(id: number): DisplayWindow {
+    const existing = this.windows.get(id);
+    if (existing && !existing.win.isDestroyed()) return existing;
     const win = new BrowserWindow({
       frame: false,
       transparent: true,
@@ -85,14 +89,17 @@ export class PilotOverlayWindow implements OverlayHost {
     win.setContentProtection(true);
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event) => event.preventDefault());
-    this.ready = win.loadURL(PAGE_URL).catch(() => undefined);
+    const entry: DisplayWindow = { win, ready: win.loadURL(PAGE_URL).catch(() => undefined) };
     win.on('closed', () => {
-      if (this.window === win) {
-        this.window = null;
-        this.ready = null;
-      }
+      if (this.windows.get(id) === entry) this.windows.delete(id);
     });
-    this.window = win;
-    return win;
+    this.windows.set(id, entry);
+    return entry;
   }
+}
+
+function hideWindow(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  void win.webContents.executeJavaScript('window.render([])').catch(() => undefined);
+  win.hide();
 }

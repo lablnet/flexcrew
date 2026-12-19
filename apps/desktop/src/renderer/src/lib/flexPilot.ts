@@ -102,6 +102,18 @@ const OUTCOME_LABELS: Readonly<Record<string, string>> = {
   uncertain: 'not sure it worked',
 };
 
+/** Outcomes that went as planned: their lines need no explanation. */
+const QUIET_OUTCOMES: ReadonlySet<string> = new Set(['dispatched', 'shown']);
+/** Longest reason shown under a line; the full text stays in its tooltip. */
+const MAX_REASON_CHARS = 200;
+
+/** Why a line did not run as planned, to show under it; null for lines that went fine. */
+export function lineReason(outcome: string | undefined, reason: string | undefined): string | null {
+  const text = reason?.replace(/\s+/g, ' ').trim();
+  if (!text || (outcome && QUIET_OUTCOMES.has(outcome))) return null;
+  return text.length > MAX_REASON_CHARS ? `${text.slice(0, MAX_REASON_CHARS - 1)}…` : text;
+}
+
 export function outcomeLabel(outcome: string | undefined): string {
   return outcome ? OUTCOME_LABELS[outcome] ?? outcome : '';
 }

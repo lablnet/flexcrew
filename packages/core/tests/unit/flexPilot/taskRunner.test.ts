@@ -28,7 +28,7 @@ function scripted(turns: string[]): PlannerPort & { requests: PlanRequest[] } {
 function setup(
   mode: PilotMode,
   turns: string[],
-  opts: { screen?: () => number; verifier?: StepDonePort; noScreen?: boolean; maxTurns?: number; deny?: boolean } = {},
+  opts: { screen?: () => number; verifier?: StepDonePort; noScreen?: boolean; maxTurns?: number; deny?: boolean; fail?: (raw: string) => string | undefined } = {},
 ) {
   const session = new PilotSessionMachine(createPilotSession('p1', mode, 'com.example.app'));
   const planner = scripted(turns);
@@ -36,7 +36,8 @@ function setup(
   const executor: ExecutorPort = {
     async execute(command) {
       ran.push(command.raw);
-      return { ok: true };
+      const error = opts.fail?.(command.raw);
+      return error ? { ok: false, error } : { ok: true };
     },
   };
   let changes = 0;
@@ -104,6 +105,25 @@ describe('TaskRunner', () => {
     const result = await t.run();
     expect(result).toMatchObject({ status: 'stuck', turns: 3 });
     expect(t.planner.requests[2].feedback?.join('\n')).toContain('exactly the same actions');
+  });
+
+  it('ends as stuck when the same line fails the same way three turns in a row, saying why', async () => {
+    const t = setup('background', Array(6).fill('open "Notes"\n'), { fail: () => 'Notes is not allowed yet' });
+    const result = await t.run();
+    expect(result).toMatchObject({ status: 'stuck', turns: 3 });
+    expect(result.summary).toBe('open "Notes" failed: Notes is not allowed yet (3 times in a row)');
+    expect(t.planner.requests[1]!.feedback?.join('\n')).toContain('open "Notes" failed: Notes is not allowed yet');
+    expect(t.planner.requests[2]!.feedback?.join('\n')).toContain('Doing it again will fail again');
+  });
+
+  it('counts only failures in a row, and only the same one', async () => {
+    let n = 0;
+    // Fails, works, fails, fails, works...: never three of the same failure in a row.
+    const t = setup('background', Array(6).fill('open "Notes"\n'), { fail: () => ([1, 3, 4].includes(++n) ? 'busy' : undefined), maxTurns: 5 });
+    expect((await t.run()).status).not.toBe('stuck');
+    let m = 0;
+    const other = setup('background', Array(6).fill('open "Notes"\n'), { fail: () => `error ${++m}`, maxTurns: 4 });
+    expect((await other.run()).status).toBe('max_turns');
   });
 
   it('keeps going when the same action changes the screen', async () => {

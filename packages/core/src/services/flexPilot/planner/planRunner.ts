@@ -86,9 +86,11 @@ export interface PlanOutcome {
   said: string[];
   /** What the planner noted for later turns (`note` lines). */
   notes: string[];
+  /** The line that failed, when the turn ended on a failed command. */
+  failedLine?: string;
 }
 
-type Ending = Pick<PlanOutcome, 'status' | 'note'>;
+type Ending = Pick<PlanOutcome, 'status' | 'note' | 'failedLine'>;
 
 export interface PlanRunnerDeps {
   planner: PlannerPort;
@@ -308,7 +310,7 @@ class TurnState {
     }
     if (!result.ok) {
       report({ outcome: 'failed', verdict, error: result.error });
-      return this.end({ status: 'failed', note: result.error ?? 'the command failed' });
+      return this.end({ status: 'failed', note: result.error ?? 'the command failed', failedLine: command.raw });
     }
     this.actions.push(command.raw);
     session.dispatch({ type: 'step', generation: this.generation });

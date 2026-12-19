@@ -10,6 +10,7 @@ import {
   historyRows,
   HISTORY_ROWS,
   isRunning,
+  lineReason,
   outcomeLabel,
   phaseLabel,
   spokenUpdate,
@@ -204,5 +205,16 @@ describe('a spoken task', () => {
     expect(spokenTaskReady({ ...ready, heard: false })).toBe(false);
     expect(spokenTaskReady({ ...ready, running: true })).toBe(false);
     expect(spokenTaskReady({ ...ready, problem: 'Drive mode moves your pointer: allow it first' })).toBe(false);
+  });
+
+  it('says under a line why it did not run as planned', () => {
+    expect(lineReason('failed', 'Notes is not allowed yet')).toBe('Notes is not allowed yet');
+    expect(lineReason('rejected', '  answer   needs\n text ')).toBe('answer needs text');
+    expect(lineReason('dispatched', 'anything')).toBeNull();
+    expect(lineReason('shown', 'anything')).toBeNull();
+    expect(lineReason('failed', undefined)).toBeNull();
+    const long = lineReason('failed', 'x'.repeat(500))!;
+    expect(long).toHaveLength(200);
+    expect(long.endsWith('…')).toBe(true);
   });
 });

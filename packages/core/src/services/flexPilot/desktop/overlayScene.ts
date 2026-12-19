@@ -13,6 +13,8 @@ import type { DrawArgs, PilotCommand, Rect } from '../grammar/types.js';
 export const MAX_OVERLAY_SHAPES = 40;
 /** Longest text a shape carries. */
 const MAX_TEXT = 600;
+/** Where an answer with no place goes when the user's pointer is not known: this far into the screenshot. */
+const ANSWER_MARGIN_PX = 24;
 
 const COLOR_VALUES: Readonly<Record<string, string>> = {
   red: '#ff3b30', orange: '#ff9500', yellow: '#ffcc00', green: '#34c759', mint: '#00c7be', teal: '#30b0c7',
@@ -86,8 +88,11 @@ export class OverlayScene {
     this.shapes = [];
   }
 
-  /** Apply one drawing or `point at` line written for `capture`. */
-  apply(command: PilotCommand, capture: DesktopCaptureResult): SceneResult {
+  /**
+   * Apply one drawing or `point at` line written for `capture`. `userPointer` is where the user's
+   * mouse is now: an `answer` with no place of its own is shown there, as the reference does.
+   */
+  apply(command: PilotCommand, capture: DesktopCaptureResult, userPointer: ScreenPoint | null = null): SceneResult {
     const to = pointer(capture);
     if (command.verb === 'point_at') {
       return this.add({ id: this.nextId(), color: DEFAULT_COLOR, kind: 'pointer', at: to.at(command.args.x, command.args.y), label: cut(command.args.label) });
@@ -98,10 +103,10 @@ export class OverlayScene {
       return this.add({ id: this.nextId(), color: DEFAULT_COLOR, kind: 'pointer', at: to.at(b.x + b.w / 2, b.y + b.h / 2), label: cut(command.args.label) });
     }
     if (command.verb !== 'draw') return { ok: false, error: `'${command.verb}' is not something the overlay shows` };
-    return this.draw(command.args, to);
+    return this.draw(command.args, to, userPointer);
   }
 
-  private draw(a: DrawArgs, to: ReturnType<typeof pointer>): SceneResult {
+  private draw(a: DrawArgs, to: ReturnType<typeof pointer>, userPointer: ScreenPoint | null): SceneResult {
     const id = a.id ?? this.nextId();
     const color = colorOf(a.color);
     const label = cut(a.label);
@@ -135,12 +140,16 @@ export class OverlayScene {
         return this.add({ id, color, kind: 'stroke', points, width: a.width ?? (a.shape === 'marker' ? 14 : 4) });
       }
       default:
-        return this.placed(a, id, color, label, to);
+        return this.placed(a, id, color, label, to, userPointer);
     }
   }
 
   /** Shapes anchored at a place or an element. */
-  private placed(a: DrawArgs, id: string, color: string, label: string | undefined, to: ReturnType<typeof pointer>): SceneResult {
+  private placed(a: DrawArgs, id: string, color: string, label: string | undefined, to: ReturnType<typeof pointer>, userPointer: ScreenPoint | null): SceneResult {
+    // `answer "text"` names no place: it goes by the user's pointer, or near the screenshot's corner.
+    if (a.shape === 'answer' && a.el === undefined && a.x === undefined) {
+      return this.card(id, color, a, userPointer ?? to.at(ANSWER_MARGIN_PX, ANSWER_MARGIN_PX), 'card');
+    }
     const place = placeOf(a);
     if (!place) return { ok: false, error: a.el !== undefined ? 'that element has no place on screen' : `${a.shape} needs a place` };
     const at = to.at(place.x, place.y);
@@ -160,14 +169,18 @@ export class OverlayScene {
       case 'label':
       case 'text':
       case 'card':
-      case 'answer': {
-        const text = cut(a.text ?? a.label);
-        if (!text) return { ok: false, error: `${a.shape} needs text` };
-        return this.add({ id, color, kind: a.shape === 'card' || a.shape === 'answer' ? 'card' : 'text', at, text });
-      }
+      case 'answer':
+        return this.card(id, color, a, at, a.shape === 'card' || a.shape === 'answer' ? 'card' : 'text');
       default:
         return { ok: false, error: `${a.shape} is not shown on this computer yet` };
     }
+  }
+
+  /** A shape that carries text (label, text, card, answer). */
+  private card(id: string, color: string, a: DrawArgs, at: ScreenPoint, kind: 'card' | 'text'): SceneResult {
+    const text = cut(a.text ?? a.label);
+    if (!text) return { ok: false, error: `${a.shape} needs text` };
+    return this.add({ id, color, kind, at, text });
   }
 
   private erase(a: DrawArgs, to: ReturnType<typeof pointer>): SceneResult {

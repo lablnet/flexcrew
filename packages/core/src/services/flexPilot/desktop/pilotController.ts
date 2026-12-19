@@ -35,7 +35,7 @@ import { PilotSessionMachine, createPilotSession, type PilotPhase } from '../ses
 import { startRequestProblem, type PilotStartRequest } from '../session/startRequest.js';
 import type { LastScroll } from '../instant/instantCommands.js';
 import { pilotInterruptReason } from './desktopInterrupts.js';
-import { OverlayScene, type OverlayShape } from './overlayScene.js';
+import { OverlayScene, type OverlayShape, type ScreenPoint } from './overlayScene.js';
 import { copyCapture, openTarget, type ClipboardHost, type OpenHost } from './openTargets.js';
 import { PilotAppAccess } from './appAccess.js';
 import { DesktopExecutor } from './desktopExecutor.js';
@@ -74,6 +74,8 @@ export type PilotStartResult = { started: true; id: string } | { started: false;
 /** The host's see-through window: it shows the scene it is given, and clears it. */
 export interface OverlayHost {
   show(shapes: readonly OverlayShape[]): void;
+  /** Where the user's mouse is now, in screen points; an `answer` with no place is shown there. */
+  pointer?(): ScreenPoint | null;
   /** Clear after `afterMs` (0 = now); a `show` before then keeps the new scene. */
   clear(afterMs: number): void;
 }
@@ -280,7 +282,7 @@ export class PilotController {
   private async show(scene: OverlayScene, screen: PilotScreen, command: PilotCommand): Promise<ExecuteResult> {
     const capture = screen.latest;
     if (!capture) return { ok: false, error: 'no screenshot to draw on yet' };
-    const shown = scene.apply(command, capture);
+    const shown = scene.apply(command, capture, this.deps.overlay?.pointer?.() ?? null);
     if (!shown.ok) return shown;
     this.deps.overlay?.show(scene.current);
     return { ok: true };

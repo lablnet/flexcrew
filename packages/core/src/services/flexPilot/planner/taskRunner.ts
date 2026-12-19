@@ -53,6 +53,20 @@ export interface TaskLimits {
   doneThreshold: number;
 }
 
+/** A failed line and its error, and how many turns in a row ended on it. */
+interface SameFailure {
+  key: string;
+  times: number;
+}
+
+/** The failure count after a turn that ended on `key`: one more when the turn before ended the same way. */
+function countFailure(previous: SameFailure | null, key: string): SameFailure {
+  return previous?.key === key ? { key, times: previous.times + 1 } : { key, times: 1 };
+}
+
+/** Turns in a row that may end on the same failed line with the same error before the task ends as stuck. */
+export const MAX_SAME_FAILURES = 3;
+
 export const DEFAULT_TASK_LIMITS: TaskLimits = { maxTurns: 6, maxMs: 120_000, doneThreshold: 0.5 };
 
 export interface TaskRunnerDeps {
@@ -107,6 +121,8 @@ export class TaskRunner {
     let last: { actions: string[]; changes: number } | null = null;
     let before: string[] | null = null;
     let repeats = 0;
+    /** The failure the last turns ended on, and how many turns in a row ended on it. */
+    let failure: SameFailure | null = null;
     const end = (status: TaskStatus, summary: string, turns: number): TaskResult => ({ status, summary, turns, commands });
 
     // A steered turn is given back (up to twice the limit), so late words still get turns.
@@ -159,6 +175,7 @@ export class TaskRunner {
         before = last?.actions ?? null;
         last = { actions: outcome.actions, changes: look.changes };
       }
+      if (outcome.status !== 'failed') failure = null;
       switch (outcome.status) {
         case 'stopped':
           return end('stopped', 'stopped', turn);
@@ -175,8 +192,20 @@ export class TaskRunner {
           feedback.push(checked);
           break;
         }
+        case 'failed': {
+          // The same line failing the same way again will not start working: say so, then stop.
+          const key = `${outcome.failedLine ?? ''}\n${outcome.note}`;
+          failure = countFailure(failure, key);
+          const what = outcome.failedLine ? `${outcome.failedLine} failed: ${outcome.note}` : outcome.note;
+          if (failure.times >= MAX_SAME_FAILURES) return end('stuck', `${what} (${failure.times} times in a row)`, turn);
+          feedback.push(
+            failure.times > 1
+              ? `Your last turn stopped again the same way: ${what}. Doing it again will fail again; do something different, or say what is blocking you.`
+              : `Your last turn stopped: ${what}. Look at the screen again and continue.`,
+          );
+          break;
+        }
         case 'rejected':
-        case 'failed':
         case 'diverged':
           feedback.push(`Your last turn stopped: ${outcome.note}. Look at the screen again and continue.`);
           break;

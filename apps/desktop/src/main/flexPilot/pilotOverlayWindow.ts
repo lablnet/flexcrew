@@ -33,6 +33,11 @@ export class PilotOverlayWindow implements OverlayHost {
     for (const [id, part] of parts) void this.render(id, part.shapes, part.display);
   }
 
+  /** Where the user's mouse is: an `answer` with no place of its own is shown there. */
+  pointer(): { x: number; y: number } {
+    return screen.getCursorScreenPoint();
+  }
+
   clear(afterMs: number): void {
     this.cancelClear();
     if (afterMs <= 0) return this.hide();

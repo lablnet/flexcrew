@@ -4,7 +4,7 @@ import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
-import { MODE_CHOICES, outcomeLabel, timingLine } from '../../lib/flexPilot.js';
+import { MODE_CHOICES, lineReason, outcomeLabel, timingLine } from '../../lib/flexPilot.js';
 
 const button = 'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 text-xs text-white transition hover:bg-white/[0.1] disabled:cursor-default disabled:opacity-40';
 const primary = `${button} !border-brand/40 !bg-brand/20`;
@@ -117,13 +117,18 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
         {panel.log.length > 0 && (
           <ol aria-label="What Flex Pilot did" className="m-0 flex list-none flex-col gap-0.5 p-0">
             {panel.log.slice(-SHOWN_LINES).map((entry) => (
-              <li key={entry.id} className="flex min-w-0 items-baseline gap-2 text-[11px]">
+              <li key={entry.id} className="flex min-w-0 flex-col text-[11px]">
                 {entry.kind === 'said' ? (
                   <span className="min-w-0 break-words text-white">{entry.text}</span>
                 ) : (
                   <>
-                    <code className="min-w-0 flex-1 truncate text-subtle" title={entry.text}>{entry.text}</code>
-                    <span className="shrink-0 text-subtle" title={entry.reason}>{outcomeLabel(entry.outcome)}</span>
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <code className="min-w-0 flex-1 truncate text-subtle" title={entry.text}>{entry.text}</code>
+                      <span className="shrink-0 text-subtle" title={entry.reason}>{outcomeLabel(entry.outcome)}</span>
+                    </span>
+                    {lineReason(entry.outcome, entry.reason) && (
+                      <span className="min-w-0 break-words pl-2 text-amber-300/90" title={entry.reason}>{lineReason(entry.outcome, entry.reason)}</span>
+                    )}
                   </>
                 )}
               </li>

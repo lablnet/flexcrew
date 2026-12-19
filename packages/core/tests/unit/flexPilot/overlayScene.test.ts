@@ -31,6 +31,20 @@ describe('the overlay scene', () => {
     ]);
   });
 
+  it('shows an answer with no place by the user\'s pointer, or near the corner when that is not known', () => {
+    const [answer] = lines('answer "Use File > New Folder"\n');
+    const atPointer = new OverlayScene();
+    expect(atPointer.apply(answer!, shot, { x: 300, y: 120 })).toEqual({ ok: true });
+    expect(atPointer.current[0]).toMatchObject({ kind: 'card', at: { x: 300, y: 120 }, text: 'Use File > New Folder' });
+    const unknown = new OverlayScene();
+    expect(unknown.apply(answer!, shot)).toEqual({ ok: true });
+    // 24 screenshot pixels in from the corner: 12 points at two pixels per point.
+    expect(unknown.current[0]).toMatchObject({ kind: 'card', at: { x: 112, y: 62 } });
+    // An answer that names a place still goes there.
+    const placed = scene('answer 400 300 "here"\n');
+    expect(placed.current[0]).toMatchObject({ kind: 'card', at: { x: 300, y: 200 }, text: 'here' });
+  });
+
   it('draws on an element by its box, and refuses one with no place', () => {
     const s = scene('box #1 "the button"\npoint #1 "press"\n');
     expect(s.current[0]).toMatchObject({ kind: 'box', at: { x: 200, y: 100 }, w: 40, h: 20 });

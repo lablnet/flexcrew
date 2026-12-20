@@ -28,6 +28,9 @@ const server = createServer((req, res) => {
   if (req.url === '/secret') {
     secretHits += 1;
     res.end('SECRET');
+  } else if (req.url === '/heading') {
+    // The shape of example.com: one heading, a paragraph and a link.
+    res.end('<!doctype html><title>Example Domain</title><body><div><h1>Example Domain</h1><p>This domain is for use in examples.</p><a href="/">More information</a></div></body>');
   } else if (req.url?.startsWith('/probe')) {
     // A page that tries to reach a local host the user never approved.
     const port = (server.address() as AddressInfo).port;
@@ -123,6 +126,11 @@ async function main(): Promise<void> {
   await assert.rejects(host.command('chat', { action: 'navigate', url: `${origin.replace('127.0.0.1', 'localhost')}/secret` }));
   assert.equal(secretHits, 0, 'no request reached the unapproved host');
   await assert.rejects(host.command('chat', { action: 'navigate', url: 'file:///etc/passwd' }));
+
+  // The snapshot names the page's headings, so the agent can tell the main heading from the tab title.
+  await host.command('chat', { action: 'navigate', url: `${origin}/heading` });
+  const headed = JSON.stringify(await host.command('chat', { action: 'snapshot' }));
+  assert.match(headed, /"headings":\[\{"level":1,"text":"Example Domain"\}\]/, 'the snapshot lists the page heading');
 
   // Another chat gets its own page, and closing the app window leaves nothing behind.
   getBrowserAccessPolicy().recordApproval('other', parseBrowserUrl(`${origin}/`));

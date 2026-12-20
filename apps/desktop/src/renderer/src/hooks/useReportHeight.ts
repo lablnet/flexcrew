@@ -19,12 +19,25 @@ export function useReportHeight(ref: RefObject<HTMLElement | null>, report: (hei
     observer.observe(element);
     // The scrolling part keeps its size while what is inside it grows: watch its content too.
     for (const child of Array.from(scroller?.children ?? [])) observer.observe(child);
-    // A zoom change keeps the content's own height but the window must follow it: the page sees a resize then.
+    // A zoom change keeps the content's own height but the window must follow it: the page sees a
+    // resize, and its pixel ratio changes (sometimes after the resize), so both are reported.
     const view = element.ownerDocument.defaultView;
     view?.addEventListener('resize', send);
+    let ratio: MediaQueryList | null = null;
+    const watchRatio = () => {
+      ratio?.removeEventListener('change', onRatio);
+      ratio = view ? view.matchMedia(`(resolution: ${view.devicePixelRatio}dppx)`) : null;
+      ratio?.addEventListener('change', onRatio);
+    };
+    function onRatio() {
+      send();
+      watchRatio();
+    }
+    watchRatio();
     return () => {
       observer.disconnect();
       view?.removeEventListener('resize', send);
+      ratio?.removeEventListener('change', onRatio);
     };
   }, [ref, report, scroll]);
 }

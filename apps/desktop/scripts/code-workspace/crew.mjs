@@ -16,7 +16,8 @@ export default async function crew(t) {
     return Promise.resolve().then(() => handler({ sender: S.win.webContents, senderFrame: S.win.webContents.mainFrame }, id, choice));
   };
   // Earlier groups leave chats marked finished; opening them clears the marks so only this group's chats count.
-  for (const name of (await activity()).finished) await openChat(name);
+  // Opening a finished chat only clears its dot; a chat on a machine an earlier group made up cannot open, and need not.
+  for (const name of (await activity()).finished) await openChat(name).catch(() => undefined);
   await openChat(S.codeChat);
   await idle();
   // Two chats work at once here, whatever limit an earlier group left.
@@ -84,6 +85,7 @@ export default async function crew(t) {
   // Leave no "finished" marks or unused side replies behind for the groups after this one.
   sideReplies.length = 0;
   await idle();
-  for (const name of (await activity()).finished) await openChat(name);
+  // Opening a finished chat only clears its dot; a chat on a machine an earlier group made up cannot open, and need not.
+  for (const name of (await activity()).finished) await openChat(name).catch(() => undefined);
   await openChat(S.codeChat);
 }

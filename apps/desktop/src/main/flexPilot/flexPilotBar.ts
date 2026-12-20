@@ -23,11 +23,16 @@ export interface FlexPilotBarDeps {
   waiting: () => boolean;
 }
 
+/** How long after a resize the bar is placed again with the window's own zoom factor. */
+const ZOOM_SETTLE_MS = 150;
+
 export class FlexPilotBar {
   private win: BrowserWindow | null = null;
   private ready: Promise<void> | null = null;
   /** The zoom the page last measured its height at; null: ask the window. */
   private pageZoom: number | null = null;
+  /** A second look at the zoom shortly after a resize: the page's own report can come before its zoom changed. */
+  private settle: ReturnType<typeof setTimeout> | null = null;
   /** The icon the bar hangs from, kept so a resize keeps it in place. */
   private anchor: Rect | null = null;
   private contentHeight: number = BAR_SIZE.minHeight;
@@ -75,6 +80,13 @@ export class FlexPilotBar {
     const scale = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()).scaleFactor : 0;
     this.pageZoom = typeof pixelRatio === 'number' && Number.isFinite(pixelRatio) && pixelRatio > 0 && scale > 0 ? Math.round((pixelRatio / scale) * 100) / 100 : null;
     this.place();
+    // Then once more with the window's own zoom factor, which is right by then whatever the report said.
+    if (this.settle) clearTimeout(this.settle);
+    this.settle = setTimeout(() => {
+      this.settle = null;
+      this.pageZoom = null;
+      this.place();
+    }, ZOOM_SETTLE_MS);
   }
 
   /** While a task runs the bar stays out of screen captures, so the model never sees it. */
@@ -88,6 +100,8 @@ export class FlexPilotBar {
   }
 
   dispose(): void {
+    if (this.settle) clearTimeout(this.settle);
+    this.settle = null;
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
     this.ready = null;

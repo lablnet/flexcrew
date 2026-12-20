@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const viteRequire = createRequire(require.resolve('electron-vite'));
-// import() needs a file URL: a bare Windows path (H:\\...) is read as a URL with an 'h:' scheme.
+// import() needs a file URL: a bare Windows path (H:\...) is read as a URL with an 'h:' scheme.
 const esbuild = await import(pathToFileURL(createRequire(viteRequire.resolve('vite')).resolve('esbuild')).href);
 const output = mkdtempSync(join(tmpdir(), 'flexcrew-schedule-presentation-'));
 try {

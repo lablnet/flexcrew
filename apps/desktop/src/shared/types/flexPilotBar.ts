@@ -12,6 +12,19 @@ export interface FlexPilotSummon {
   listen: boolean;
 }
 
+/** How an AI agent is set up to use Flex Pilot over MCP, as Settings shows it. */
+export interface FlexPilotMcpInfo {
+  /** "Let other programs use Flex Pilot" is on in the saved settings. */
+  allowed: boolean;
+  /** The app is listening for them now. */
+  listening: boolean;
+  /** The line that adds the server to Claude Code, and the entry for other MCP clients. */
+  claudeCode: string;
+  json: string;
+  /** The command uses the `flexcrew` command line, which must be installed (this app does not ship it). */
+  needsCli: boolean;
+}
+
 /** What Flex Pilot has spent, in estimated dollars, as the bar shows it. */
 export interface FlexPilotUsage {
   /** Today's total for all of FlexCrew, which today's limit applies to. */

@@ -7,7 +7,7 @@
 import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
 import type { BookTask } from '@flexcrew/core/services/flexPilot/tasks/taskBook.js';
 import { formatUsd } from '@flexcrew/core/services/budget/usageBudget.js';
-import type { FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
+import type { FlexPilotMcpInfo, FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
 import { describeStep, ROUTINE_LIMITS, type PilotRoutine, type PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import { MAX_HANDOFF_CHARS } from '../../../shared/flexPilotHandoff.js';
@@ -440,4 +440,11 @@ export function bookRows(tasks: readonly BookTask[]): BookRow[] {
     suggested: t.origin === 'model',
     detail: t.origin === 'model' ? 'Suggested by Flex Pilot: starts only if you press Start' : `Next, ${MODE_CHOICES.find((c) => c.mode === t.mode)?.label ?? t.mode}${t.app ? ` in ${t.app}` : ''}`,
   }));
+}
+
+/** Whether agents can reach Flex Pilot now, and what to do when they cannot. */
+export function mcpStatusLine(info: Pick<FlexPilotMcpInfo, 'allowed' | 'listening'>): string {
+  if (info.listening) return 'Ready: agents can reach Flex Pilot while FlexCrew is open.';
+  if (info.allowed) return 'The switch is on but FlexCrew is not listening yet. Save Settings, or quit and reopen FlexCrew.';
+  return 'Off: turn on "Let other programs use Flex Pilot" above and save. Until then, agents are told Flex Pilot is not available.';
 }

@@ -12,6 +12,11 @@ import { guidanceFor } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.
 import { PilotMemoryFile } from '@flexcrew/core/services/flexPilot/desktop/pilotMemoryFile.js';
 import { PilotRoutinesFile } from '@flexcrew/core/services/flexPilot/desktop/pilotRoutinesFile.js';
 import { RemotePilotServer } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
+import { mcpSetup } from '@flexcrew/core/services/flexPilot/remote/mcpSetup.js';
+import { localQuoteShell } from '@flexcrew/core/utils/shellQuote.js';
+import { existsSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { FlaggedStepsFile } from '@flexcrew/core/services/flexPilot/desktop/flaggedStepsFile.js';
 import type { PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { memoryContext } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
@@ -30,7 +35,7 @@ import { createFlexPilotHost } from './flexPilotHost.js';
 import { createFlexPilotSummon, readSummon } from './flexPilotSummon.js';
 import { FlexPilotBar } from './flexPilotBar.js';
 import type { Rect } from './flexPilotBarLayout.js';
-import type { FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
+import type { FlexPilotMcpInfo, FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
 import { createShortcutBinding } from '../shortcuts/shortcutBinding.js';
 import { createPilotClipboard, createPilotOpener, type PilotOsDeps } from './pilotOsHost.js';
 import { PilotOverlayWindow } from './pilotOverlayWindow.js';
@@ -265,6 +270,23 @@ export async function syncFlexPilotRemote(): Promise<void> {
   } catch (error) {
     console.error('The Flex Pilot connection for other programs could not be opened:', error);
   }
+}
+
+/**
+ * How an agent starts Flex Pilot's MCP server here: a development build runs the command line from
+ * this repository with node; an installed app relies on the `flexcrew` command line being installed.
+ */
+export function flexPilotMcpInfo(): FlexPilotMcpInfo {
+  // The built main file is apps/desktop/out/main: the command line sits beside the desktop app (as the native helper does).
+  const repoCli = app.isPackaged ? null : path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../cli/bin/flexcrew.js');
+  const local = repoCli && existsSync(repoCli) ? repoCli : null;
+  const launch = local ? { command: 'node', args: [local, 'pilot', 'mcp'] } : { command: 'flexcrew', args: ['pilot', 'mcp'] };
+  return {
+    allowed: desktopSettings.store.read().preferences.flexPilotRemote === true,
+    listening: remoteServer.listening,
+    ...mcpSetup(launch, localQuoteShell()),
+    needsCli: local === null,
+  };
 }
 
 /** Close the local connection (quit). */

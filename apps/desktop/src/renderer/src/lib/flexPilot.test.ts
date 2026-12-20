@@ -36,6 +36,7 @@ import {
   taskCostLine,
   usageLine,
   bookRows,
+  mcpStatusLine,
 } from './flexPilot.js';
 
 const timing = (count: number, p50: number, max: number) => {
@@ -321,6 +322,14 @@ describe('the task book in the bar', () => {
       { id: 1, title: 'open Mail', suggested: false, detail: 'Next, Show me in Mail' },
       { id: 2, title: 'archive it', suggested: true, detail: 'Suggested by Flex Pilot: starts only if you press Start' },
     ]);
+  });
+});
+
+describe('the MCP setup status', () => {
+  it('says whether agents can reach Flex Pilot and what to do when not', () => {
+    expect(mcpStatusLine({ allowed: true, listening: true })).toMatch(/^Ready/);
+    expect(mcpStatusLine({ allowed: true, listening: false })).toMatch(/not listening yet/);
+    expect(mcpStatusLine({ allowed: false, listening: false })).toMatch(/^Off: turn on "Let other programs use Flex Pilot"/);
   });
 });
 

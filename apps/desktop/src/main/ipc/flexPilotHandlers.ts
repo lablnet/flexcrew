@@ -1,6 +1,6 @@
 import type { IpcHandle } from './ipcTypes.js';
 import type { FlexPilotHost } from '../flexPilot/flexPilotHost.js';
-import type { FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
+import type { FlexPilotMcpInfo, FlexPilotWindowRequest } from '../../shared/types/flexPilotBar.js';
 import { parseHandoffPrompt } from '../../shared/flexPilotHandoff.js';
 
 /** The bar's own window, as its routes need it. */
@@ -8,6 +8,8 @@ export interface FlexPilotBarPort {
   show(): Promise<void>;
   hide(): void;
   resize(height: unknown, pixelRatio?: unknown): void;
+  /** How an AI agent is set up to use Flex Pilot over MCP (Settings, the app window only). */
+  mcpInfo(): FlexPilotMcpInfo;
   /** What the first-run introduction needs: the platform and whether memory is on. */
   welcomeFacts(): { platform: string; memoryOn: boolean };
   /** Open an OS privacy page by its fixed name; false for anything else. */
@@ -35,6 +37,7 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:memory-clear', () => pilot.clearMemory());
   handle('flex-pilot:flagged', () => pilot.flaggedSteps());
   handle('flex-pilot:flagged-clear', () => pilot.clearFlaggedSteps());
+  handle('flex-pilot:mcp-info', () => bar.mcpInfo());
   handle('flex-pilot:history', () => pilot.history());
   handle('flex-pilot:history-clear', () => pilot.clearHistory());
   handle('flex-pilot:replay', (_event, id: unknown) => pilot.replay(id));

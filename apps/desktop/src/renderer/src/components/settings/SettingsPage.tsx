@@ -12,6 +12,7 @@ import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 import { FlexPilotNotesPanel } from './FlexPilotNotesPanel.js';
 import { FlexPilotMemoryPanel } from './FlexPilotMemoryPanel.js';
 import { FlexPilotFlaggedPanel } from './FlexPilotFlaggedPanel.js';
+import { FlexPilotMcpPanel } from './FlexPilotMcpPanel.js';
 import { BrowserSettingsPanel } from './BrowserSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
@@ -140,7 +141,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
                   {section === 'desktopControl' && <DesktopControlSettingsPanel />}
-                  {section === 'flexPilot' && <><FlexPilotNotesPanel /><FlexPilotMemoryPanel /><FlexPilotFlaggedPanel /></>}
+                  {section === 'flexPilot' && <><FlexPilotMcpPanel /><FlexPilotNotesPanel /><FlexPilotMemoryPanel /><FlexPilotFlaggedPanel /></>}
                   {section === 'network' && <BrowserSettingsPanel />}
                 </>)}
           </div>

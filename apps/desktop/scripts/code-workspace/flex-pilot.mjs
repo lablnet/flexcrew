@@ -261,6 +261,12 @@ export default async function flexPilot(t) {
   await inBar(`document.querySelector('[aria-label="Flex Pilot settings"]').click()`);
   await waitFor(async () => evaluate(`document.body.innerText.includes('Your instructions and app notes') && document.body.innerText.includes('How fast Flex Pilot acts')`), 'Settings did not open at Flex Pilot');
   await waitFor(async () => !barWindow()?.isVisible(), 'The bar closes when Settings opens');
+  const agentsPanel = `(() => { const s = document.querySelector('[aria-label="Connection for agents"]'); return { status: s?.textContent ?? null, copy: !!document.querySelector('[aria-label^="Copy: Claude Code"]'), named: document.body.innerText.includes('flexcrew-pilot') }; })()`;
+  try {
+    await waitFor(async () => { const p = await evaluate(agentsPanel); return !!p.status?.startsWith('Off: turn on') && p.copy && p.named; }, 'Settings shows how to set an agent up, with Copy');
+  } catch (error) {
+    throw new Error(`${error.message}: ${JSON.stringify(await evaluate(agentsPanel))}`);
+  }
   await waitFor(async () => evaluate(`document.body.innerText.includes('Remember my recent tasks') && !!document.querySelector('ul[aria-label="Preferences you stated"] li')`), 'Settings shows the memory switch and what is remembered');
   await waitFor(async () => evaluate(`(() => { const list = document.querySelector('ul[aria-label="Flagged steps"]'); return !!list && list.innerText.includes('type #2 "…" in Mail') && !document.body.innerText.includes('my private reply'); })()`), 'Settings lists the flagged step, redacted');
   await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Delete record').click()`);
@@ -278,13 +284,19 @@ export default async function flexPilot(t) {
   const remoteHome = { home: process.env.FLEXCREW_HOME };
   const setRemote = (on) => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,flexPilotRemote:${on},revision:s.revision});return true;})()`);
   await assert.rejects(callRemotePilot({ op: 'status', id: null }, remoteHome), RemotePilotUnavailableError, 'Closed until Settings allows it');
+  // Settings says how to set an agent up: in this development build, node and this repository's CLI.
+  const mcpOff = await api('flexPilotMcpInfo');
+  assert.deepEqual([mcpOff.allowed, mcpOff.listening, mcpOff.needsCli], [false, false, false]);
+  assert.match(mcpOff.claudeCode, /^claude mcp add flexcrew-pilot -- node \S*apps\/cli\/bin\/flexcrew\.js pilot mcp$/);
+  assert.deepEqual(JSON.parse(mcpOff.json).mcpServers['flexcrew-pilot'].args.slice(-2), ['pilot', 'mcp']);
   await setRemote(true);
   await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).catch(() => null))?.state === 'idle', 'The connection opens when allowed');
+  assert.deepEqual([(await api('flexPilotMcpInfo')).allowed, (await api('flexPilotMcpInfo')).listening], [true, true], 'Settings says agents can reach Flex Pilot');
   assert.match((await callRemotePilot({ op: 'run', task: 'open the menu', mode: 'guide', app: null }, remoteHome)).reason, /cannot see the screen/, 'A task from another program is checked like any other');
   await assert.rejects(callRemotePilot({ op: 'run', task: 'x', mode: 'drive', app: 'Notes' }, remoteHome), /mode must be one of background, guide, dry-run/, 'Another program never gets Take over');
   assert.deepEqual(await callRemotePilot({ op: 'stop' }, remoteHome), { stopped: true });
   await setRemote(false);
   await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).then(() => false, (e) => e instanceof RemotePilotUnavailableError)), 'The connection closes when turned off');
 
-  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API and a first-run introduction that names where screenshots go, links the fixes, offers a practice run and can be shown again; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; the record of flagged steps is redacted, shown in Settings and deletable; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a running task offers a box for the next one and Take over is never queued; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
+  step('flex-pilot: the bar opens from the palette in its own window with only its scoped API and a first-run introduction that names where screenshots go, links the fixes, offers a practice run and can be shown again; the host refuses bad requests, protected apps and a model that cannot see; the bar offers the microphone, says what is missing, asks consent before Take over, shows refusals, is aimed at the app in front, fits its content and closes on Esc; notes in Settings refuse secrets; a call never gets Drive; the Crew can stop Flex Pilot and open the bar; the bar opens Settings at Flex Pilot; the record of flagged steps is redacted, shown in Settings and deletable; memory is out of reach of the bar and is listed, forgotten and cleared in Settings; the connection for other programs opens only while allowed and Settings shows how to set an agent up, checks every request and never gives Take over; saved routines are listed, checked, run only as "run <name>" in a mode that acts, saved only from the record the host made and removed; a running task offers a box for the next one and Take over is never queued; a long task with many steps is shown in full and the bar scrolls to its newest step; the rail button opens the bar');
 }

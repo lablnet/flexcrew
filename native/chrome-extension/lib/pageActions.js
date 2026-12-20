@@ -49,9 +49,17 @@ export async function snapshot(tab) {
             visible: rect.width > 0 && rect.height > 0,
           };
         });
+      // The page's own headings, in order, so the model can tell the main heading from the tab title.
+      // The desktop's built-in browser returns the same list (`dom/actions.ts`).
+      const headings = [...document.querySelectorAll('h1,h2,h3')]
+        .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+        .slice(0, 40)
+        .map((el) => ({ level: Number(el.tagName.slice(1)), text: (el.innerText || el.textContent || '').trim().slice(0, 200) }))
+        .filter((heading) => heading.text);
       return {
         url: location.href,
         title: document.title,
+        headings,
         text: (document.body?.innerText || '').slice(0, 12000),
         elements: interactive,
       };

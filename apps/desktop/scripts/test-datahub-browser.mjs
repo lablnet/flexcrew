@@ -2,11 +2,12 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const viteRequire = createRequire(require.resolve('electron-vite'));
-const esbuild = await import(createRequire(viteRequire.resolve('vite')).resolve('esbuild'));
+// import() needs a file URL: a bare Windows path (H:\\...) is read as a URL with an 'h:' scheme.
+const esbuild = await import(pathToFileURL(createRequire(viteRequire.resolve('vite')).resolve('esbuild')).href);
 const output = resolve(root, 'out/tests/datahub-browser-smoke.mjs');
 await esbuild.build({
   entryPoints: [resolve(root, 'tests/datahub-browser-smoke.ts')],

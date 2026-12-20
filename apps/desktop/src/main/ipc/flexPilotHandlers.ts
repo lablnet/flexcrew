@@ -39,6 +39,10 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:history-clear', () => pilot.clearHistory());
   handle('flex-pilot:replay', (_event, id: unknown) => pilot.replay(id));
   handle('flex-pilot:usage', () => pilot.usage());
+  handle('flex-pilot:tasks', () => pilot.tasks());
+  handle('flex-pilot:task-queue', (_event, request: unknown) => pilot.queueTask(request));
+  handle('flex-pilot:task-start', (_event, id: unknown, request: unknown) => pilot.startTask(id, request));
+  handle('flex-pilot:task-remove', (_event, id: unknown) => pilot.removeTask(id));
   handle('flex-pilot:routines', () => pilot.routines());
   handle('flex-pilot:routine-save', (_event, id: unknown, name: unknown) => pilot.saveRoutine(id, name));
   handle('flex-pilot:routine-remove', (_event, name: unknown) => pilot.removeRoutine(name));

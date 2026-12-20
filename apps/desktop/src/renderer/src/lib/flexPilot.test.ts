@@ -35,6 +35,7 @@ import {
   routineTask,
   taskCostLine,
   usageLine,
+  bookRows,
 } from './flexPilot.js';
 
 const timing = (count: number, p50: number, max: number) => {
@@ -308,6 +309,18 @@ describe('written answers', () => {
     expect(panel.log.at(-1)).toMatchObject({ kind: 'said', text: 'Use File, then Share.' });
     expect(spokenUpdate({ type: 'answer', text: 'Use File, then Share.' })).toBe('Use File, then Share.');
     expect(reduceFlexPilot(panel, { type: 'state', view: view('r2') }).answer).toBeNull();
+  });
+});
+
+describe('the task book in the bar', () => {
+  it('marks a planner\'s suggestion as waiting for Start', () => {
+    expect(bookRows([
+      { id: 1, title: 'open Mail', origin: 'user', mode: 'guide', app: 'Mail' },
+      { id: 2, title: 'archive it', origin: 'model', mode: 'background', app: null },
+    ])).toEqual([
+      { id: 1, title: 'open Mail', suggested: false, detail: 'Next, Show me in Mail' },
+      { id: 2, title: 'archive it', suggested: true, detail: 'Suggested by Flex Pilot: starts only if you press Start' },
+    ]);
   });
 });
 

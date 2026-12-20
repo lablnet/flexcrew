@@ -137,6 +137,8 @@ const controller = new PilotController({
     // A question is answered in the bar: it opens wherever the user is.
     if (event.type === 'confirm') void flexPilotBar.show();
     noteUsage(event);
+    // Listed before the bar hears of it, so the bar's refresh finds it.
+    if (event.type === 'task-suggested') flexPilot.taskSuggested(event.text);
     if (event.type === 'finished') offered = event.routine ? { id: event.id, plan: event.routine } : null;
     const record = recorder.feed(event);
     if (record) {

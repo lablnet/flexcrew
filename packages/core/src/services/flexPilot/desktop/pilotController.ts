@@ -63,6 +63,8 @@ export type PilotHostEvent =
   | { type: 'state'; view: PilotView }
   | { type: 'line'; line: string; outcome: string; reason?: string }
   | { type: 'said'; text: string }
+  /** A task the planner suggested (`task add "..."`): the model's words, listed for the user to start or not. */
+  | { type: 'task-suggested'; text: string }
   /** A written answer Flex Pilot showed (`answer "..."`): the model's words, for the user to read or copy. */
   | { type: 'answer'; text: string }
   | {
@@ -488,6 +490,7 @@ export class PilotController {
     if (event.type === 'rejected') return this.deps.emit({ type: 'line', line: event.raw, outcome: 'rejected', reason: event.reason });
     if (event.type === 'message') {
       if (event.command.verb === 'say') this.deps.emit({ type: 'said', text: event.command.args.text });
+      if (event.command.verb === 'task' && event.command.args.op === 'add') this.deps.emit({ type: 'task-suggested', text: event.command.args.text });
       return;
     }
     // A scroll that ran is what "again" repeats in the next task.

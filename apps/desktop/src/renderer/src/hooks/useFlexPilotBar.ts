@@ -4,11 +4,12 @@ import { steeringProblem } from '@flexcrew/core/services/flexPilot/planner/steer
 import { PRACTICE_TASK, welcomeView } from '@flexcrew/core/services/flexPilot/session/welcome.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import type { PilotRoutine } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
+import type { BookTask } from '@flexcrew/core/services/flexPilot/tasks/taskBook.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import type { FlexPilotBarApi, FlexPilotSummon, FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { getReadAloudPlayer } from '../lib/voice/readAloud.js';
-import { taskCostLine, usageLine, defaultRoutineName, routineRows, routineSteps, routineTask, isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
+import { bookRows, taskCostLine, usageLine, defaultRoutineName, routineRows, routineSteps, routineTask, isVoiceSwitchKey, voiceSwitch, voiceSwitchHint, answerProblem, canSteer, closesOnStart, spokenUpdate, handoffPrompt, historyRows, EMPTY_FORM, EMPTY_PANEL, formProblem, isRunning, reduceFlexPilot, requestFromForm, spokenTaskReady, statusLine, targetLabel, updateForm, type FlexPilotForm } from '../lib/flexPilot.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { createPersistedFlag } from '../lib/persistedFlag.js';
 import { isMacPlatform } from '../lib/shortcuts/accelerator.js';
@@ -66,6 +67,13 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
   }, [api]);
   useEffect(loadUsage, [loadUsage]);
 
+  // Tasks waiting to run: read when the bar starts, on every run event and after each change.
+  const [book, setBook] = useState<readonly BookTask[]>([]);
+  const loadBook = useCallback(() => {
+    void api.tasks().then(setBook).catch(() => undefined);
+  }, [api]);
+  useEffect(loadBook, [loadBook]);
+
   // Saved routines: read when the bar starts and after each change.
   const [routines, setRoutines] = useState<PilotRoutine[]>([]);
   const loadRoutines = useCallback(() => {
@@ -89,8 +97,9 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
         loadHistory();
         loadUsage();
       }
+      if (event.type === 'state' || event.type === 'finished' || event.type === 'task-suggested') loadBook();
     });
-  }, [api, loadHistory, loadUsage]);
+  }, [api, loadHistory, loadUsage, loadBook]);
 
   const change = useCallback((next: Partial<FlexPilotForm>) => setForm((current) => updateForm(current, next)), []);
 
@@ -129,6 +138,40 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     }
   }, [api]);
   const runRoutine = useCallback((name: string) => begin(false, routineTask(name)), [begin]);
+
+  // The task book: queue the words in the "later" box, start or remove a waiting task.
+  const [laterText, setLaterText] = useState('');
+  const queueLater = useCallback(async () => {
+    try {
+      const result = await api.queueTask({ ...requestFromForm({ ...form, task: laterText }) });
+      const refused = 'started' in result ? !result.started && result.reason : !result.ok && result.reason;
+      if (refused) return setError(refused);
+      setError(null);
+      setLaterText('');
+      loadBook();
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The task could not be added.'));
+    }
+  }, [api, form, laterText, loadBook]);
+  const startTask = useCallback(async (id: number) => {
+    try {
+      const { mode, app, driveConsent } = requestFromForm({ ...form, task: 'x' });
+      const result = await api.startTask(id, { mode, app, driveConsent });
+      setError(result.started ? null : result.reason);
+      loadBook();
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'Flex Pilot could not start that task.'));
+    }
+  }, [api, form, loadBook]);
+  const removeTask = useCallback(async (id: number) => {
+    try {
+      const result = await api.removeTask(id);
+      if (!result.ok) setError(result.reason);
+      loadBook();
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The task could not be removed.'));
+    }
+  }, [api, loadBook]);
 
   // Saving the finished run as a routine: the host saves its own record of the steps, by the run's id.
   const offer = panel.routine;
@@ -300,6 +343,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     routineOffer: offer && savedRun !== panel.view?.id ? { steps: routineSteps(offer) } : null, routineSaved: savedRun !== null && savedRun === panel.view?.id,
     welcome: introduced ? null : welcomeView(readiness, facts.platform, facts.memoryOn), openFix, practice,
     dismissWelcome: () => welcomed.set(true), showWelcome: () => welcomed.set(false),
+    book: bookRows(book), laterText, setLaterText, queueLater, startTask, removeTask,
     usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id), answerText: panel.answer, copyAnswer, copied,
     routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,

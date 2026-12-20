@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Bookmark, Copy, MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
+import { Bookmark, Copy, ListPlus, MessageSquare, MicOff, MousePointer2, Play, RotateCcw, Send, Settings, Square, X } from 'lucide-react';
 import type { FlexPilotBarController } from '../../hooks/useFlexPilotBar.js';
 import { useReportHeight } from '../../hooks/useReportHeight.js';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
@@ -82,6 +82,11 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
                   <button type="submit" aria-label="Send the change" disabled={!pilot.steerText.trim()} className={button}><Send size={12} /></button>
                 </form>
               )}
+              <form className="flex gap-1.5" onSubmit={(event) => { event.preventDefault(); void pilot.queueLater(); }}>
+                <input aria-label="A task for later" placeholder="Add a task for after this one" value={pilot.laterText}
+                  onChange={(event) => pilot.setLaterText(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand/50" />
+                <button type="submit" aria-label="Add it to the list" disabled={!pilot.laterText.trim()} className={button}><ListPlus size={12} /></button>
+              </form>
             </section>
           )}
         </div>
@@ -196,6 +201,28 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             {pilot.canContinueInChat && (
               <button type="button" onClick={pilot.continueInChat} className={`${button} self-start`} title="Open a new chat with this task and what Flex Pilot did, ready to send"><MessageSquare size={12} />Continue in a chat</button>
             )}
+          </section>
+        )}
+
+        {pilot.book.length > 0 && (
+          <section aria-label="Up next" className="flex flex-col gap-1">
+            <h2 className={heading}>Up next</h2>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {pilot.book.map((row) => (
+                <li key={row.id} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 hover:bg-white/[0.04]">
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 line-clamp-2 break-words text-xs" title={row.title}>{row.title}</p>
+                    <p className={`m-0 truncate text-[10px] ${row.suggested ? 'text-amber-300/90' : 'text-subtle'}`} title={row.detail}>{row.detail}</p>
+                  </div>
+                  {!running && (
+                    <button type="button" aria-label={`Start: ${row.title}`} title="Start it now with the mode chosen above" onClick={() => void pilot.startTask(row.id)}
+                      className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><Play size={12} /></button>
+                  )}
+                  <button type="button" aria-label={`Remove: ${row.title}`} title="Remove it from the list" onClick={() => void pilot.removeTask(row.id)}
+                    className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><X size={12} /></button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

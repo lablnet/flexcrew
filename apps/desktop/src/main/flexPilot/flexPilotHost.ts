@@ -19,6 +19,7 @@ import { remoteStatusOf } from '@flexcrew/core/services/flexPilot/remote/remoteP
 import type { RemotePilotPort } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
 import { abortableDelay } from '@flexcrew/core/utils/async/abortableDelay.js';
 import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
+import { addTask, EMPTY_TASK_BOOK, nextQueued, removeTask, type BookChange, type BookTask, type TaskBook } from '@flexcrew/core/services/flexPilot/tasks/taskBook.js';
 import type { FlexPilotUsage } from '../../shared/types/flexPilotBar.js';
 import { plainLine } from '@flexcrew/core/utils/text/plainLine.js';
 import type { PilotPace } from '@flexcrew/core/services/flexPilot/pacing.js';
@@ -120,6 +121,15 @@ export interface FlexPilotHost {
    */
   remote: RemotePilotPort;
   usage(): FlexPilotUsage;
+  /** Tasks waiting after the one running now: the user's queued tasks and the planner's suggestions. */
+  tasks(): readonly BookTask[];
+  /** Queue a task from the bar (started at once when nothing runs). Never Take over. */
+  queueTask(request: unknown): Promise<PilotStartResult | BookChange>;
+  /** Start a waiting task now with the mode and app the bar has chosen (a suggestion only starts this way). */
+  startTask(id: unknown, request: unknown): Promise<PilotStartResult>;
+  removeTask(id: unknown): BookChange;
+  /** The planner suggested a task (`task add`): it is listed, never started by itself. */
+  taskSuggested(text: string): void;
   /** Steps the safety rules flagged, newest first. */
   flaggedSteps(): FlaggedStep[];
   clearFlaggedSteps(): void;
@@ -190,6 +200,26 @@ export function createFlexPilotHost(
     if (result.ok) kept.write(result.notes);
     return result;
   };
+  /** Tasks waiting to run; kept while the app runs. */
+  let book: TaskBook = EMPTY_TASK_BOOK;
+  /**
+   * Start a run and, when it ends, the user's next queued task (a suggestion never starts by
+   * itself). A queued task that is refused stays in the list for the user to see.
+   */
+  const launch = (request: Parameters<typeof controller.start>[0]): PilotStartResult => {
+    const started = controller.start(request);
+    if (started.started) void controller.finished(started.id)?.then(() => setTimeout(startNext, 0), () => setTimeout(startNext, 0));
+    return started;
+  };
+  const startNext = (): void => {
+    const next = nextQueued(book);
+    if (!next || controller.view()) return;
+    const started = launch({ task: next.title, mode: next.mode, app: next.app, pace: parts.pace?.() });
+    if (started.started) {
+      const taken = removeTask(book, next.id);
+      if (taken.ok) book = taken.book;
+    }
+  };
   /** The run a live call started, so ending the call stops that run and no other. */
   let callRun: string | null = null;
   return {
@@ -213,8 +243,8 @@ export function createFlexPilotHost(
         if (why) return { started: false, reason: why };
       }
       const started = routine
-        ? controller.start({ ...start, task: routine.plan.request, app: routine.plan.app, routine: routine.plan })
-        : controller.start(start);
+        ? launch({ ...start, task: routine.plan.request, app: routine.plan.app, routine: routine.plan })
+        : launch(start);
       if (started.started) remember(start.task);
       return started;
     },
@@ -235,7 +265,7 @@ export function createFlexPilotHost(
       // Checked again here with the same rules as the window: a call never asks for Drive or consent.
       const call = parseLiveToolCall('flex_pilot', { task, mode, app });
       if (call.tool !== 'pilot') return JSON.stringify({ ok: false, error: call.tool === 'invalid' ? call.error : 'invalid request' });
-      const started = controller.start({ task: call.task, mode: call.mode, app: call.app, pace: parts.pace?.() });
+      const started = launch({ task: call.task, mode: call.mode, app: call.app, pace: parts.pace?.() });
       if (!started.started) return JSON.stringify({ ok: false, error: started.reason });
       callRun = started.id;
       try {
@@ -272,7 +302,7 @@ export function createFlexPilotHost(
         // Checked again with the same rules as every request from outside the bar.
         const request = externalPilotRequest({ task, mode, app });
         if (!request.ok) return { started: false, reason: request.error };
-        return controller.start({ task: request.task, mode: request.mode, app: request.app, pace: parts.pace?.() });
+        return launch({ task: request.task, mode: request.mode, app: request.app, pace: parts.pace?.() });
       },
       status: (id) => remoteStatusOf(id, controller.view(), id ? runs.find(id) : null),
       async wait(id, timeoutMs, signal) {
@@ -290,6 +320,40 @@ export function createFlexPilotHost(
       stop: () => controller.stop(),
     },
     usage: () => parts.usage?.() ?? { todayUsd: 0, dailyLimitUsd: null, lastTask: null },
+    tasks: () => book.tasks,
+    async queueTask(request) {
+      if (typeof request !== 'object' || request === null || Array.isArray(request)) return { ok: false, reason: 'invalid request' };
+      const { task, mode, app } = request as Record<string, unknown>;
+      // Checked like any task from the bar; a task that can start now simply starts.
+      const problem = startRequestProblem({ task, mode, app } as PilotStartRequest);
+      if (problem) return { ok: false, reason: problem };
+      if (!controller.view()) return this.start({ task, mode, app });
+      const added = addTask(book, { title: task as string, origin: 'user', mode: mode as PilotStartRequest['mode'], app: typeof app === 'string' && app.trim() ? app.trim() : null });
+      if (added.ok) book = added.book;
+      return added;
+    },
+    async startTask(id, request) {
+      const task = book.tasks.find((t) => t.id === id);
+      if (!task) return { started: false, reason: 'that task is no longer in the list' };
+      if (typeof request !== 'object' || request === null || Array.isArray(request)) return { started: false, reason: 'invalid request' };
+      // The bar's own choice of mode, app and consent: the task's words are all that is reused.
+      const { mode, app, driveConsent } = request as Record<string, unknown>;
+      const started = await this.start({ task: task.title, mode, app, driveConsent });
+      if (started.started) {
+        const taken = removeTask(book, task.id);
+        if (taken.ok) book = taken.book;
+      }
+      return started;
+    },
+    removeTask(id) {
+      const removed = removeTask(book, id);
+      if (removed.ok) book = removed.book;
+      return removed;
+    },
+    taskSuggested(text) {
+      const added = addTask(book, { title: text, origin: 'model', mode: 'background', app: controller.view()?.app ?? null });
+      if (added.ok) book = added.book;
+    },
     flaggedSteps: () => parts.flagged?.list() ?? [],
     clearFlaggedSteps: () => parts.flagged?.clear(),
     routines: () => saved.list(),
@@ -318,7 +382,7 @@ export function createFlexPilotHost(
       const record = runs.find(id);
       if (!record) return { started: false, reason: 'that task is no longer in the history' };
       // A replay never inherits what the run was allowed to do: it only plans, and asks for nothing.
-      return controller.start({ task: record.task, mode: 'dry-run', app: record.app, pace: parts.pace?.() });
+      return launch({ task: record.task, mode: 'dry-run', app: record.app, pace: parts.pace?.() });
     },
     dispose: () => controller.dispose(),
   };

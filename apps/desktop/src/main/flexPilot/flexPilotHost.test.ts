@@ -338,6 +338,58 @@ describe('the Flex Pilot host', () => {
     });
   });
 
+  describe('the task book', () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    it('starts a task at once when nothing runs, otherwise queues it and starts it when the run ends', async () => {
+      const fake = fakeController();
+      const host = createFlexPilotHost(fake.controller as never);
+      expect(await host.queueTask({ task: 'open Notes', mode: 'background', app: null })).toMatchObject({ started: true, id: 'run-1' });
+      expect(await host.queueTask({ task: 'open Mail', mode: 'guide', app: 'Mail' })).toMatchObject({ ok: true });
+      expect(host.tasks().map((t) => [t.title, t.origin])).toEqual([['open Mail', 'user']]);
+      fake.end('done');
+      await fake.controller.stop();
+      await tick();
+      expect(fake.calls.filter((c) => c[0] === 'start').map((c) => (c[1] as { task: string; mode: string }).task)).toEqual(['open Notes', 'open Mail']);
+      expect(host.tasks()).toEqual([]);
+    });
+
+    it('never queues Take over or a task that would be refused', async () => {
+      const fake = fakeController();
+      const host = createFlexPilotHost(fake.controller as never);
+      await host.queueTask({ task: 'open Notes', mode: 'background', app: null });
+      expect(await host.queueTask({ task: 'x', mode: 'drive', app: 'Notes', driveConsent: true })).toMatchObject({ ok: false });
+      expect(await host.queueTask({ task: '', mode: 'background', app: null })).toMatchObject({ ok: false });
+      expect(await host.queueTask(null)).toEqual({ ok: false, reason: 'invalid request' });
+      expect(host.tasks()).toEqual([]);
+    });
+
+    it('lists a planner\'s suggestion and starts it only from the user\'s Start, with the bar\'s choice', async () => {
+      const fake = fakeController();
+      const host = createFlexPilotHost(fake.controller as never);
+      host.taskSuggested('archive the newsletter');
+      expect(host.tasks()).toMatchObject([{ title: 'archive the newsletter', origin: 'model' }]);
+      await host.queueTask({ task: 'open Notes', mode: 'background', app: null });
+      fake.end('done');
+      await fake.controller.stop();
+      await tick();
+      // The run ended, but a suggestion never starts by itself.
+      expect(fake.calls.filter((c) => c[0] === 'start')).toHaveLength(1);
+      const id = host.tasks()[0]!.id;
+      expect(await host.startTask(99, { mode: 'background', app: null })).toEqual({ started: false, reason: 'that task is no longer in the list' });
+      expect(await host.startTask(id, { mode: 'guide', app: 'Mail' })).toMatchObject({ started: true });
+      expect(fake.calls.at(-1)).toEqual(['start', { task: 'archive the newsletter', mode: 'guide', app: 'Mail', driveConsent: undefined, pace: undefined }]);
+      expect(host.tasks()).toEqual([]);
+    });
+
+    it('removes a waiting task', () => {
+      const host = createFlexPilotHost(fakeController().controller as never);
+      host.taskSuggested('archive it');
+      expect(host.removeTask(1)).toMatchObject({ ok: true });
+      expect(host.removeTask(1)).toMatchObject({ ok: false });
+    });
+  });
+
   it('reports what Flex Pilot spent, or nothing without a source', () => {
     const usage = { todayUsd: 0.5, dailyLimitUsd: 5, lastTask: { id: 'run-1', usd: 0.1 } };
     expect(createFlexPilotHost(fakeController().controller as never, { usage: () => usage }).usage()).toEqual(usage);

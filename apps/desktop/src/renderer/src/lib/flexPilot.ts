@@ -5,6 +5,7 @@
  */
 
 import type { FlaggedStep } from '@flexcrew/core/services/flexPilot/safety/flaggedSteps.js';
+import type { BookTask } from '@flexcrew/core/services/flexPilot/tasks/taskBook.js';
 import { formatUsd } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { FlexPilotUsage } from '../../../shared/types/flexPilotBar.js';
 import { describeStep, ROUTINE_LIMITS, type PilotRoutine, type PilotRoutinePlan } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
@@ -419,4 +420,22 @@ export function usageLine(usage: FlexPilotUsage | null): string | null {
 export function taskCostLine(usage: FlexPilotUsage | null, id: string | undefined): string | null {
   if (!usage?.lastTask || !id || usage.lastTask.id !== id) return null;
   return `This task cost about ${formatUsd(usage.lastTask.usd)}.`;
+}
+
+export interface BookRow {
+  id: number;
+  title: string;
+  detail: string;
+  /** A planner's suggestion: it waits for the user's Start. */
+  suggested: boolean;
+}
+
+/** The task book as the bar lists it. */
+export function bookRows(tasks: readonly BookTask[]): BookRow[] {
+  return tasks.map((t) => ({
+    id: t.id,
+    title: t.title,
+    suggested: t.origin === 'model',
+    detail: t.origin === 'model' ? 'Suggested by Flex Pilot: starts only if you press Start' : `Next, ${MODE_CHOICES.find((c) => c.mode === t.mode)?.label ?? t.mode}${t.app ? ` in ${t.app}` : ''}`,
+  }));
 }

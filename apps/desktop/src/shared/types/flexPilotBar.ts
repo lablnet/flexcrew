@@ -2,6 +2,7 @@ import type { PilotHostEvent, PilotStartResult, PilotView } from '@flexcrew/core
 import type { PilotMode } from '@flexcrew/core/services/flexPilot/modes.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import type { PilotRoutine, RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
+import type { BookChange, BookTask } from '@flexcrew/core/services/flexPilot/tasks/taskBook.js';
 import type { PilotReadiness } from '@flexcrew/core/services/flexPilot/session/readiness.js';
 import type { SynthesizeSpeechInput, SynthesizeSpeechOutput, TranscribeAudioInput, TranscribeAudioOutput } from './voice.js';
 
@@ -43,6 +44,13 @@ export interface FlexPilotBarApi {
   clearHistory: () => Promise<void>;
   replay: (id: string) => Promise<PilotStartResult>;
   usage: () => Promise<FlexPilotUsage>;
+  /** Tasks waiting after the one running: the user's queued ones and the planner's suggestions. */
+  tasks: () => Promise<readonly BookTask[]>;
+  /** Queue a task (it starts at once when nothing runs). */
+  queueTask: (request: { task: string; mode: PilotMode; app: string | null }) => Promise<PilotStartResult | BookChange>;
+  /** Start waiting task `id` now, with the bar's mode, app and consent. */
+  startTask: (id: number, request: { mode: PilotMode; app: string | null; driveConsent?: boolean }) => Promise<PilotStartResult>;
+  removeTask: (id: number) => Promise<BookChange>;
   /** What the first-run introduction needs to say. */
   welcomeFacts: () => Promise<{ platform: string; memoryOn: boolean }>;
   /** Open the place a readiness problem is fixed (an OS privacy page or Flex Pilot's Settings). */

@@ -542,6 +542,14 @@ describe('the Flex Pilot controller', () => {
     expect(t.acts).toEqual([]);
   });
 
+  it('reports a task the planner suggests, and does nothing else with it', async () => {
+    const t = setup(['task add "archive the newsletter too"\ndone "opened"\n']);
+    t.controller.start({ task: 'open the newsletter', mode: 'background' });
+    await t.finished();
+    expect(t.events).toContainEqual({ type: 'task-suggested', text: 'archive the newsletter too' });
+    expect(t.acts).toEqual([]);
+  });
+
   it('clears drawings at once when the run is stopped', async () => {
     const t = setup(
       (signal) =>

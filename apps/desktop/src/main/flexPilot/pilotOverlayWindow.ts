@@ -3,13 +3,19 @@
  * drawings and Guide's pointers. It never takes focus or clicks (they pass through to the apps
  * below), is kept out of screen captures so Flex Pilot never reads its own marks, cannot navigate
  * or open windows, and has no preload: the scene goes in as data through `executeJavaScript`.
+ * While drawings are on screen, Esc clears them (the key is taken from the apps only then, and
+ * given back as soon as nothing is drawn); it never stops the run.
  */
 
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, globalShortcut, screen } from 'electron';
+import { createShortcutBinding, type GlobalShortcutPort } from '../shortcuts/shortcutBinding.js';
 import type { OverlayHost } from '@flexcrew/core/services/flexPilot/desktop/pilotController.js';
 import type { OverlayShape } from '@flexcrew/core/services/flexPilot/desktop/overlayScene.js';
 import { PILOT_OVERLAY_PAGE } from './pilotOverlayPage.js';
 import { scenesByDisplay, type DisplayArea } from './pilotOverlayLayout.js';
+
+/** The key that clears drawings while they are shown. */
+export const DISMISS_KEY = 'Escape';
 
 const PAGE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(PILOT_OVERLAY_PAGE)}`;
 
@@ -22,6 +28,12 @@ export class PilotOverlayWindow implements OverlayHost {
   /** One window per display that shows shapes, by display id. */
   private readonly windows = new Map<number, DisplayWindow>();
   private clearTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Esc clears the drawings; held only while something is drawn. */
+  private readonly escape;
+
+  constructor(shortcuts: GlobalShortcutPort = globalShortcut) {
+    this.escape = createShortcutBinding(shortcuts, () => this.hide());
+  }
 
   show(shapes: readonly OverlayShape[]): void {
     this.cancelClear();
@@ -46,6 +58,7 @@ export class PilotOverlayWindow implements OverlayHost {
 
   dispose(): void {
     this.cancelClear();
+    this.escape.dispose();
     for (const { win } of this.windows.values()) if (!win.isDestroyed()) win.destroy();
     this.windows.clear();
   }
@@ -58,9 +71,12 @@ export class PilotOverlayWindow implements OverlayHost {
     // JSON is a plain data literal here; the page draws it with text nodes and SVG attributes.
     await win.webContents.executeJavaScript(`window.render(${JSON.stringify(shapes)})`).catch(() => undefined);
     if (!win.isVisible()) win.showInactive();
+    this.escape.sync(DISMISS_KEY);
   }
 
   private hide(): void {
+    this.cancelClear();
+    this.escape.sync('');
     for (const { win } of this.windows.values()) hideWindow(win);
   }
 

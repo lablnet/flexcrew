@@ -46,6 +46,7 @@ export function registerFlexPilotHandlers(handle: IpcHandle, pilot: FlexPilotHos
   handle('flex-pilot:routines', () => pilot.routines());
   handle('flex-pilot:routine-save', (_event, id: unknown, name: unknown) => pilot.saveRoutine(id, name));
   handle('flex-pilot:routine-remove', (_event, name: unknown) => pilot.removeRoutine(name));
+  handle('flex-pilot:routine-rename', (_event, name: unknown, newName: unknown) => pilot.renameRoutine(name, newName));
   handle('flex-pilot:answer', (_event, id: unknown, approved: unknown) => pilot.answer(id, approved));
   handle('flex-pilot:hold', (_event, id: unknown, holding: unknown) => pilot.hold(id, holding));
   // From a live voice call (the call engines run in this window).

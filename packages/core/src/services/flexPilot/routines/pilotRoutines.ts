@@ -223,6 +223,18 @@ export function removeRoutine(routines: readonly PilotRoutine[], name: unknown):
   return rest.length === routines.length ? { ok: false, reason: 'that routine is gone' } : { ok: true, routines: rest };
 }
 
+/** The list with the routine called `name` renamed to `newName`; its steps are unchanged. */
+export function renameRoutine(routines: readonly PilotRoutine[], name: unknown, newName: unknown): RoutinesChange {
+  if (typeof name !== 'string') return { ok: false, reason: 'invalid routine' };
+  const problem = routineNameProblem(newName);
+  if (problem) return { ok: false, reason: problem };
+  const routine = routines.find((r) => routineKey(r.name) === routineKey(name));
+  if (!routine) return { ok: false, reason: 'that routine is gone' };
+  const clean = (newName as string).trim().replace(/\s+/g, ' ');
+  if (routines.some((r) => r !== routine && routineKey(r.name) === routineKey(clean))) return { ok: false, reason: 'another routine has that name' };
+  return { ok: true, routines: routines.map((r) => (r === routine ? { ...r, name: clean } : r)) };
+}
+
 /** The routine a request asks to run (`run <name>`, a spoken final period allowed), or null. */
 export function routineToRun(routines: readonly PilotRoutine[], task: string): PilotRoutine | null {
   const m = /^\s*run\s+(.+?)\s*$/i.exec(task);

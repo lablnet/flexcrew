@@ -60,6 +60,7 @@ export interface FlexPilotBarApi {
   /** Save what finished run `id` did; the host uses its own record of the steps, never the window's. */
   saveRoutine: (id: string, name: string) => Promise<RoutinesChange>;
   removeRoutine: (name: string) => Promise<RoutinesChange>;
+  renameRoutine: (name: string, newName: string) => Promise<RoutinesChange>;
   onEvent: (cb: (event: PilotHostEvent) => void) => () => void;
   onSummon: (cb: (summon: FlexPilotSummon) => void) => () => void;
   /** Close the bar (Esc, or after starting a task that takes the pointer). */

@@ -376,13 +376,15 @@ export function defaultRoutineName(request: string): string {
 export interface RoutineRow {
   name: string;
   detail: string;
+  /** Its steps in words, for review. */
+  steps: string[];
 }
 
 /** Saved routines as the bar lists them. */
 export function routineRows(routines: readonly PilotRoutine[]): RoutineRow[] {
   return routines.map((r) => {
     const count = r.plan.steps.length;
-    return { name: r.name, detail: `${count} ${count === 1 ? 'step' : 'steps'} · ${r.plan.app ?? 'the whole screen'}` };
+    return { name: r.name, detail: `${count} ${count === 1 ? 'step' : 'steps'} · ${r.plan.app ?? 'the whole screen'}`, steps: routineSteps(r.plan) };
   });
 }
 

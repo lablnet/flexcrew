@@ -74,6 +74,13 @@ export default async function flexPilot(t) {
   assert.deepEqual(await bar('start', { task: 'run new note', mode: 'guide', app: null }), { started: false, reason: 'a routine acts: choose In the background or Take over to run it' });
   assert.match((await bar('start', { task: 'run new note', mode: 'background', app: null })).reason, /cannot see the screen/, 'A routine run goes through the same checks as any task');
   assert.deepEqual(await bar('saveRoutine', 'some-run', 'Mine'), { ok: false, reason: 'that task can no longer be saved as a routine' });
+  // A saved routine can be reviewed (its steps in words) and renamed.
+  await inBar(`document.querySelector('[aria-label="Review routine: New note"]').click()`);
+  await waitFor(async () => inBar(`(document.querySelector('[aria-label="Steps of New note"]')?.innerText ?? '').includes('Press the button "New Note"')`), 'A routine shows its steps');
+  assert.deepEqual(await bar('renameRoutine', 'New note', 'my token'), { ok: false, reason: 'that name looks like it is about a password or key' });
+  assert.equal((await bar('renameRoutine', 'New note', 'Quick note')).ok, true);
+  assert.deepEqual((await bar('routines')).map((r) => r.name), ['Quick note']);
+  assert.equal((await bar('renameRoutine', 'Quick note', 'New note')).ok, true);
   await inBar(`document.querySelector('[aria-label="Remove routine: New note"]').click()`);
   await waitFor(async () => inBar(`!document.querySelector('section[aria-label="Routines"]')`), 'A routine can be removed');
   assert.deepEqual(await bar('routines'), []);

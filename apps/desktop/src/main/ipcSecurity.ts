@@ -68,6 +68,7 @@ export const FLEX_PILOT_BAR_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'flex-pilot:routines',
   'flex-pilot:routine-save',
   'flex-pilot:routine-remove',
+  'flex-pilot:routine-rename',
   'flex-pilot-bar:hide',
   'flex-pilot-bar:resize',
   'flex-pilot-bar:open-settings',

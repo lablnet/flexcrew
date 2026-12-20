@@ -13,6 +13,7 @@ import {
   parseRoutinePlan,
   parseRoutines,
   removeRoutine,
+  renameRoutine,
   routineNameProblem,
   routineToRun,
   saveRoutine,
@@ -114,6 +115,17 @@ describe('keeping routines', () => {
     expect(saveRoutine([], 'x', { ...plan, steps: [] }, 1)).toEqual({ ok: false, reason: 'that task cannot be saved as a routine' });
     const full = Array.from({ length: ROUTINE_LIMITS.routines }, (_, i) => ({ name: `r${i}`, plan, savedAt: i }));
     expect(saveRoutine(full, 'one more', plan, 1)).toMatchObject({ ok: false });
+  });
+
+  it('renames a routine, keeping its steps, never onto another one or a bad name', () => {
+    const kept = [{ name: 'Find groceries', plan, savedAt: 1 }, { name: 'Other', plan, savedAt: 2 }];
+    const renamed = renameRoutine(kept, 'find groceries', '  Groceries  search ');
+    expect(renamed.ok && renamed.routines.map((r) => r.name)).toEqual(['Groceries search', 'Other']);
+    expect(renamed.ok && renamed.routines[0]!.plan).toBe(plan);
+    expect(renameRoutine(kept, 'Find groceries', 'OTHER')).toEqual({ ok: false, reason: 'another routine has that name' });
+    expect(renameRoutine(kept, 'Find groceries', 'find GROCERIES')).toMatchObject({ ok: true });
+    expect(renameRoutine(kept, 'missing', 'x')).toEqual({ ok: false, reason: 'that routine is gone' });
+    expect(renameRoutine(kept, 'Find groceries', 'my token')).toMatchObject({ ok: false });
   });
 
   it('removes a routine by name', () => {

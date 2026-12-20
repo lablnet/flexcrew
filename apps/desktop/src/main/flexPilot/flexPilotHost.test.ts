@@ -293,6 +293,14 @@ describe('the Flex Pilot host', () => {
       expect(fake.calls.map((c) => (c[1] as { routine?: unknown }).routine)).toEqual([undefined, undefined]);
     });
 
+    it('renames a routine through the core rules', () => {
+      const { host, stored } = routineHost();
+      host.saveRoutine('run-1', 'New note');
+      expect(host.renameRoutine('new note', '')).toEqual({ ok: false, reason: 'give the routine a name' });
+      expect(host.renameRoutine('new note', 'Quick note')).toMatchObject({ ok: true });
+      expect(stored().map((r) => r.name)).toEqual(['Quick note']);
+    });
+
     it('removes a routine by name', () => {
       const { host } = routineHost();
       host.saveRoutine('run-1', 'New note');

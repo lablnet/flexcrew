@@ -294,8 +294,8 @@ describe('routines in the bar', () => {
     expect(defaultRoutineName('find Groceries in Notes')).toBe('find Groceries in Notes');
     expect(defaultRoutineName('open the shared folder and then rename every file in it to lowercase')).toBe('open the shared folder and then rename');
     expect(routineRows([{ name: 'Find', plan, savedAt: 1 }, { name: 'Screen', plan: { ...plan, app: null, steps: [plan.steps[0]!] }, savedAt: 2 }])).toEqual([
-      { name: 'Find', detail: '2 steps · Notes' },
-      { name: 'Screen', detail: '1 step · the whole screen' },
+      { name: 'Find', detail: '2 steps · Notes', steps: routineSteps(plan) },
+      { name: 'Screen', detail: '1 step · the whole screen', steps: ['Press the button "Search"'] },
     ]);
     expect(routineTask('Find')).toBe('run Find');
   });

@@ -193,6 +193,25 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
       setError(ipcErrorMessage(e, 'The routine could not be saved.'));
     }
   }, [api, panel.view?.id, routineName]);
+  // Reviewing and renaming a saved routine: one row open at a time.
+  const [openRoutine, setOpenRoutine] = useState<string | null>(null);
+  const [routineRename, setRoutineRename] = useState('');
+  const toggleRoutine = useCallback((name: string) => {
+    setOpenRoutine((open) => (open === name ? null : name));
+    setRoutineRename(name);
+  }, []);
+  const renameOpenRoutine = useCallback(async () => {
+    if (!openRoutine) return;
+    try {
+      const result = await api.renameRoutine(openRoutine, routineRename);
+      if (!result.ok) return setError(result.reason);
+      setError(null);
+      setRoutines(result.routines);
+      setOpenRoutine(routineRename.trim().replace(/\s+/g, ' '));
+    } catch (e) {
+      setError(ipcErrorMessage(e, 'The routine could not be renamed.'));
+    }
+  }, [api, openRoutine, routineRename]);
   const removeRoutine = useCallback(async (name: string) => {
     try {
       const result = await api.removeRoutine(name);
@@ -345,6 +364,7 @@ export function useFlexPilotBar(api: FlexPilotBarApi) {
     dismissWelcome: () => welcomed.set(true), showWelcome: () => welcomed.set(false),
     book: bookRows(book), laterText, setLaterText, queueLater, startTask, removeTask,
     usage: usageLine(usage), taskCost: taskCostLine(usage, panel.view?.id), answerText: panel.answer, copyAnswer, copied,
+    openRoutine, toggleRoutine, routineRename, setRoutineRename, renameOpenRoutine,
     routineName, setRoutineName, saveRoutine, routines: routineRows(routines), runRoutine, removeRoutine,
     problems: readiness?.items.filter((item) => !item.ok) ?? [], checkReadiness,
     hide: () => void api.hide(), openSettings: () => void api.openSettings().then(() => api.hide()),

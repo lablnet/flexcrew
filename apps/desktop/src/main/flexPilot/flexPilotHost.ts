@@ -13,7 +13,7 @@ import { parseLiveToolCall } from '@flexcrew/core/services/voice/liveTools.js';
 import type { PilotRunRecord } from '@flexcrew/core/services/flexPilot/history/runHistory.js';
 import { addAppNote, EMPTY_PILOT_NOTES, removeAppNote, resetSummary, sameApp, setInstructions, type NotesChange, type PilotNotes } from '@flexcrew/core/services/flexPilot/notes/pilotNotes.js';
 import { EMPTY_PILOT_MEMORY, forgetEntry, memoryIsEmpty, rememberTask, type MemoryChange, type PilotMemory } from '@flexcrew/core/services/flexPilot/memory/pilotMemory.js';
-import { removeRoutine, routineToRun, saveRoutine, type PilotRoutine, type PilotRoutinePlan, type RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
+import { removeRoutine, renameRoutine, routineToRun, saveRoutine, type PilotRoutine, type PilotRoutinePlan, type RoutinesChange } from '@flexcrew/core/services/flexPilot/routines/pilotRoutines.js';
 import { externalPilotRequest } from '@flexcrew/core/services/flexPilot/session/externalRequest.js';
 import { remoteStatusOf } from '@flexcrew/core/services/flexPilot/remote/remoteProtocol.js';
 import type { RemotePilotPort } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
@@ -138,6 +138,7 @@ export interface FlexPilotHost {
   /** Save what finished run `id` did as routine `name`; the steps are the host's own, never the window's. */
   saveRoutine(id: unknown, name: unknown): RoutinesChange;
   removeRoutine(name: unknown): RoutinesChange;
+  renameRoutine(name: unknown, newName: unknown): RoutinesChange;
   /** What Flex Pilot remembers of the user's recent tasks. */
   memory(): PilotMemory;
   forgetMemory(kind: unknown, index: unknown): MemoryChange;
@@ -364,6 +365,7 @@ export function createFlexPilotHost(
       return changeRoutines(saveRoutine(saved.list(), name, plan, now()));
     },
     removeRoutine: (name) => changeRoutines(removeRoutine(saved.list(), name)),
+    renameRoutine: (name, newName) => changeRoutines(renameRoutine(saved.list(), name, newName)),
     memory: () => remembered.read(),
     forgetMemory(kind, index) {
       const result = forgetEntry(remembered.read(), kind, index);

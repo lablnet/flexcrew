@@ -231,15 +231,30 @@ export function FlexPilotBar({ pilot, onHeight }: { pilot: FlexPilotBarControlle
             <h2 className={heading}>Routines</h2>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {pilot.routines.map((row) => (
-                <li key={row.name} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 hover:bg-white/[0.04]">
-                  <div className="min-w-0 flex-1">
+                <li key={row.name} className="flex min-w-0 flex-col gap-1 rounded-md px-1 py-1 hover:bg-white/[0.04]">
+                  <div className="flex min-w-0 items-center gap-2">
+                  <button type="button" aria-expanded={pilot.openRoutine === row.name} aria-label={`Review routine: ${row.name}`} onClick={() => pilot.toggleRoutine(row.name)}
+                    className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-white">
                     <p className="m-0 truncate text-xs" title={row.name}>{row.name}</p>
                     <p className="m-0 truncate text-[10px] text-subtle" title={row.detail}>{row.detail}</p>
-                  </div>
+                  </button>
                   <button type="button" aria-label={`Run routine: ${row.name}`} title="Run it again with the mode chosen above" onClick={() => void pilot.runRoutine(row.name)}
                     className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><Play size={12} /></button>
                   <button type="button" aria-label={`Remove routine: ${row.name}`} title="Remove this routine" onClick={() => void pilot.removeRoutine(row.name)}
                     className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-subtle hover:bg-white/[0.08] hover:text-white"><X size={12} /></button>
+                  </div>
+                  {pilot.openRoutine === row.name && (
+                    <div className="flex flex-col gap-1.5 pl-1">
+                      <ol aria-label={`Steps of ${row.name}`} className="m-0 flex list-decimal flex-col gap-0.5 pl-4 text-[11px] text-white">
+                        {row.steps.map((step, index) => <li key={index} className="min-w-0 break-words">{step}</li>)}
+                      </ol>
+                      <form className="flex gap-1.5" onSubmit={(event) => { event.preventDefault(); void pilot.renameOpenRoutine(); }}>
+                        <input aria-label="New name for the routine" value={pilot.routineRename} onChange={(event) => pilot.setRoutineRename(event.target.value)}
+                          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand/50" />
+                        <button type="submit" disabled={!pilot.routineRename.trim() || pilot.routineRename.trim() === row.name} className={button}>Rename</button>
+                      </form>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

@@ -35,6 +35,7 @@ const flexPilotBarApi: FlexPilotBarApi = {
   routines: () => ipcRenderer.invoke('flex-pilot:routines'),
   saveRoutine: (id, name) => ipcRenderer.invoke('flex-pilot:routine-save', id, name),
   removeRoutine: (name) => ipcRenderer.invoke('flex-pilot:routine-remove', name),
+  renameRoutine: (name, newName) => ipcRenderer.invoke('flex-pilot:routine-rename', name, newName),
   onEvent: (cb) => listen('flex-pilot:event', cb),
   onSummon: (cb) => listen('flex-pilot:summon', cb),
   hide: () => ipcRenderer.invoke('flex-pilot-bar:hide'),

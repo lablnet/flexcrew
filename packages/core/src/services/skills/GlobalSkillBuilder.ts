@@ -33,6 +33,8 @@ const HANDOFF_TOOLS = [
   'message_subagent',
 ];
 const SKILL_TOOLS = ['use_skill', 'read_skill_resource', 'search_skills', 'run_skill_script'];
+/** The built-in skill that describes the app (`packages/core/skills/flexcrew-app`). */
+export const APP_GUIDE_SKILL = 'flexcrew-app';
 
 /**
  * Generate the always-loaded `flexcrew` global skill for one agent role.
@@ -90,5 +92,12 @@ export function buildFlexCrewGlobalSkill(role: AgentRole, compact = false): stri
     skillTools.length
       ? `Use ${skillTools.map((t) => `\`${t}\``).join(', ')} to work with skills. Skill scripts require a verified native VM bridge, with guest unshare network namespaces off by default. Missing guest transport or isolation is a blocker; never use host or Docker execution. Network access requires user approval.`
       : 'You cannot load skills.',
+    '',
+    '## FlexCrew itself',
+    // The agent once told the user to hand-edit mcp.json because nothing told it about Settings → Connectors.
+    skillTools.includes('use_skill')
+      ? 'For questions about FlexCrew itself (its settings, connectors, plugins, panes, modes, what it can do), load the `' + APP_GUIDE_SKILL + '` skill with `use_skill` first and answer from it. Point the user to the screen that does the job, not to config files or environment variables.'
+      : 'For questions about FlexCrew itself, say what you know and point the user to Settings; do not invent features.',
+    'Say that something happened in the app (a chat started, a setting changed, a tool ran) only when a tool result says so; when a tool was refused or failed, say that and its reason.',
   ].join('\n');
 }

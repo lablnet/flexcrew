@@ -11,15 +11,15 @@ export function FlexPilotMcpPanel() {
   return (
     <div className="mt-4">
       <SettingsCard icon={Bot} title="Use Flex Pilot from AI agents"
-        description="Agents on this computer can give Flex Pilot tasks through MCP. The agent starts the server itself with the command below; FlexCrew must be open, with the switch above on. Agents can never take over your pointer, and only you answer Flex Pilot's questions."
+        description="Agents on this computer can give Flex Pilot tasks through MCP, with the command that ships in this app (nothing else to install). The agent starts it itself; FlexCrew must be open, with the switch above on. Agents can never take over your pointer, and only you answer Flex Pilot's questions."
         action={<Button variant="outline" size="sm" onClick={mcp.refresh}>Check again</Button>}>
         <div className="space-y-4 p-5">
           {info && <p role="status" aria-label="Connection for agents" className={`m-0 text-xs ${info.listening ? 'text-emerald-300' : 'text-amber-300'}`}>{mcpStatusLine(info)}</p>}
-          {info?.needsCli && <p className="m-0 text-xs text-muted-foreground">This uses the flexcrew command line, which this app does not install: install it so the flexcrew command works in a terminal.</p>}
           {info && (
             <>
               <McpSnippet label="Claude Code: run this in a terminal" text={info.claudeCode} copied={mcp.copied === 'claudeCode'} onCopy={() => void mcp.copy('claudeCode')} />
               <McpSnippet label="Other MCP clients (Cursor, Claude Desktop): add this to their MCP settings" text={info.json} copied={mcp.copied === 'json'} onCopy={() => void mcp.copy('json')} />
+              {info.alias && <McpSnippet label={'A terminal: add this alias, then run flexcrew-pilot "a task"'} text={info.alias} copied={mcp.copied === 'alias'} onCopy={() => void mcp.copy('alias')} />}
             </>
           )}
         </div>

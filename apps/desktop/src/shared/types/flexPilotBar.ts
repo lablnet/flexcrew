@@ -18,11 +18,10 @@ export interface FlexPilotMcpInfo {
   allowed: boolean;
   /** The app is listening for them now. */
   listening: boolean;
-  /** The line that adds the server to Claude Code, and the entry for other MCP clients. */
+  /** The line that adds the server to Claude Code, the entry for other MCP clients, and a terminal alias. */
   claudeCode: string;
   json: string;
-  /** The command uses the `flexcrew` command line, which must be installed (this app does not ship it). */
-  needsCli: boolean;
+  alias: string | null;
 }
 
 /** What Flex Pilot has spent, in estimated dollars, as the bar shows it. */

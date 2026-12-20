@@ -81,6 +81,8 @@ export default defineConfig({
           voiceOnnxWorker: resolve('src/main/voice/voiceOnnxWorker.ts'),
           chatImportWorker: resolve('src/main/chatImport/chatImportWorker.ts'),
           codeIndexWorker: resolve('src/main/codeIndex/codeIndexWorker.ts'),
+          // `flexcrew pilot` for terminals and AI agents, run by the app's own binary as Node from inside the asar.
+          pilotCli: resolve('src/main/pilotCli/index.ts'),
         },
         // Native / CJS-only modules — must not be bundled into ESM main output.
         external: [

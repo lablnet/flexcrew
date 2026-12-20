@@ -14,7 +14,6 @@ import { PilotRoutinesFile } from '@flexcrew/core/services/flexPilot/desktop/pil
 import { RemotePilotServer } from '@flexcrew/core/services/flexPilot/remote/remoteServer.js';
 import { mcpSetup } from '@flexcrew/core/services/flexPilot/remote/mcpSetup.js';
 import { localQuoteShell } from '@flexcrew/core/utils/shellQuote.js';
-import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FlaggedStepsFile } from '@flexcrew/core/services/flexPilot/desktop/flaggedStepsFile.js';
@@ -273,19 +272,22 @@ export async function syncFlexPilotRemote(): Promise<void> {
 }
 
 /**
- * How an agent starts Flex Pilot's MCP server here: a development build runs the command line from
- * this repository with node; an installed app relies on the `flexcrew` command line being installed.
+ * How an agent or a terminal starts the `flexcrew pilot` that ships in this app: this app's own
+ * binary, run as Node (`ELECTRON_RUN_AS_NODE=1`), with the bundled entry. In an installed app the
+ * entry is read from inside the asar, which Electron run as Node can do, and where the app's
+ * package.json marks it as an ES module. A FlexCrew home set for this app is passed on, so the
+ * command finds this app's connection.
  */
 export function flexPilotMcpInfo(): FlexPilotMcpInfo {
-  // The built main file is apps/desktop/out/main: the command line sits beside the desktop app (as the native helper does).
-  const repoCli = app.isPackaged ? null : path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../cli/bin/flexcrew.js');
-  const local = repoCli && existsSync(repoCli) ? repoCli : null;
-  const launch = local ? { command: 'node', args: [local, 'pilot', 'mcp'] } : { command: 'flexcrew', args: ['pilot', 'mcp'] };
+  const entry = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar', 'out', 'main', 'pilotCli.js')
+    : path.join(path.dirname(fileURLToPath(import.meta.url)), 'pilotCli.js');
+  const home = process.env.FLEXCREW_HOME?.trim();
+  const launch = { command: process.execPath, args: [entry], env: { ELECTRON_RUN_AS_NODE: '1', ...(home ? { FLEXCREW_HOME: home } : {}) } };
   return {
     allowed: desktopSettings.store.read().preferences.flexPilotRemote === true,
     listening: remoteServer.listening,
     ...mcpSetup(launch, localQuoteShell()),
-    needsCli: local === null,
   };
 }
 

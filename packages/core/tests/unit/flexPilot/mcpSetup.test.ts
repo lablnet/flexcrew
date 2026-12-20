@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { mcpSetup, MCP_SERVER_NAME } from '../../../src/services/flexPilot/remote/mcpSetup.js';
 
-describe('setting up an agent to use Flex Pilot over MCP', () => {
-  it('gives the Claude Code line and the JSON entry for the same command', () => {
-    const setup = mcpSetup({ command: 'flexcrew', args: ['pilot', 'mcp'] });
-    expect(setup.claudeCode).toBe(`claude mcp add ${MCP_SERVER_NAME} -- flexcrew pilot mcp`);
-    expect(JSON.parse(setup.json)).toEqual({ mcpServers: { 'flexcrew-pilot': { command: 'flexcrew', args: ['pilot', 'mcp'] } } });
+const env = { ELECTRON_RUN_AS_NODE: '1' };
+
+describe('setting up an agent or a terminal to use Flex Pilot', () => {
+  it('gives the Claude Code line, the JSON entry and an alias for the same command', () => {
+    const setup = mcpSetup({ command: '/Applications/FlexCrew.app/Contents/MacOS/FlexCrew', args: ['/Applications/FlexCrew.app/Contents/Resources/app.asar/out/main/pilotCli.js'], env });
+    expect(setup.claudeCode).toBe(`claude mcp add -e ELECTRON_RUN_AS_NODE=1 ${MCP_SERVER_NAME} -- /Applications/FlexCrew.app/Contents/MacOS/FlexCrew /Applications/FlexCrew.app/Contents/Resources/app.asar/out/main/pilotCli.js mcp`);
+    expect(JSON.parse(setup.json)).toEqual({
+      mcpServers: { 'flexcrew-pilot': { command: '/Applications/FlexCrew.app/Contents/MacOS/FlexCrew', args: ['/Applications/FlexCrew.app/Contents/Resources/app.asar/out/main/pilotCli.js', 'mcp'], env } },
+    });
+    expect(setup.alias).toBe("alias flexcrew-pilot='ELECTRON_RUN_AS_NODE=1 /Applications/FlexCrew.app/Contents/MacOS/FlexCrew /Applications/FlexCrew.app/Contents/Resources/app.asar/out/main/pilotCli.js'");
   });
 
   it('quotes a word only when it needs it, for the shell of this computer', () => {
-    const launch = { command: 'node', args: ["/Users/me/My Projects/flexcrew's/apps/cli/bin/flexcrew.js", 'pilot', 'mcp'] };
-    expect(mcpSetup(launch).claudeCode).toBe(`claude mcp add flexcrew-pilot -- node '/Users/me/My Projects/flexcrew'\\''s/apps/cli/bin/flexcrew.js' pilot mcp`);
-    expect(mcpSetup({ command: 'node', args: ['C:\\Users\\me\\My Projects\\flexcrew.js', 'pilot', 'mcp'] }, 'cmd').claudeCode).toBe('claude mcp add flexcrew-pilot -- node "C:\\Users\\me\\My Projects\\flexcrew.js" pilot mcp');
-    // The JSON takes the path as it is: no shell reads it.
-    expect(JSON.parse(mcpSetup(launch).json).mcpServers['flexcrew-pilot'].args[0]).toBe(launch.args[0]);
+    const launch = { command: '/Apps/Flex Crew.app/FlexCrew', args: ["/Users/me/it's/pilotCli.js"], env: { ...env, FLEXCREW_HOME: '/Users/me/my home' } };
+    const setup = mcpSetup(launch);
+    expect(setup.claudeCode).toBe("claude mcp add -e ELECTRON_RUN_AS_NODE=1 -e 'FLEXCREW_HOME=/Users/me/my home' flexcrew-pilot -- '/Apps/Flex Crew.app/FlexCrew' '/Users/me/it'\\''s/pilotCli.js' mcp");
+    // The JSON takes the values as they are: no shell reads it.
+    expect(JSON.parse(setup.json).mcpServers['flexcrew-pilot'].env.FLEXCREW_HOME).toBe('/Users/me/my home');
+    const windows = mcpSetup({ command: 'C:\\Program Files\\FlexCrew\\FlexCrew.exe', args: ['C:\\x\\pilotCli.js'], env }, 'cmd');
+    expect(windows.claudeCode).toBe('claude mcp add -e ELECTRON_RUN_AS_NODE=1 flexcrew-pilot -- "C:\\Program Files\\FlexCrew\\FlexCrew.exe" "C:\\x\\pilotCli.js" mcp');
+    expect(windows.alias).toBeNull();
   });
 });

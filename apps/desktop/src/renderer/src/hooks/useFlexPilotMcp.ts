@@ -4,7 +4,7 @@ import type { FlexPilotMcpInfo } from '../../../shared/types/flexPilotBar.js';
 /** How to set up an AI agent to use Flex Pilot over MCP, for Settings: read it and copy its parts. */
 export function useFlexPilotMcp() {
   const [info, setInfo] = useState<FlexPilotMcpInfo | null>(null);
-  const [copied, setCopied] = useState<'claudeCode' | 'json' | null>(null);
+  const [copied, setCopied] = useState<'claudeCode' | 'json' | 'alias' | null>(null);
 
   const load = useCallback(() => {
     void window.agentApi.flexPilotMcpInfo().then(setInfo).catch(() => undefined);
@@ -16,10 +16,11 @@ export function useFlexPilotMcp() {
     return () => window.removeEventListener('focus', load);
   }, [load]);
 
-  const copy = useCallback(async (which: 'claudeCode' | 'json') => {
-    if (!info) return;
+  const copy = useCallback(async (which: 'claudeCode' | 'json' | 'alias') => {
+    const text = info?.[which];
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(info[which]);
+      await navigator.clipboard.writeText(text);
       setCopied(which);
     } catch {
       setCopied(null);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -284,14 +285,25 @@ export default async function flexPilot(t) {
   const remoteHome = { home: process.env.FLEXCREW_HOME };
   const setRemote = (on) => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,flexPilotRemote:${on},revision:s.revision});return true;})()`);
   await assert.rejects(callRemotePilot({ op: 'status', id: null }, remoteHome), RemotePilotUnavailableError, 'Closed until Settings allows it');
-  // Settings says how to set an agent up: in this development build, node and this repository's CLI.
+  // Settings says how to set an agent up: this app's own binary runs the flexcrew pilot it ships.
   const mcpOff = await api('flexPilotMcpInfo');
-  assert.deepEqual([mcpOff.allowed, mcpOff.listening, mcpOff.needsCli], [false, false, false]);
-  assert.match(mcpOff.claudeCode, /^claude mcp add flexcrew-pilot -- node \S*apps\/cli\/bin\/flexcrew\.js pilot mcp$/);
-  assert.deepEqual(JSON.parse(mcpOff.json).mcpServers['flexcrew-pilot'].args.slice(-2), ['pilot', 'mcp']);
+  assert.deepEqual([mcpOff.allowed, mcpOff.listening], [false, false]);
+  const server = JSON.parse(mcpOff.json).mcpServers['flexcrew-pilot'];
+  assert.equal(server.command, process.execPath, 'The app\'s own binary runs it');
+  assert.match(server.args[0], /out\/main\/pilotCli\.js$/);
+  assert.equal(server.args[1], 'mcp');
+  assert.deepEqual(server.env, { ELECTRON_RUN_AS_NODE: '1', FLEXCREW_HOME: process.env.FLEXCREW_HOME });
+  assert.match(mcpOff.claudeCode, /^claude mcp add -e ELECTRON_RUN_AS_NODE=1 -e \S+ flexcrew-pilot -- /);
+  // The bundled command really runs as Node: with the connection closed it says why and exits 2.
+  const pilotCli = (args) => new Promise((resolve) => execFile(server.command, [server.args[0], ...args], { env: { ...server.env, PATH: process.env.PATH ?? '' } }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr })));
+  assert.match((await pilotCli(['--help'])).stdout, /flexcrew pilot mcp/);
+  const away = await pilotCli(['status']);
+  assert.equal(away.code, 2, `The bundled command reports the app unreachable: ${JSON.stringify(away)}`);
   await setRemote(true);
   await waitFor(async () => (await callRemotePilot({ op: 'status', id: null }, remoteHome).catch(() => null))?.state === 'idle', 'The connection opens when allowed');
   assert.deepEqual([(await api('flexPilotMcpInfo')).allowed, (await api('flexPilotMcpInfo')).listening], [true, true], 'Settings says agents can reach Flex Pilot');
+  const reached = await pilotCli(['status', '--json']);
+  assert.deepEqual([reached.code, JSON.parse(reached.stdout)], [0, { state: 'idle' }], 'The bundled command reaches the app');
   assert.match((await callRemotePilot({ op: 'run', task: 'open the menu', mode: 'guide', app: null }, remoteHome)).reason, /cannot see the screen/, 'A task from another program is checked like any other');
   await assert.rejects(callRemotePilot({ op: 'run', task: 'x', mode: 'drive', app: 'Notes' }, remoteHome), /mode must be one of background, guide, dry-run/, 'Another program never gets Take over');
   assert.deepEqual(await callRemotePilot({ op: 'stop' }, remoteHome), { stopped: true });

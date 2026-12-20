@@ -1,3 +1,4 @@
+import { visionChoices } from '../lib/visionModels.js';
 import { useMemo, useState } from 'react';
 import { enabledModelChoices } from '@flexcrew/core/services/settings/chatModel.js';
 import { preferenceGroups } from '@flexcrew/core/services/settings/preferences.js';
@@ -14,6 +15,8 @@ export function usePreferenceSettings({ section, snapshot, onSaved, onDirty }: {
   section: string; snapshot: SettingsSnapshot; onSaved: (value: SettingsSnapshot) => void; onDirty: (value: boolean) => void;
 }) {
   const modelChoices = useMemo(() => enabledModelChoices(snapshot), [snapshot]);
+  // Flex Pilot looks at screenshots: its field suggests only models that can.
+  const visionModelChoices = useMemo(() => visionChoices(modelChoices), [modelChoices]);
   const [draft, setDraft] = useState(snapshot.preferences);
   const [proxies, setProxies] = useState(() => proxyDraft(snapshot));
   const [busy, setBusy] = useState(false);
@@ -46,5 +49,5 @@ export function usePreferenceSettings({ section, snapshot, onSaved, onDirty }: {
   };
   const savedPasswords = new Set(snapshot.browserProxies?.profiles.filter(profile => profile.hasPassword).map(profile => profile.id));
   const view = { ...proxies, profiles: proxies.profiles.map(profile => ({ ...profile, hasPassword: savedPasswords.has(profile.id) })) };
-  return { draft, modelChoices, group: preferenceGroups.find(group => group.id === section)!, busy, error, saved, changed, proxies: view, update, save, addProxy, updateProxy, removeProxy, selectProxy };
+  return { draft, modelChoices, visionModelChoices, group: preferenceGroups.find(group => group.id === section)!, busy, error, saved, changed, proxies: view, update, save, addProxy, updateProxy, removeProxy, selectProxy };
 }

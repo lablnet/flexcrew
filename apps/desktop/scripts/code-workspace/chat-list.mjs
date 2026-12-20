@@ -137,10 +137,18 @@ exit 1
   const fork = S.forked.sessionName;
   assert.equal((await api('listChatPlaces'))[fork]?.parent, S.keptChat, 'The host remembers which chat a fork came from');
   await showCodeChat(S.keptChat);
-  const forksUnderParent = () => evaluate(`document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats under"] > li').length`);
-  const forkToggle = expanded => `document.querySelector('[data-chat-list-header]').closest('aside').querySelector('button[aria-expanded="${expanded}"][aria-label*="forked from"]')`;
+  // Other groups may leave forks of their own (a fork on another machine, for one): every check here
+  // is about the forks of this parent only, found by its title in the toggle and the list's label.
+  const list = `document.querySelector('[data-chat-list-header]').closest('aside')`;
+  let parentTitle = '';
+  await waitFor(async () => {
+    parentTitle = await evaluate(`(() => { const row = ${list}.querySelector('button[aria-current="true"]')?.closest('li'); const toggle = row && [...row.querySelectorAll('button[aria-label*=" forked from "]')].find(b => b.closest('li') === row); return toggle ? toggle.getAttribute('aria-label').replace(/^.* forked from /, '') : ''; })()`);
+    return parentTitle !== '';
+  }, 'The parent chat has no toggle for its forks');
+  const forksUnderParent = () => evaluate(`${list}.querySelectorAll(${JSON.stringify(`ul[aria-label=${JSON.stringify(`Chats under ${parentTitle}`)}] > li`)}).length`);
+  const forkToggle = expanded => `${list}.querySelector(${JSON.stringify(`button[aria-expanded="${expanded}"][aria-label$=${JSON.stringify(` forked from ${parentTitle}`)}]`)})`;
   await waitFor(async () => (await forksUnderParent()) === 1, 'The fork is not listed under its parent');
-  assert.equal(await evaluate(`!!document.querySelector('ul[aria-label^="Chats under"] [aria-label="Works on its own branch"]')`), true, 'The fork works in its own worktree, so it has the branch icon');
+  assert.equal(await evaluate(`!!${list}.querySelector(${JSON.stringify(`ul[aria-label=${JSON.stringify(`Chats under ${parentTitle}`)}] [aria-label="Works on its own branch"]`)})`), true, 'The fork works in its own worktree, so it has the branch icon');
   await shot('chat-list-forks');
   await evaluate(`${forkToggle(true)}.click(); true`);
   await waitFor(async () => (await forksUnderParent()) === 0, 'The arrow did not fold the forks away');

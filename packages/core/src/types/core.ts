@@ -26,6 +26,8 @@ export interface AgentConfig {
   showTokenUsage: boolean;
   sessionName?: string;
   persistHistory: boolean;
+  /** Research is on for this chat: each turn gets research instructions (`services/research/researchMode.ts`). Set by the host. */
+  research?: boolean;
   headless: boolean;
   theme: string;
   mcpConfigPath?: string;

@@ -28,6 +28,19 @@ describe('session notes host', () => {
   it('lists only chats of the same kind, without the caller or archived ones', async () => {
     expect(await host.directory.list('build-a')).toEqual([{ name: 'build-b', title: 'Title build-b', updatedAt: '3', messageCount: 2, working: true }]);
   });
+  it('marks a chat listed under the caller', async () => {
+    const nested = createSessionNotesHost({
+      inbox: new SessionInbox(path.join(dir, 'inbox2.json')),
+      listSessions: async () => [meta('build-a', '1'), meta('build-b', '3'), meta('build-c', '2')] as never,
+      loadMessages: async () => [],
+      running: () => [],
+      onDelivered: () => undefined,
+      parents: () => ({ 'build-b': 'build-a', 'build-c': 'build-x' }),
+    });
+    const list = await nested.directory.list('build-a');
+    expect(list.find(chat => chat.name === 'build-b')?.underYou).toBe(true);
+    expect(list.find(chat => chat.name === 'build-c')?.underYou).toBeUndefined();
+  });
   it('lets a side chat leave a note for the chat it branched from, which is not in its own list', async () => {
     expect((await host.directory.list('build-a')).map(chat => chat.name)).not.toContain('build-a');
     expect((await host.directory.sendFromSideChat('build-a', 'Hi from the side')).status).toBe('delivered');

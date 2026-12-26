@@ -68,6 +68,7 @@ import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
+import { useResearchMode } from './hooks/useResearchMode.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
@@ -104,6 +105,7 @@ export function App() {
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
   const messageBranching = useMessageBranching(agent.processing, agent.state?.sessionName);
+  const research = useResearchMode({ sessionName: agent.state?.sessionName, agentMode: agent.state?.agentMode, research: agent.state?.research, viewingScheduleRun: !!agent.state?.viewingScheduleRun });
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -416,6 +418,7 @@ export function App() {
       prompts={prompts.inline}
       branching={messageBranching}
       queue={messageQueue}
+      research={research}
     >
       <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell

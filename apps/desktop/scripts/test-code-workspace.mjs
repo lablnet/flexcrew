@@ -62,6 +62,7 @@ import layoutGroup from './code-workspace/layout.mjs';
 import projectPaneGroup from './code-workspace/project-pane.mjs';
 import sidePanelGroup from './code-workspace/side-panel.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
+import researchGroup from './code-workspace/research.mjs';
 import subagentsGroup from './code-workspace/subagents.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,7 +79,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'marketing-captures'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'research', 'project-pane', 'side-panel', 'marketing-captures'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -508,6 +509,7 @@ try {
   group('layout', ['deep-links'], () => layoutGroup(t));
 
   group('text-fit', ['deep-links'], () => textFitGroup(t));
+  group('research', ['deep-links'], () => researchGroup(t));
 
   group('project-pane', ['deep-links'], () => projectPaneGroup(t));
   group('side-panel', ['deep-links'], () => sidePanelGroup(t));

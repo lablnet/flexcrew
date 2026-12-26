@@ -68,6 +68,7 @@ import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
+import { useIncognitoChat } from './hooks/useIncognitoChat.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
@@ -104,6 +105,10 @@ export function App() {
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
   const messageBranching = useMessageBranching(agent.processing, agent.state?.sessionName);
+  const incognito = useIncognitoChat({
+    sessionName: agent.state?.sessionName ?? null, mode: agent.state?.agentMode ?? 'build', incognito: agent.state?.incognito === true,
+    empty: (agent.state?.messages.length ?? 0) === 0, processing: agent.processing, remote: !!agent.state?.remote,
+  }, agent.newSession);
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -416,6 +421,7 @@ export function App() {
       prompts={prompts.inline}
       branching={messageBranching}
       queue={messageQueue}
+      incognito={incognito}
     >
       <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell

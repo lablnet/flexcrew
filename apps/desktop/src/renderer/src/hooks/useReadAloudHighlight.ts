@@ -7,6 +7,7 @@ import {
   showReadAloudHighlight,
   supportsTextHighlights,
 } from '../lib/voice/textHighlight.js';
+import { smoothScroll } from '../lib/accessibility/accessibilityController.js';
 
 /**
  * Highlights the sentence being read aloud inside a rendered message (karaoke-style).
@@ -43,7 +44,7 @@ export function useReadAloudHighlight(containerRef: RefObject<HTMLElement | null
         return;
       }
       highlight = showReadAloudHighlight(range);
-      revealRangeIfHidden(range);
+      revealRangeIfHidden(range, smoothScroll());
     };
 
     update();

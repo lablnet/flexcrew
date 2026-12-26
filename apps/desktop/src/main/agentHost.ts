@@ -32,6 +32,7 @@ setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
+import { removeStagedAttachments } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import { canResearch } from '@flexcrew/core/services/research/researchMode.js';
 import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
@@ -194,6 +195,8 @@ export type { ChatMessage, DesktopAgentState };
  * out of view (`createAgentBrowserBridge`), so every chat kind keeps nothing process-wide. */
 const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat', 'design', 'diagram', 'finance', 'datahub']);
 const lastSessions: Partial<Record<AgentMode, string>> = {};
+/** Incognito chats of this run. Kept in memory only, so none survives a restart (core `services/session/incognito.ts`). */
+const incognitoChats = new Set<string>();
 /** Chats the user turned Research on for (memory only; it stays on until turned off). */
 const researchChats = new Set<string>();
 
@@ -204,7 +207,9 @@ function createHost(): DesktopHost {
     canPark: () =>
       BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
       // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
-      !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
+      !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading &&
+      // An incognito chat ends when it is left; it never works out of sight.
+      !host.session.config?.incognito,
     backgroundWork: () => {
       const name = host.sessionName();
       return !!name && (hasBackgroundWork(name) || backgroundWake.holdsHost(name));
@@ -235,6 +240,8 @@ function createHost(): DesktopHost {
     selectCoworkProject: id => workspaces.selectCoworkProject(id),
     lastSessions,
     canContinueInBackground: () => host.canPark(),
+    incognito: incognitoChats,
+    leftIncognito: name => forgetIncognitoChat(host, name),
     isResearchOn: name => researchChats.has(name),
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
     chatFolder: name => chatPlaces.folderToRestore(name),
@@ -344,7 +351,8 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   // Whichever chat starts a turn (open, beside, in a window, in the background): remember its project for the chat list.
   if (channel === 'agent:turn-start') {
     const config = host.session.config;
-    if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
+    // An incognito chat leaves no trace, not even which folder it worked in.
+    if (config && !config.incognito) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
     // A turn the user started: turns for finished background work may follow it again.
     if (config && !(payload as { automatic?: boolean } | undefined)?.automatic) backgroundWake.userWrote(config.sessionName || 'default');
   }
@@ -522,6 +530,7 @@ const worktrees = createWorktreeHost({
       processing: turns.processing,
       started: agent.context.state.messages.length > 0,
       remote: !!config.remote,
+      incognito: config.incognito === true,
     };
   },
   accessOf: sessionName => accessFor(remoteChats.get(sessionName)?.connection),
@@ -866,6 +875,7 @@ export const timeline = createTimelineHost({
       sessionName: config.sessionName || 'default',
       folder: agent.workspace.root,
       processing: turns.processing,
+      incognito: config.incognito === true,
       messages: agent.context.state.messages,
       snapshots,
       snapshotsDropped: snapshots.length >= MAX_SNAPSHOTS,
@@ -1021,6 +1031,8 @@ export function shutdownHosts(): void {
   hostsShutDown = true;
   stopAllBackgroundWork();
   for (const host of hosts.all()) void host.session.disposeBoot().catch(() => undefined);
+  // Incognito chats end with the app: only their staged files are on disk.
+  for (const name of incognitoChats) { try { removeStagedAttachments(sessionStoreRoot(), name); } catch { /* best effort */ } }
   for (const name of hosts.secondary().flatMap(host => host.sessionName() ?? [])) chatWindows.close(name);
   clearInterval(triggerTimer);
 }
@@ -1159,14 +1171,28 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) {
-    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatPullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
-    // What is remembered in memory about the chat goes with it.
-    takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); automaticChatTitles.forget(name); clearAutoDecisions(name);
-    forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name); researchChats.delete(name);
-  }
+  if (removed) forgetChatEverywhere(name);
   return removed;
 };
+
+/** Everything the host keeps about a chat outside its saved messages. Used on delete and when an incognito chat ends. */
+function forgetChatEverywhere(name: string): void {
+  chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatPullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
+  // What is remembered in memory about the chat goes with it.
+  takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); automaticChatTitles.forget(name); clearAutoDecisions(name);
+  forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name); researchChats.delete(name);
+}
+
+/**
+ * An incognito chat was left (`host` now shows another chat): its conversation already went with the
+ * old agent, so forget what was kept beside it and delete the files staged for it.
+ */
+function forgetIncognitoChat(host: DesktopHost, name: string): void {
+  host.session.releaseChat(name);
+  forgetChatEverywhere(name);
+  try { removeStagedAttachments(sessionStoreRoot(), name); } catch { /* best effort; nothing else points at them */ }
+  incognitoChats.delete(name);
+}
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.interruptAgent(...args);
 /** Add a message to the open chat's running turn ("Add to this turn"). `sessionName` is the chat the message was written in. */
@@ -1430,6 +1456,7 @@ export function getCurrentState(): DesktopAgentState | null {
     worktree: worktrees.state(),
     remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,
     sessionNotes: sessionNotes.state(agentSession.config.sessionName),
+    incognito: agentSession.config.incognito === true,
     research: agentSession.config.research === true,
   };
 }

@@ -137,8 +137,9 @@ export function registerSessionIpcHandlers(
 
   handle('agent:new-session', async (_e, mode?: AgentMode, options?: unknown) => {
     // A follow-up chat (suggested task, issue) stays in the folder the current chat uses.
-    const keepWorkspace = !!options && typeof options === 'object' && (options as { keepWorkspace?: unknown }).keepWorkspace === true;
-    return createSession(mode, undefined, { keepWorkspace });
+    const flags = (options && typeof options === 'object' ? options : {}) as { keepWorkspace?: unknown; incognito?: unknown };
+    // Only an explicit true counts; the session module refuses kinds of chat that cannot be incognito.
+    return createSession(mode, undefined, { keepWorkspace: flags.keepWorkspace === true, incognito: flags.incognito === true });
   });
 
   handle(

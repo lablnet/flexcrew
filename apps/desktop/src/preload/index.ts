@@ -268,7 +268,7 @@ const agentApi = {
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,

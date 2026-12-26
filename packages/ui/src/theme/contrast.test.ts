@@ -32,3 +32,32 @@ describe('theme contrast (WCAG AA for text)', () => {
     });
   }
 });
+
+describe('increase contrast (accessibility setting)', () => {
+  const hsl = (value: string): Rgb => {
+    const [h, s, l] = value.replace(/%/g, '').split(' ').map(Number) as [number, number, number];
+    const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+    const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return { r: f(0), g: f(8), b: f(4) };
+  };
+  for (const { name, seed } of themes) {
+    it(`${name}: secondary text reaches 7:1 and borders 3:1`, () => {
+      const vars = deriveThemeVariables(seed, { moreContrast: true });
+      for (const surface of ['--c-canvas', '--c-sidebar', '--c-card'] as const) {
+        const ratio = contrastRatio(rgb(vars['--c-subtle']!), rgb(vars[surface]!));
+        expect(ratio, `--c-subtle on ${surface} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(7);
+      }
+      expect(contrastRatio(hsl(vars['--border']!), rgb(vars['--c-canvas']!))).toBeGreaterThanOrEqual(3);
+    });
+    it(`${name}: changes nothing when off`, () => {
+      expect(deriveThemeVariables(seed, { moreContrast: false })).toEqual(deriveThemeVariables(seed));
+    });
+  }
+
+  it('also lifts a custom secondary colour', () => {
+    const custom = { ...BUILT_IN_SEEDS.dark, overrides: { subtle: '#555555' } };
+    const standard = contrastRatio(rgb(deriveThemeVariables(custom)['--c-subtle']!), rgb(deriveThemeVariables(custom)['--c-canvas']!));
+    const more = contrastRatio(rgb(deriveThemeVariables(custom, { moreContrast: true })['--c-subtle']!), rgb(deriveThemeVariables(custom)['--c-canvas']!));
+    expect(more).toBeGreaterThan(standard);
+  });
+});

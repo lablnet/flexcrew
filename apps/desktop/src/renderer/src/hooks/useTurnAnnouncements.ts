@@ -11,17 +11,17 @@ const CLEAR_AFTER_MS = 4000;
 export function useTurnAnnouncements(state: AnnouncedTurnState, enabled: boolean): string {
   const previous = useRef(state);
   const [message, setMessage] = useState('');
-  const { chat, processing, approvalId, questionId } = state;
+  const { chat, processing, replies, approvalId, questionId } = state;
 
   useEffect(() => {
-    const next = { chat, processing, approvalId, questionId };
+    const next = { chat, processing, replies, approvalId, questionId };
     const sentence = enabled ? announcementFor(previous.current, next) : null;
     previous.current = next;
     if (!sentence) return;
     setMessage(sentence);
     const timer = window.setTimeout(() => setMessage(''), CLEAR_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [chat, processing, approvalId, questionId, enabled]);
+  }, [chat, processing, replies, approvalId, questionId, enabled]);
 
   return message;
 }

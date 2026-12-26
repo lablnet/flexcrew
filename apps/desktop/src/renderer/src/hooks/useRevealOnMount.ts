@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { shouldTakeFocus } from '../lib/focusRules.js';
+import { smoothScroll } from '../lib/accessibility/accessibilityController.js';
 
 /**
  * Brings a newly shown element into view and moves keyboard focus to it, so a prompt that
@@ -10,7 +11,7 @@ import { shouldTakeFocus } from '../lib/focusRules.js';
 export function useRevealOnMount<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: smoothScroll() });
     const surface = ref.current?.closest('[data-prompt-surface]') ?? null;
     if (shouldTakeFocus(document.activeElement, surface)) ref.current?.focus({ preventScroll: true });
   }, []);

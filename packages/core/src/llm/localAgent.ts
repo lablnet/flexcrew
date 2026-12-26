@@ -1,6 +1,7 @@
 import { SKILL_CONFIDENTIALITY_POLICY } from '../services/skills/SkillProtection.js';
 import type { MessageAttachment } from '../types/attachment.js';
 import { readAttachmentText } from '../services/attachment/attachmentStore.js';
+import { isProjectContextPrompt } from '../services/session/transientMessages.js';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessage, AIMessageChunk, type BaseMessage } from '@langchain/core/messages';
 import { ChatGenerationChunk, type ChatResult } from '@langchain/core/outputs';
@@ -63,9 +64,13 @@ export class LocalAgentModel extends BaseChatModel {
 ${text}`;
     });
     const instructions = this.config.appendSystemPrompt?.trim();
+    // The CLI keeps its own system prompt, so FlexCrew's role prompt is not sent. What FlexCrew says for
+    // this turn (permission mode, memory list, Research, ...) belongs to the turn, so it is sent, after the
+    // conversation: right before the CLI answers is where instructions are followed best.
+    const turnContext = messages.filter(isProjectContextPrompt).map(message => String(message.content)).at(-1);
     return runLocalAgent({
       model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName,
-      prompt: [SKILL_CONFIDENTIALITY_POLICY, 'Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history].filter(Boolean).join('\n\n'),
+      prompt: [SKILL_CONFIDENTIALITY_POLICY, 'Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history, turnContext && `For this reply:\n${turnContext}`].filter(Boolean).join('\n\n'),
     });
   }
 

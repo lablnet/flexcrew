@@ -60,8 +60,9 @@ const agentApi = {
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
-  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+    refresh?: boolean,
+    workspaceId?: string
+  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh, workspaceId),
   detectLocalAgents: () => ipcRenderer.invoke('settings:local-agents'),
   connectLocalAgent: (id: string) => ipcRenderer.invoke('settings:connect-local-agent', id),
   openLocalAgentHelp: (id: string) => ipcRenderer.invoke('settings:local-agent-help', id),

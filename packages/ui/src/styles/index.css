@@ -258,15 +258,46 @@ html.theme-transition * {
   outline-offset: 2px;
 }
 
-/* Respect the OS "reduce motion" setting. */
+/* Reduced motion: the OS setting, unless the host says the user chose otherwise (data-reduce-motion on <html>). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-reduce-motion='false']) *,
+  html:not([data-reduce-motion='false']) *::before,
+  html:not([data-reduce-motion='false']) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+html[data-reduce-motion='true'] *,
+html[data-reduce-motion='true'] *::before,
+html[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Accessibility settings a host can turn on with attributes on <html>. */
+/* Wider text spacing (in the spirit of WCAG 1.4.12). Code keeps its grid. */
+html[data-text-spacing='wide'] body {
+  letter-spacing: 0.04em;
+  word-spacing: 0.12em;
+}
+html[data-text-spacing='wide'] :where(p, li, blockquote, dd, td, th) {
+  line-height: 1.8 !important;
+}
+html[data-text-spacing='wide'] :where(pre, code, kbd, samp, .xterm, .monaco-editor) {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+html[data-underline-links='true'] a[href] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Show where the focus is after a click too, and draw it thicker. */
+html[data-focus='always'] :where(button, a, summary, select, input, textarea, [role='button'], [role='tab'], [role='option'], [role='radio'], [role='switch'], [tabindex]):focus {
+  outline: 3px solid rgb(var(--c-brand));
+  outline-offset: 2px;
 }
 

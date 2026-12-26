@@ -716,6 +716,23 @@ const chatPlaces = createChatPlaces({
 export const listChatPlaces = (): ChatPlaces => chatPlaces.list();
 /** Once per computer: chats from before the record get the project they worked in. */
 export const backfillChatPlaces = async (): Promise<void> => chatPlaces.backfillOnce((await agentSession.listSessions()).map(session => session.name));
+/** Only chats that exist may be grouped or nested: the names come from the window. */
+async function assertChatsExist(names: readonly string[]): Promise<void> {
+  const known = new Set((await agentSession.listSessions()).map(session => session.name));
+  if (names.some(name => !known.has(name))) throw new Error('That chat no longer exists.');
+}
+/** The user put a chat in a group within its project (null: no group). */
+export async function setChatGroup(name: string, group: string | null): Promise<ChatPlaces> {
+  await assertChatsExist([name]);
+  chatPlaces.setGroup(name, group);
+  return chatPlaces.list();
+}
+/** The user nested a chat under another of the same kind, or (null) listed it on its own again. */
+export async function nestChat(child: string, parent: string | null): Promise<ChatPlaces> {
+  await assertChatsExist(parent ? [child, parent] : [child]);
+  chatPlaces.nestUnder(child, parent);
+  return chatPlaces.list();
+}
 const chatModels = new ChatModelStore(join(getFlexCrewHome(), 'chat-models.json'));
 
 /** Model race: the same task in one Code chat per model, each in its own worktree. */
@@ -915,6 +932,7 @@ const sessionNotes = createSessionNotesHost({
   loadMessages: name => agentSession.loadSessionMessages(name),
   running: () => hosts.running(),
   onDelivered: target => { if (target === hosts.active.sessionName()) pushState(); },
+  parents: () => Object.fromEntries(Object.entries(chatPlaces.list()).map(([name, place]) => [name, place.parent])),
 });
 setSessionDirectory(sessionNotes.directory);
 

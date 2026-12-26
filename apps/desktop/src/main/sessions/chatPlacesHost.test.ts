@@ -10,7 +10,9 @@ function setup(options: { worktrees?: Array<{ sessionName: string; repoRoot: str
       get: name => data[name] ?? null,
       all: () => ({ ...data }),
       setFolder: (name, folder) => { data[name] = { ...data[name], folder }; },
-      setParent: (child, parent) => { if (child === parent) throw new Error('same'); data[child] = { ...data[child], parent }; },
+      setParent: (child, parent, linkOptions) => { if (child === parent) throw new Error('same'); data[child] = { ...data[child], parent, ...(linkOptions?.nested ? { nested: true as const } : {}) }; },
+      clearParent: child => { const { parent: _gone, ...rest } = data[child] ?? {}; data[child] = rest; },
+      setGroup: (name, group) => { const { group: _was, ...rest } = data[name] ?? {}; data[name] = group ? { ...rest, group } : rest; },
       remove: name => { delete data[name]; },
     },
     appRoot: () => '/home/app',
@@ -98,5 +100,28 @@ describe('chat places host', () => {
     const { host, calls } = setup({ failLookup: true });
     await expect(host.backfillOnce(['code-old'])).resolves.toBeUndefined();
     expect(calls.marked).toBe(0);
+  });
+
+  it('lets the user group chats and nest one under another of the same kind', () => {
+    const { host, data } = setup();
+    host.setGroup('code-1', 'Release');
+    expect(host.list()['code-1']).toMatchObject({ group: 'Release' });
+    host.nestUnder('code-2', 'code-1');
+    expect(data['code-2']).toEqual({ parent: 'code-1' });
+    host.nestUnder('code-2', null);
+    expect(data['code-2']?.parent).toBeUndefined();
+  });
+
+  it('refuses to nest a chat under a chat of another kind', () => {
+    const { host, data } = setup();
+    expect(() => host.nestUnder('code-2', 'cowork-1')).toThrow(/same kind/);
+    expect(data['code-2']).toBeUndefined();
+  });
+
+  it('keeps an agent-started chat marked as nested when the user moves it', () => {
+    const { host, data } = setup();
+    host.recordNested('code-1', 'code-3');
+    host.nestUnder('code-3', 'code-2');
+    expect(data['code-3']).toEqual({ parent: 'code-2', nested: true });
   });
 });

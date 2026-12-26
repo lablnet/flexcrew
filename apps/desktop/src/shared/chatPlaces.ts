@@ -13,6 +13,8 @@ export interface ChatPlaceInfo {
   parent?: string;
   /** Started by `parent` as a nested chat (not a fork). */
   nested?: boolean;
+  /** A group the user put the chat in, shown as a heading within its project. */
+  group?: string;
 }
 
 /** By chat name. A chat that is not listed has no known project. */

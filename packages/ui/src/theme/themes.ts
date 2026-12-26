@@ -70,7 +70,13 @@ const BLACK: Rgb = { r: 0, g: 0, b: 0 };
  * `--c-fg` is also what Tailwind's legacy `white` utilities resolve to, which is
  * how existing `text-white` / `bg-white/[0.04]` classes adapt without edits.
  */
-export function deriveThemeVariables(seed: ThemeSeed): ThemeVariables {
+/** Options that change the derived tokens without changing the theme itself. */
+export interface ThemeOptions {
+  /** Accessibility: secondary text and borders move toward the text colour (see `applyMoreContrast`). */
+  moreContrast?: boolean;
+}
+
+export function deriveThemeVariables(seed: ThemeSeed, options: ThemeOptions = {}): ThemeVariables {
   const bg = parseHex(seed.background, parseHex(BUILT_IN_SEEDS[seed.mode].background));
   const fg = parseHex(seed.text, parseHex(BUILT_IN_SEEDS[seed.mode].text));
   const accent = parseHex(seed.accent, parseHex(BUILT_IN_SEEDS[seed.mode].accent));
@@ -149,7 +155,28 @@ export function deriveThemeVariables(seed: ThemeSeed): ThemeVariables {
     'color-scheme': seed.mode,
   };
   applyOverrides(v, seed.overrides);
+  // After the overrides, so a custom secondary colour is made more readable too.
+  if (options.moreContrast) applyMoreContrast(v, fg, bg, dark);
   return v;
+}
+
+/** Secondary text tokens, from most to least prominent. */
+const SECONDARY_TEXT = ['--c-subtle-light', '--c-subtle', '--c-subtle-muted', '--c-subtle-dim'] as const;
+
+/**
+ * "Increase contrast": secondary text moves halfway to the text colour, which takes every
+ * built-in theme to 7:1 (WCAG AAA), and borders get strong enough to see at 3:1 (WCAG 1.4.11).
+ */
+function applyMoreContrast(v: ThemeVariables, fg: Rgb, bg: Rgb, dark: boolean): void {
+  for (const name of SECONDARY_TEXT) {
+    const [r, g, b] = (v[name] ?? '').split(' ').map(Number);
+    if ([r, g, b].every(Number.isFinite)) v[name] = channels(mix({ r: r!, g: g!, b: b! }, fg, 0.5));
+  }
+  const [r, g, b] = v['--c-subtle']!.split(' ').map(Number);
+  v['--muted-foreground'] = hslChannels({ r: r!, g: g!, b: b! });
+  const border = hslChannels(mix(bg, fg, dark ? 0.42 : 0.5));
+  v['--border'] = border;
+  v['--input'] = border;
 }
 
 /** Applies valid per-token overrides on top of derived values. Invalid hex is ignored. */

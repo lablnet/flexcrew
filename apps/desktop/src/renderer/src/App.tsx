@@ -68,6 +68,9 @@ import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
+import { useTurnAnnouncements } from './hooks/useTurnAnnouncements.js';
+import { useAccessibilityPrefs } from './hooks/useAccessibilityPrefs.js';
+import { LiveAnnouncer } from './components/shell/LiveAnnouncer.js';
 import { useIncognitoChat } from './hooks/useIncognitoChat.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
@@ -105,6 +108,11 @@ export function App() {
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
   const messageBranching = useMessageBranching(agent.processing, agent.state?.sessionName);
+  const accessibility = useAccessibilityPrefs();
+  const announcement = useTurnAnnouncements({
+    chat: agent.state?.sessionName ?? null, processing: agent.processing,
+    approvalId: agent.pendingApproval?.id ?? null, questionId: agent.pendingQA?.id ?? null,
+  }, accessibility.prefs.announceReplies);
   const incognito = useIncognitoChat({
     sessionName: agent.state?.sessionName ?? null, mode: agent.state?.agentMode ?? 'build', incognito: agent.state?.incognito === true,
     empty: (agent.state?.messages.length ?? 0) === 0, processing: agent.processing, remote: !!agent.state?.remote,
@@ -592,6 +600,8 @@ export function App() {
       {prompts.dialogQA && (
         <QAModal qa={prompts.dialogQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} progress={prompts.progress} />
       )}
+
+      <LiveAnnouncer message={announcement} />
     </AppProviders>
   );
 }

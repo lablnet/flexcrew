@@ -57,7 +57,8 @@ export function SettingsRow({ label, description, htmlFor, children, stacked }: 
 }) {
   return (
     <div className={cn('gap-4 p-5', stacked ? 'space-y-3' : 'flex flex-wrap items-center justify-between')}>
-      <div className={cn('min-w-0', !stacked && 'max-w-md flex-1')}>
+      {/* A 14rem basis (not 0) lets a wide control wrap under the text instead of squeezing it to nothing. */}
+      <div className={cn('min-w-0', !stacked && 'max-w-md flex-[1_1_14rem]')}>
         <label htmlFor={htmlFor} className="text-sm font-medium text-white">{label}</label>
         {description && <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{description}</p>}
       </div>

@@ -29,6 +29,20 @@ describe('extractTextContent', () => {
     expect(extractTextContent(blocks)).toBe('final answer');
   });
 
+  it('leaves out image and file parts of a message with attachments', () => {
+    const parts = [
+      { type: 'text', text: 'what is this' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+      { type: 'image', source: { type: 'base64', data: 'AAAA' } },
+      { type: 'file', file: { filename: 'a.pdf' } },
+    ];
+    expect(extractTextContent(parts)).toBe('what is this');
+  });
+
+  it('never turns a parts list into "[object Object]"', () => {
+    expect(extractTextContent([{ type: 'image_url', image_url: { url: 'x' } }])).toBe('');
+  });
+
   it('handles empty or null values', () => {
     expect(extractTextContent(null)).toBe('');
     expect(extractTextContent(undefined)).toBe('');

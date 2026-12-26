@@ -47,6 +47,9 @@ describe('timeline host', () => {
   it('refuses a fork while working, without Git, for a bad turn, or when the files cannot be rebuilt', async () => {
     await expect(setup({ processing: true }).host.fork(0)).rejects.toThrow(/Wait/);
     await expect(setup({}, false).host.fork(0)).rejects.toThrow(/Git repository/);
+    const incognito = setup({ incognito: true });
+    await expect(incognito.host.fork(0)).rejects.toThrow(/incognito/);
+    expect(incognito.saved).toEqual([]);
     await expect(setup().host.fork(7)).rejects.toThrow(/does not exist/);
     const dropped = setup({ snapshots: [snapshots[1]!], snapshotsDropped: true, messages: [...messages, human('m3', 'More', T(20))] });
     // The oldest snapshot kept is from minute 11: what happened right after turn 0 may be gone, turn 1 is safe.

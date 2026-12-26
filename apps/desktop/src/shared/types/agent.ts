@@ -51,6 +51,8 @@ export interface DesktopAgentState {
   usage: { session: UsageTotals; day: UsageTotals };
   /** The Worktree toggle of this chat (filled in by the host for Code chats). */
   worktree?: import('./worktree.js').WorktreeState;
+  /** An incognito chat: nothing of it is saved, it has no memory and it ends when it is left. */
+  incognito?: boolean;
   /** The chat works in a folder on another machine (name of the machine and the folder there). */
   remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */

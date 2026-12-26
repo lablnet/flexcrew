@@ -21,6 +21,15 @@ describe('describeProviderError', () => {
     expect(advice?.message).toContain(MODEL_SETTINGS_PATH);
   });
 
+  it('tells a wrong workspace ID apart from a key that needs one', () => {
+    // The reply Anthropic gave for a working key sent with a made-up workspace ID (checked against the live API).
+    const error = langchainAnthropic(400, 'invalid_request_error', 'anthropic-workspace-id header must be a valid workspace ID.');
+    const advice = describeProviderError(error, 'anthropic:claude-sonnet-5-5');
+    expect(advice?.kind).toBe('workspace-invalid');
+    expect(advice?.message).toContain("doesn't recognise the workspace ID");
+    expect(advice?.message).not.toContain('whole organization');
+  });
+
   it('explains a refused key without repeating the raw reply', () => {
     const advice = describeProviderError(langchainAnthropic(401, 'authentication_error', 'invalid x-api-key'), 'anthropic:claude-fable-5');
     expect(advice).toEqual({ kind: 'auth', message: expect.stringContaining('Anthropic refused the API key') });

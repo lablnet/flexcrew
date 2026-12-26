@@ -2,8 +2,15 @@
 export interface AnnouncedTurnState {
   chat: string | null;
   processing: boolean;
+  /** How many replies the open chat has; a new one is how a turn too fast to be seen working still ends. */
+  replies: number;
   approvalId: string | null;
   questionId: string | null;
+}
+
+/** The replies in a chat, for `AnnouncedTurnState.replies`. */
+export function replyCount(messages: ReadonlyArray<{ role: string }> | undefined): number {
+  return messages?.filter(message => message.role === 'assistant').length ?? 0;
 }
 
 export const ANNOUNCEMENTS = {
@@ -20,6 +27,7 @@ export function announcementFor(previous: AnnouncedTurnState, next: AnnouncedTur
   if (previous.chat !== next.chat) return null;
   if (next.approvalId && next.approvalId !== previous.approvalId) return ANNOUNCEMENTS.approval;
   if (next.questionId && next.questionId !== previous.questionId) return ANNOUNCEMENTS.question;
-  if (previous.processing && !next.processing) return ANNOUNCEMENTS.finished;
+  // A quick turn can start and end between two looks, so a new reply also counts as finished.
+  if (!next.processing && (previous.processing || next.replies > previous.replies)) return ANNOUNCEMENTS.finished;
   return null;
 }

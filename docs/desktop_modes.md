@@ -88,6 +88,18 @@ Every chat transcript (desktop chats in all modes, Side Chat tabs and the web ap
 - A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
 - Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
 
+## Research
+
+Research makes a chat answer like a careful researcher, the way Claude's Research toggle does. It works in Chat, Code and Cowork chats.
+
+- Turn it on from the composer's **+** menu (**Research**). A **Research** chip appears beside the +; its cross turns it off. It belongs to the chat: it stays on for that chat until you turn it off, a new chat starts without it, and it is forgotten when the app quits.
+- While it is on, every turn of that chat is answered as a research task. The agent asks one clarifying question if the request is too vague, starts with a short plan, searches the web broadly and then narrowly, reads the best pages in full, checks important claims against a second source, and writes a report: a direct answer first, sections, a table when comparing, what is uncertain, numbered citations and a **Sources** list. It cites only pages it found or opened in that turn.
+- In Code and Cowork the agent sends `research` specialists for independent parts at the same time (two to four is usual). Chat has no specialists and works through the parts itself.
+- Nothing else changes: the same tools, approvals and spending limits apply, and the instructions are sent for each turn only, never saved into the conversation. A research turn can take a few minutes and uses more of your model's quota.
+- With an installed CLI agent (Claude Code, Codex and others) the instructions are sent with the turn as well (they are the per-turn context, which now reaches CLI agents too), but the CLI writes in its own style; Claude Code, for example, ends with a Sources list without numbered markers.
+
+Rules: core `services/research/researchMode.ts` (`canResearch`, `researchNoteFor`: only the chat's own agent, only with `web_search`) and the text in `prompts/research/researchMode.ts`, added to the turn's context in `invoke.ts`. `AgentConfig.research` is set by the host (`setResearch` and `researchChats` in `main/agentHost.ts`, IPC `agent:set-research` for the open chat only). The window side is `lib/research.ts`, `useResearchMode`, `ResearchContext`, the item in `AddAttachmentMenu` and `ResearchChip`. Real-app group: `research`.
+
 ## Approvals and questions in the chat
 
 Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.

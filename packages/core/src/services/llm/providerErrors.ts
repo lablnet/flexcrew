@@ -17,6 +17,7 @@ export const MODEL_SETTINGS_PATH = 'Settings → Models & providers';
 export type ProviderErrorKind =
   | 'auth'
   | 'workspace'
+  | 'workspace-invalid'
   | 'permission'
   | 'model-missing'
   | 'credits'
@@ -90,6 +91,8 @@ function providerOf(model: string | undefined): { id: string; name: string; mode
 /** The kind of failure, or undefined when it is not one of the known, fixable ones. */
 function kindOf({ status, type, text }: ErrorFacts): ProviderErrorKind | undefined {
   if (text.includes('saved credentials could not be unlocked')) return 'credentials-locked';
+  // Checked before 'workspace': this one names the same header but means the ID itself is wrong.
+  if (text.includes('must be a valid workspace id')) return 'workspace-invalid';
   if (text.includes('anthropic-workspace-id') || text.includes('not scoped to a workspace')) return 'workspace';
   if (text.includes('credit balance is too low') || type === 'insufficient_quota') return 'credits';
   if (status === 401 || type === 'authentication_error' || type === 'invalid_api_key'
@@ -118,6 +121,8 @@ export function describeProviderError(error: unknown, model?: string): ProviderE
       return { kind, message: `FlexCrew can't unlock the keys saved on this computer, so it can't use your API key. Open ${MODEL_SETTINGS_PATH} and choose Start fresh, then enter the key again.` };
     case 'workspace':
       return { kind, message: `This Anthropic key was made for the whole organization, so each request has to name a workspace. Enter your workspace ID in ${MODEL_SETTINGS_PATH} → Anthropic, or use a key made inside a workspace.` };
+    case 'workspace-invalid':
+      return { kind, message: `Anthropic doesn't recognise the workspace ID. Copy the workspace ID from the Anthropic Console, or clear the field if your key was made inside a workspace.` };
     case 'auth':
       return { kind, message: `${name} refused the API key. Check it or paste a new one in ${MODEL_SETTINGS_PATH}.` };
     case 'credits':

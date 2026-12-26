@@ -466,6 +466,8 @@ export interface AgentApi {
   updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
   deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
   importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
+  /** Turn Research on or off for the open chat, named so a stale window cannot change another chat. */
+  setResearch: (sessionName: string, on: boolean) => Promise<DesktopAgentState>;
   setPermissionMode: (mode: PermissionMode, sessionName?: string) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;

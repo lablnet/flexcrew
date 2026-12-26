@@ -51,6 +51,8 @@ export interface DesktopAgentState {
   usage: { session: UsageTotals; day: UsageTotals };
   /** The Worktree toggle of this chat (filled in by the host for Code chats). */
   worktree?: import('./worktree.js').WorktreeState;
+  /** Research is on for this chat: each turn is answered as a research task with cited sources. */
+  research?: boolean;
   /** The chat works in a folder on another machine (name of the machine and the folder there). */
   remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */

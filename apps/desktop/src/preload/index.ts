@@ -423,6 +423,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
+  setResearch: (sessionName: string, on: boolean): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-research', sessionName, on),
   setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>

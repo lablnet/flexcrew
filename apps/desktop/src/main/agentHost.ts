@@ -32,6 +32,7 @@ setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
+import { canResearch } from '@flexcrew/core/services/research/researchMode.js';
 import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
@@ -193,6 +194,8 @@ export type { ChatMessage, DesktopAgentState };
  * out of view (`createAgentBrowserBridge`), so every chat kind keeps nothing process-wide. */
 const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat', 'design', 'diagram', 'finance', 'datahub']);
 const lastSessions: Partial<Record<AgentMode, string>> = {};
+/** Chats the user turned Research on for (memory only; it stays on until turned off). */
+const researchChats = new Set<string>();
 
 function createHost(): DesktopHost {
   const host = {
@@ -232,6 +235,7 @@ function createHost(): DesktopHost {
     selectCoworkProject: id => workspaces.selectCoworkProject(id),
     lastSessions,
     canContinueInBackground: () => host.canPark(),
+    isResearchOn: name => researchChats.has(name),
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
     chatFolder: name => chatPlaces.folderToRestore(name),
     withRemote: config => remoteChats.resolve(config.sessionName || 'default'),
@@ -1159,7 +1163,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
     chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatPullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
     takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); automaticChatTitles.forget(name); clearAutoDecisions(name);
-    forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name);
+    forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name); researchChats.delete(name);
   }
   return removed;
 };
@@ -1325,6 +1329,25 @@ function applyPermissionMode(mode: PermissionMode, session: SessionModule = agen
   pushState();
 }
 
+/**
+ * Turn Research on or off for the open chat. It applies from the chat's next turn and stays until
+ * turned off; only kinds of chat that can research (`canResearch`) take it.
+ */
+export function setResearch(on: unknown): DesktopAgentState {
+  const config = agentSession.config;
+  const agent = agentSession.boot?.agent;
+  if (!config || !agent) throw new Error('Agent not initialized');
+  if (typeof on !== 'boolean') throw new Error('Invalid research choice.');
+  if (on && !canResearch(config.agentMode)) throw new Error('Research is available in Chat, Code and Cowork chats.');
+  const name = config.sessionName || 'default';
+  if (on) researchChats.add(name); else researchChats.delete(name);
+  // The chat's config and its agent's are separate objects; both decide the next turn.
+  config.research = on;
+  agent.config.research = on;
+  pushState();
+  return readState();
+}
+
 export async function setPermissionMode(mode: PermissionMode): Promise<DesktopAgentState> {
   if (!agentSession.config || !agentSession.boot) throw new Error('Agent not initialized');
   applyPermissionMode(normalizePermissionMode(mode));
@@ -1407,6 +1430,7 @@ export function getCurrentState(): DesktopAgentState | null {
     worktree: worktrees.state(),
     remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,
     sessionNotes: sessionNotes.state(agentSession.config.sessionName),
+    research: agentSession.config.research === true,
   };
 }
 

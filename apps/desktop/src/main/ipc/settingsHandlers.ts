@@ -95,6 +95,13 @@ export function registerSettingsHandlers(
     event.sender.send('settings:changed');
     return result;
   });
+  handle('settings:start-fresh-credentials', (event) => {
+    assertSettingsIdle();
+    const result = desktopSettings.startFreshCredentials();
+    publishSettingsState();
+    event.sender.send('settings:changed');
+    return result;
+  });
   handle('settings:local-agents', () => detectLocalAgents());
   handle('settings:local-agent-help', (_event, id: string) => {
     assertPrivateCapability('Opening an external app');

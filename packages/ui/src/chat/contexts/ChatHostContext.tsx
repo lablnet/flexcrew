@@ -35,6 +35,11 @@ export interface ChatHostApi {
   readAttachmentPreview?: (storedPath: string) => Promise<string | null>;
   /** An extra button for the host under assistant replies (for example "Use in main chat"). Gets the reply's text. */
   ReplyAction?: ComponentType<{ text: string }>;
+  /**
+   * Drawn inside the error card of a failed turn, for an action the host can offer for that error
+   * (the desktop opens its model settings when the error points there). Renders nothing for other errors.
+   */
+  ErrorAction?: ComponentType<{ error: string }>;
   /** "Read aloud" button shown under assistant replies. */
   ReadAloudButton?: ComponentType<{ text: string }>;
   /** Mounted beside an assistant reply to highlight the sentence being read aloud. */

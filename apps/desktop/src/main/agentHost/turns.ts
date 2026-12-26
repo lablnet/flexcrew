@@ -1,5 +1,6 @@
 import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
 import { sessionRuntimes } from './sessionRuntimes.js';
+import { turnErrorMessage } from '@flexcrew/core/services/llm/providerErrors.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
@@ -479,7 +480,7 @@ export function createDesktopTurns({
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
         if (!signal.aborted && message !== 'Interrupted') {
-          emit('agent:error', { message });
+          emit('agent:error', { message: turnErrorMessage(e, session.config.model) });
         } else {
           emit('agent:interrupted', {});
         }
@@ -718,8 +719,9 @@ export function createDesktopTurns({
         });
       }
       if (!signal.aborted && message !== 'Interrupted') {
-        if (side) throw e;
-        emit('agent:error', { message });
+        // Side Chat shows the same plain explanation as the main chat.
+        if (side) throw new Error(turnErrorMessage(e, agent.config.model), { cause: e });
+        emit('agent:error', { message: turnErrorMessage(e, agent.config.model) });
       } else if (!side) {
         emit('agent:interrupted', {});
       }

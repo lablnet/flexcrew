@@ -29,6 +29,8 @@ Session keys are lost when the app exits. Saved keys are never returned to the r
 Encrypted credentials are machine/user dependent; copying the files to another machine
 does not constitute a portable credentials backup.
 
+If `credentials.enc` cannot be unlocked, usually because another installation of FlexCrew wrote it, no key can be saved, since every save reads the file first. Models & providers then shows **FlexCrew can’t unlock the keys saved on this computer** with a **Start fresh** button. It renames the file to `credentials.enc.bak-<time>` (it is never deleted) and lets keys be saved again. Every key, token and password in the old file has to be entered again. The rename is refused while a chat or schedule is running (`CredentialStore.locked` / `startFresh`, IPC `settings:start-fresh-credentials`).
+
 Files are replaced atomically with private permissions. Provider saves check a revision;
 stale changes must be reloaded. The desktop never loads `.env` files or imports environment credentials, models, or
 preferences. Configure everything in Settings. The CLI retains its separate environment
@@ -50,6 +52,10 @@ typing. They add an existing provider model by exact ID; they do not create or d
 model. IDs missing from the discovered list are labelled unverified. Forgetting a saved
 key removes the local credential after explicit saving, not the provider account's API key.
 Replacement keys can be saved directly without first forgetting the previous key.
+
+The Anthropic card's **Workspace ID** is needed only for a key made for a whole organization. Such a key gets a 400 asking for the `anthropic-workspace-id` header on every request until the ID is entered. A key made inside a workspace leaves it empty.
+
+When a turn fails because of the provider, the chat shows one plain sentence instead of the provider's raw reply. This covers a refused key, a key that needs a workspace, no credits, a model the key cannot use, rate limits, overload, and saved keys that cannot be unlocked. When the fix is in Settings, the error card has an **Open settings** button. The rules live in core `services/llm/providerErrors.ts` (`describeProviderError`, `turnErrorMessage`, `errorOpensModelSettings`) and read only the status, the error type and a few known markers. The provider's own text is never shown. They apply to every mode, Side Chat, chats beside the open one and in their own window, and schedule runs. Unknown errors keep their own message. The hint added when a model cannot be created is host-specific (`setModelSetupHint`): the CLI names the environment variables, and the desktop points to Settings.
 
 Gemini errors use allowlisted structured reason codes to explain invalid keys, API/service
 restrictions, and project prerequisites without logging raw provider messages or secrets.

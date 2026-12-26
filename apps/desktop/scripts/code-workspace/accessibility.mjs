@@ -96,7 +96,7 @@ export default async function accessibility(t) {
     await waitFor(() => evaluate(`!${nav}`), 'Settings did not close');
     S.script = ['Announced reply.'];
     await evaluate(`window.agentApi.sendMessage('Say something short.')`);
-    await waitFor(() => evaluate(`document.querySelector('[role="status"][aria-live="polite"]')?.textContent === 'FlexCrew finished replying.'`), 'The finished reply was not announced', 20000);
+    await waitFor(() => evaluate(`document.querySelector('[data-live-announcer]')?.textContent === 'FlexCrew finished replying.'`), 'The finished reply was not announced', 20000);
     await idle();
     const chatFindings = await textFit();
     assert.equal(chatFindings.length, 0, formatTextFit('chat-larger-text', chatFindings));

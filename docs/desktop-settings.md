@@ -123,7 +123,9 @@ and model turns using an isolated local API fixture. Start in applies on the nex
 Streaming controls incremental renderer events while complete answers still appear when
 disabled. Token usage visibility updates after saving across chat headers. History-off
 stops both transcript and graph-checkpoint writes, retaining the current conversation in
-memory. Re-enabling history applies to a new chat and never saves earlier private turns
+memory. The checkpoint store is shared by every chat of a project, so this is decided per chat
+(`FileCheckpointSaver.keepInMemory`): other chats saving never write a history-off or incognito
+chat to disk, and a chat that turns history off keeps the checkpoints it had saved before. Re-enabling history applies to a new chat and never saves earlier private turns
 retroactively. Existing saved chats are not deleted. Detailed diagnostics writes bounded,
 opt-in model timing/outcome metadata to `runtime-diagnostics.jsonl` in the project's global
 store, excluding prompts, answers, credentials, tool arguments, and raw errors.

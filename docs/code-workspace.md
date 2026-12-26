@@ -254,6 +254,13 @@ The chat list shows your chats under the folder (project) they work in.
   chat is working (green), waiting for you (amber) or finished while you were away (blue).
 - A chat forked from the Timeline is listed under the chat it came from; the arrow on that chat
   folds its forks away.
+- Organise chats yourself from a row's menu (right-click or the options button). **Move to group…**
+  puts the chat under a named group in its project (type a new name or pick one already used
+  there); **Remove from "…"** takes it out. **Nest under a chat…** lists it under another chat of
+  the same kind in the same project, like a fork; **Show on its own** undoes it. A chat that is
+  nested is listed under its parent, whatever its group. When grouping by date, groups are not used.
+  The assistant of a chat sees which chats are listed under it (`list_sessions` marks them
+  "under this chat").
 - A chat reopens in the folder it last worked in. **No folder** holds chats that never worked in a
   folder, or whose folder no longer exists.
 

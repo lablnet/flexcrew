@@ -70,8 +70,11 @@ export default async function popOut(t) {
   await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] .monaco-editor .view-line')`), 'The docked file did not show its text');
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out file"]').click()`);
   await waitFor(async () => !!popoutOf() && await inPopout(`Array.from(document.querySelectorAll('.monaco-editor .view-line')).some(line => line.textContent.trim().length > 0)`).catch(() => false), 'The file did not appear in its own window with its text', 25000);
-  const editorBox = await inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
-  assert.ok(editorBox.w > 250 && editorBox.h > 150, `The editor in its own window has a real size (${JSON.stringify(editorBox)})`);
+  // Monaco lays itself out on its next resize check, a moment after its first line is drawn.
+  const measureEditor = () => inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+  let editorBox = await measureEditor();
+  await waitFor(async () => { editorBox = await measureEditor(); return editorBox.w > 250 && editorBox.h > 150; }, 'The editor in its own window did not take a real size', 8000)
+    .catch(error => { throw new Error(`${error.message} (${JSON.stringify(editorBox)})`); });
   // Making the window bigger makes the editor bigger: it fills the window, not the size it opened with.
   popoutOf().setSize(900, 800);
   const grown = () => inPopout(`(() => { const r = document.querySelector('.monaco-editor').getBoundingClientRect(); const c = document.querySelector('.monaco-editor').parentElement.parentElement.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), win: innerWidth, winH: innerHeight, containerW: Math.round(c.width), containerH: Math.round(c.height) }; })()`);

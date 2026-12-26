@@ -80,3 +80,29 @@ describe('orderFromIndex', () => {
     expect([orderFromIndex(0), orderFromIndex(1), orderFromIndex(2), orderFromIndex(9)]).toEqual(['recent', 'date', 'name', 'recent']);
   });
 });
+
+describe('user groups', () => {
+  const groups: Record<string, string> = { a: 'Release', c: 'bugs', d: 'Release' };
+  const items = [chat('a', 9), chat('b', 8), chat('c', 7), chat('d', 6), chat('p', 5, { pinned: true })];
+
+  it('lists a section\'s groups by name, each in the usual order, and the other chats after them', () => {
+    const view = buildChatList(items, { ...options, groupOf: name => groups[name] });
+    const [section] = view.sections;
+    expect(section.groups?.map(group => [group.name, names(group.rows)])).toEqual([['bugs', ['c']], ['Release', ['a', 'd']]]);
+    expect(names(section.rows)).toEqual(['b']);
+    expect(names(view.pinned)).toEqual(['p']);
+  });
+
+  it('keeps a project section that holds only grouped chats', () => {
+    const projects = { groups: [{ key: 'shop', name: 'shop' }], keyOf: () => 'shop' };
+    const view = buildChatList([chat('a', 9)], { ...options, projects, groupOf: name => groups[name] });
+    expect(view.sections).toHaveLength(1);
+    expect(view.sections[0].rows).toEqual([]);
+    expect(view.sections[0].groups?.[0].name).toBe('Release');
+  });
+
+  it('does not use groups when grouping by date', () => {
+    const view = buildChatList(items, { ...options, order: 'date', groupOf: name => groups[name] });
+    expect(view.sections.every(section => !section.groups)).toBe(true);
+  });
+});

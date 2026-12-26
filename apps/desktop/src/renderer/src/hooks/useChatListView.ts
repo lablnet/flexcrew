@@ -9,6 +9,7 @@ interface Options<T> {
   sessions: readonly T[];
   activeSession: string;
   parentOf: ChatListOptions['parentOf'];
+  groupOf?: ChatListOptions['groupOf'];
   titleOf: ChatListOptions['titleOf'];
   /** Set while every project is shown: the chats are listed under their projects. */
   projects: ChatListOptions['projects'];
@@ -18,15 +19,15 @@ interface Options<T> {
  * How the chat list is laid out: its order (remembered), which forks are folded away, whether the
  * archive is open, and the menu that changes those.
  */
-export function useChatListView<T extends Flagged>({ sessions, activeSession, parentOf, titleOf, projects }: Options<T>) {
+export function useChatListView<T extends Flagged>({ sessions, activeSession, parentOf, groupOf, titleOf, projects }: Options<T>) {
   const [order, setOrderState] = useState<ChatListOrder>(readChatListOrder);
   const setOrder = useCallback((next: ChatListOrder) => { setOrderState(next); writeChatListOrder(next); }, []);
   const [showArchived, setShowArchived] = useState(false);
   const toggleArchived = useCallback(() => setShowArchived(value => !value), []);
 
   const list = useMemo(
-    () => buildChatList(sessions, { activeName: activeSession, order, parentOf, titleOf, projects }),
-    [sessions, activeSession, order, parentOf, titleOf, projects],
+    () => buildChatList(sessions, { activeName: activeSession, order, parentOf, groupOf, titleOf, projects }),
+    [sessions, activeSession, order, parentOf, groupOf, titleOf, projects],
   );
 
   /** Parents whose forks the user folded away (for as long as the app is open). */

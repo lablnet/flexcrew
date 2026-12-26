@@ -75,4 +75,39 @@ describe('ChatPlaceStore', () => {
     expect(all['code-0']).toBeUndefined();
     expect(all['code-new']).toEqual({ folder: folder('shop') });
   });
+
+  it('puts a chat in a group, renames and clears it, and keeps the group with the rest of the entry', () => {
+    store.setFolder('code-1', folder('shop'));
+    store.setGroup('code-1', '  Release   work ');
+    expect(store.get('code-1')).toEqual({ folder: folder('shop'), group: 'Release work' });
+    store.setGroup('code-2', 'Ideas');
+    expect(new ChatPlaceStore(file).get('code-2')).toEqual({ group: 'Ideas' });
+    store.setGroup('code-2', null);
+    expect(store.get('code-2')).toBeNull();
+    store.setGroup('code-1', '');
+    expect(store.get('code-1')).toEqual({ folder: folder('shop') });
+  });
+
+  it('refuses a group name that is too long or holds control characters', () => {
+    expect(() => store.setGroup('code-1', 'x'.repeat(61))).toThrow(/at most 60/);
+    expect(() => store.setGroup('code-1', 'a\u0007b')).toThrow(/control characters/);
+  });
+
+  it('nests a chat by hand, never in a loop, and takes it out again', () => {
+    store.setParent('code-2', 'code-1');
+    store.setParent('code-3', 'code-2');
+    expect(() => store.setParent('code-1', 'code-3')).toThrow(/its own chats/);
+    expect(() => store.setParent('code-1', 'code-1')).toThrow();
+    store.clearParent('code-3');
+    expect(store.get('code-3')).toBeNull();
+    store.setParent('code-4', 'code-1', { nested: true });
+    store.clearParent('code-4');
+    expect(store.get('code-4')).toEqual({ nested: true });
+  });
+
+  it('drops a damaged group when reading, and keeps the rest', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ 'code-1': { folder: folder('shop'), group: 42 }, 'code-2': { group: 'x'.repeat(200) } }));
+    expect(store.all()).toEqual({ 'code-1': { folder: folder('shop') } });
+  });
 });

@@ -128,6 +128,36 @@ retroactively. Existing saved chats are not deleted. Detailed diagnostics writes
 opt-in model timing/outcome metadata to `runtime-diagnostics.jsonl` in the project's global
 store, excluding prompts, answers, credentials, tool arguments, and raw errors.
 
+## Accessibility
+
+Settings → Accessibility collects the choices that make FlexCrew easier to read and use. They apply at
+once, are saved on this device (`flexcrew.accessibility.v1` in the window's local storage) and need no
+open chat.
+
+- **Font.** Default (the system font), Atkinson Hyperlegible Next (made for low vision) or OpenDyslexic.
+  Both fonts are bundled with the app under the SIL Open Font License, so they work offline. Code, diffs
+  and the terminal keep the code font.
+- **Text size.** Compact, Default, Large and Larger (14 to 20 px root size). It is the same setting as
+  Appearance → Interface size.
+- **Wider text spacing.** More space between letters, words and lines, in the spirit of WCAG 1.4.12.
+  Code keeps its grid.
+- **Underline links**, so links are not shown by colour alone.
+- **Reduce motion.** Match system, On or Off. On stops animations, transitions and smooth scrolling;
+  Off keeps them even when the system asks for less motion.
+- **Increase contrast.** Match system (`prefers-contrast: more`), On or Off. Secondary text moves
+  halfway to the text colour, which reaches 7:1 on every built-in theme, and borders reach 3:1. It works
+  with custom themes too.
+- **Always show the focus outline.** A thicker outline also after a click, not only for the keyboard.
+- **Announce replies** (on by default). A screen reader hears when a reply in the open chat finishes,
+  or when FlexCrew needs an approval or an answer. Opening another chat announces nothing.
+
+The rules are pure in `lib/accessibility/accessibilityPrefs.ts` and `turnAnnouncements.ts`;
+`accessibilityController.ts` applies them to `<html>` as attributes that the shared styles act on, and
+passes contrast to the theme (`themeController.setMoreContrast`, `deriveThemeVariables(seed, { moreContrast })`).
+Script-driven scrolling uses `smoothScroll()` so it follows Reduce motion. The real-app group
+`accessibility` checks every choice in the built app, that text still fits with the largest combination,
+and the announcement.
+
 ## Market data
 
 **Settings → Market data** turns on live prices and exchange rates for Finance. It is off by

@@ -9,6 +9,8 @@ import {
   listSessions,
   listChatPlaces,
   backfillChatPlaces,
+  setChatGroup,
+  nestChat,
   renameSession,
   setSessionPinned,
   setSessionArchived,
@@ -85,6 +87,13 @@ export function registerSessionIpcHandlers(
   // Which project each chat belongs to (the renderer shows it, nothing is decided from it). Older
   // chats are given their project first, once; reading itself changes nothing.
   handle('chat-list:places', async () => { await backfillChatPlaces(); return listChatPlaces(); });
+  // Grouping and nesting chats by hand. Names are checked here and against the chats that exist; the group name in core (`parseChatGroup`).
+  handle('chat-list:set-group', (_e, name: unknown, group: unknown) => {
+    if (group !== null && typeof group !== 'string') throw new Error('Invalid group name.');
+    return setChatGroup(parseChatName(name, 'chat'), group);
+  });
+  handle('chat-list:nest', (_e, child: unknown, parent: unknown) =>
+    nestChat(parseChatName(child, 'chat'), parent === null ? null : parseChatName(parent, 'parent chat')));
 
   /** Validate at the IPC boundary: renderer input is never trusted. */
   const requireId = (value: unknown, label: string): string => {

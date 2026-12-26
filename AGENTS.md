@@ -17,6 +17,7 @@ This is the canonical project memory and instruction file. Keep project context 
 - Always respect `.gitignore` in workspace tools.
 - When editing files, prefer precise search-and-replace (`editFile`) or unified patch previews (`proposeEdit`).
 - End deep imports or relative local imports with `.js` suffix to satisfy ESM NodeNext requirements.
+- Read a message's text with `extractTextContent` (`utils/messageContent.ts`), or `normalizeToolResult` for tool results, never `String(message.content)`. A message with an attached image is a list of parts, and `String()` turns it into "[object Object]".
 - **Desktop/React Component Separation (Thin UI / Headless Architecture)**:
   - React pages and UI components must be purely presentational (JSX markup, UI layout, and styling).
   - Components and pages must **not** contain raw business logic, algorithmic data processing, inline mathematical/analytical transformations, or heavy TS/JS logical operations.

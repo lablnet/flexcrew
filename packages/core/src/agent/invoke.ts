@@ -9,6 +9,7 @@ import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { extractTextContent } from '../utils/messageContent.js';
+import { normalizeToolResult } from '../utils/toolResult.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';
@@ -216,7 +217,7 @@ export function getRecentToolActivity(agent: AgentRuntime, limit: number = 5): s
     const m = messages[i];
     if (m.getType() === 'tool') {
       const name = (m as any).name || 'tool';
-      let content = String(m.content);
+      let content = normalizeToolResult(m.content);
       if (content.length > 2000) {
         content = content.slice(0, 2000) + '\n... [truncated]';
       }

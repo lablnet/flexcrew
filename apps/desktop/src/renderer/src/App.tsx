@@ -69,6 +69,7 @@ import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
 import { useTurnAnnouncements } from './hooks/useTurnAnnouncements.js';
+import { replyCount } from './lib/accessibility/turnAnnouncements.js';
 import { useAccessibilityPrefs } from './hooks/useAccessibilityPrefs.js';
 import { LiveAnnouncer } from './components/shell/LiveAnnouncer.js';
 import { useIncognitoChat } from './hooks/useIncognitoChat.js';
@@ -112,6 +113,7 @@ export function App() {
   const accessibility = useAccessibilityPrefs();
   const announcement = useTurnAnnouncements({
     chat: agent.state?.sessionName ?? null, processing: agent.processing,
+    replies: replyCount(agent.state?.messages),
     approvalId: agent.pendingApproval?.id ?? null, questionId: agent.pendingQA?.id ?? null,
   }, accessibility.prefs.announceReplies);
   const incognito = useIncognitoChat({

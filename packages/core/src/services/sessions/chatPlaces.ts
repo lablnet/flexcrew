@@ -11,6 +11,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { setAsideCorruptFile } from '../workspace/jsonFileStore.js';
 import { writeFileAtomicSync } from '../../utils/atomicFile.js';
+import { nestWouldLoop, parseChatGroup } from './chatGroups.js';
 
 export const CHAT_PLACE_LIMITS = { entries: 5000, nameChars: 255, folderChars: 2048 } as const;
 
@@ -21,6 +22,8 @@ export interface ChatPlace {
   parent?: string;
   /** Started by `parent` as a nested chat (not a fork). Such a chat cannot start nested chats itself. */
   nested?: true;
+  /** A group the user put the chat in (`parseChatGroup`), shown as a heading within its project. */
+  group?: string;
 }
 
 const isName = (value: unknown): value is string =>
@@ -57,10 +60,33 @@ export class ChatPlaceStore {
   setParent(child: string, parent: string, options: { nested?: boolean } = {}): void {
     if (!isName(child) || !isName(parent) || child === parent) throw new Error('Invalid chat link.');
     const data = this.read();
+    if (nestWouldLoop(child, parent, name => data[name]?.parent)) throw new Error('A chat cannot be nested under one of its own chats.');
     const nested = options.nested === true;
     if (data[child]?.parent === parent && !!data[child]?.nested === nested) return;
     const { nested: _was, ...rest } = data[child] ?? {};
     data[child] = { ...rest, parent, ...(nested ? { nested: true as const } : {}) };
+    this.write(data);
+  }
+
+  /** The chat is listed on its own again. A nested chat stays marked: it still may not start nested chats. */
+  clearParent(child: string): void {
+    const data = this.read();
+    if (!data[child]?.parent) return;
+    const { parent: _gone, ...rest } = data[child];
+    if (rest.folder || rest.nested || rest.group) data[child] = rest; else delete data[child];
+    this.write(data);
+  }
+
+  /** Put a chat in a named group, or (null) take it out of its group. */
+  setGroup(sessionName: string, group: string | null): void {
+    if (!isName(sessionName)) throw new Error('Invalid chat name.');
+    const parsed = parseChatGroup(group);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const data = this.read();
+    if ((data[sessionName]?.group ?? null) === parsed.group) return;
+    const { group: _was, ...rest } = data[sessionName] ?? {};
+    const place: ChatPlace = parsed.group ? { ...rest, group: parsed.group } : rest;
+    if (place.folder || place.parent || place.nested || place.group) data[sessionName] = place; else delete data[sessionName];
     this.write(data);
   }
 
@@ -73,7 +99,7 @@ export class ChatPlaceStore {
       if (place.parent !== sessionName) continue;
       const { parent: _gone, ...rest } = place;
       // A nested chat stays marked: it still may not start nested chats of its own.
-      if (rest.folder || rest.nested) data[name] = rest; else delete data[name];
+      if (rest.folder || rest.nested || rest.group) data[name] = rest; else delete data[name];
       changed = true;
     }
     if (changed) this.write(data);
@@ -98,13 +124,15 @@ export class ChatPlaceStore {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return places;
     for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
       if (!isName(name) || !value || typeof value !== 'object') continue;
-      const entry = value as { folder?: unknown; parent?: unknown; nested?: unknown };
+      const entry = value as { folder?: unknown; parent?: unknown; nested?: unknown; group?: unknown };
+      const group = parseChatGroup(entry.group);
       const place: ChatPlace = {
         ...(isFolder(entry.folder) ? { folder: entry.folder } : {}),
         ...(isName(entry.parent) && entry.parent !== name ? { parent: entry.parent } : {}),
         ...(entry.nested === true ? { nested: true as const } : {}),
+        ...(group.ok && group.group ? { group: group.group } : {}),
       };
-      if (place.folder || place.parent || place.nested) places[name] = place;
+      if (place.folder || place.parent || place.nested || place.group) places[name] = place;
     }
     return places;
   }

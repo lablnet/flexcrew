@@ -50,6 +50,34 @@ it('keeps graph checkpoints in memory when history is off and stops disk writes 
   expect(fs.readFileSync(filename, 'utf8')).toBe(saved);
 });
 
+it('keeps a memory-only chat out of a shared store that other chats still save', async () => {
+  setup();
+  // One store per project, shared by every chat: an incognito or history-off chat must never be written by another chat's save.
+  const saver = new FileCheckpointSaver(home, true);
+  const filename = path.join(getProjectStoreDir(home), 'langgraph', 'checkpoints.json');
+  const put = (thread: string, step: number) => saver.put({ configurable: { thread_id: thread } }, emptyCheckpoint(), { source: 'input', step, parents: {} });
+  const saved = () => Object.keys(JSON.parse(fs.readFileSync(filename, 'utf8')).storage);
+  saver.keepInMemory('incognito');
+  await put('incognito', 0);
+  await saver.putWrites({ configurable: { thread_id: 'incognito', checkpoint_ns: '', checkpoint_id: 'x' } }, [['messages', 'secret']], 'task');
+  await put('normal', 0);
+  expect(saved()).toEqual(['normal']);
+  expect(fs.readFileSync(filename, 'utf8')).not.toContain('incognito');
+  expect(await saver.getTuple({ configurable: { thread_id: 'incognito' } })).toBeDefined();
+
+  // A chat that turns history off keeps what it had saved; nothing newer is written.
+  const before = JSON.parse(fs.readFileSync(filename, 'utf8')).storage.normal;
+  saver.keepInMemory('normal');
+  await put('normal', 1);
+  await put('other', 0);
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8')).storage.normal).toEqual(before);
+
+  // Deleting a chat removes it completely, also what it saved before.
+  await saver.deleteThread('normal');
+  await saver.deleteThread('incognito');
+  expect(saved()).toEqual(['other']);
+});
+
 it('records diagnostics only when enabled, with metadata rather than conversation content', () => {
   const config = setup(); const log = vi.spyOn(console, 'info').mockImplementation(() => {});
   const filename = path.join(getProjectStoreDir(home), 'runtime-diagnostics.jsonl');

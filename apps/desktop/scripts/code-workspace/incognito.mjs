@@ -74,7 +74,9 @@ export default async function incognito(t) {
   await waitFor(async () => (await state()).incognito === false, 'Leaving did not open a normal chat');
   await waitFor(() => filesContaining(secret).length === 0, `Incognito text was saved: ${filesContaining(secret).join(', ')}`, 5000);
   assert.equal(filesContaining(name).filter(file => !/[\\/]logs?[\\/]|\.log$/.test(file)).length, 0, `The incognito chat's name was saved: ${filesContaining(name).join(', ')}`);
-  // Only tiny lock files may be unreadable; anything bigger could hold text, so it must be readable.
-  for (const file of locked) assert.ok(statSync(file).size < 1024, `Could not read ${file} to check it`);
+  // Unreadable files may only be lock files, or databases Chromium holds open in the app's own browser
+  // profile (cookies and the like of pages earlier checks opened); anywhere else a locked file could hide text.
+  const browserProfile = join(home, 'electron');
+  for (const file of locked) assert.ok(statSync(file).size < 1024 || file.startsWith(browserProfile), `Could not read ${file} to check it`);
   step(`incognito: once left, neither its words nor its name are anywhere under the FlexCrew home (${locked.size} lock files skipped)`);
 }

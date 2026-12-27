@@ -1,4 +1,4 @@
-import type { DataHubAccessGate } from './datahubBrowser.js';
+import type { BrowserController, DataHubAccessGate } from './datahubBrowser.js';
 
 /**
  * Types for background browsing: the agent uses the chat's in-app browser page without the browser
@@ -29,7 +29,9 @@ export interface BackgroundBrowserState {
   title: string;
   /** The page is on screen in the browser pane (or a popout); false while it works out of view. */
   inView: boolean;
-  /** Automation is paused because the user took over or stopped it. */
+  /** Who controls the page; while it is the user, the agent waits. */
+  controller?: BrowserController;
+  /** Automation is paused and needs Resume. */
   paused: boolean;
   /** The page needs the user (sign-in or CAPTCHA) before the agent can continue. */
   waitingForUser?: DataHubAccessGate;

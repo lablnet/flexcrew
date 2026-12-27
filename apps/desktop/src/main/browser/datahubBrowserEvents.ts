@@ -11,6 +11,10 @@ interface BrowserEventHooks {
   stopPicking(): Promise<void>;
   navigated(): void;
   pause(reason?: DataHubBrowserState['pauseReason']): void;
+  /** The user pressed something in the page. True means the page must not receive it. */
+  input(): boolean;
+  /** Whether the user, not the agent, is acting on the page. */
+  userActs(): boolean;
   load(url: string): Promise<void>;
   failure(error: unknown): void;
   drain(): Promise<void>;
@@ -51,7 +55,7 @@ export function registerBrowserSessionEvents(
       suppressPickerRelease = false;
       return;
     }
-    if (mouse.type === 'mouseDown' && !consumeExpectedNativeInput(entry, mouse)) hooks.pause();
+    if (mouse.type === 'mouseDown' && !consumeExpectedNativeInput(entry, mouse) && hooks.input()) event.preventDefault();
   });
   wc.on('before-input-event', (event, input) => {
     if (entry.state.builder?.picking) {
@@ -60,7 +64,7 @@ export function registerBrowserSessionEvents(
         void hooks.stopPicking().catch(hooks.failure);
       return;
     }
-    if (input.type === 'keyDown' && !consumeExpectedNativeInput(entry, input)) hooks.pause();
+    if (input.type === 'keyDown' && !consumeExpectedNativeInput(entry, input) && hooks.input()) event.preventDefault();
   });
   wc.on('will-navigate', (event, url) => {
     try {
@@ -111,7 +115,7 @@ export function registerBrowserSessionEvents(
     hooks.publish();
   });
   wc.on('did-navigate', (_event, url) => {
-    if (entry.state.recording && entry.state.paused)
+    if (entry.state.recording && hooks.userActs())
       hooks.record({ action: 'navigate', value: url });
     hooks.publish();
   });

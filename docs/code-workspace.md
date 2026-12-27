@@ -682,6 +682,12 @@ moves into a panel on the right of the chat and stays there while you keep worki
 
 - A docked terminal keeps its tabs and running commands; closing the pane puts it back under the
   chat, nothing is stopped.
+- The bar under the browser's address says who is using the page. From the agent's first action until its
+  turn ends it says **The agent is using this page**: a cursor with a short label shows what it is doing, and
+  your clicks, typing and the address bar are kept out so they cannot disturb it. **Take control** gives you the
+  page (an action already being sent finishes first) and the agent waits, up to 10 minutes. **Give back control**
+  lets it continue; it looks at the page again and does not repeat the click it was about to make. Stop frees the
+  page. With "Use my Chrome" the page is in your own browser, so nothing is locked there.
 - The browser keeps its page, tabs and sign-ins when docked. It is either in the side panel or in
   the dock, never both; the dock icon in the side-panel browser moves it, and asking for the
   browser (or the agent opening it) brings the docked one forward. Behind another tab the page is

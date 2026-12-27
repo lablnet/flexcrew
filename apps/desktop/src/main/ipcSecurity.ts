@@ -7,8 +7,9 @@ import type { IpcMainInvokeEvent, WebContents } from 'electron';
  * - `capture`: the screenshot region overlay; may only report the dragged rectangle or a cancel.
  * - `chat-window`: a window that shows one chat; may only read, write to and stop the chat it is
  *   bound to (the host decides which chat from the window, never from a name the page sends).
+ * - `agent-overlay`: the layer above a browser page; may only ask for control of the page below it.
  */
-export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window';
+export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window' | 'agent-overlay';
 
 /**
  * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
@@ -29,6 +30,9 @@ export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
 
 /** Exactly the channels `preload/capture.ts` invokes. Keep the two in sync. */
 export const CAPTURE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['capture:region-done', 'capture:region-cancel']);
+
+/** Exactly the channels `preload/agentOverlay.ts` invokes. Keep the two in sync. */
+export const AGENT_OVERLAY_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['agent-overlay:take-control']);
 
 /** Exactly the channels `preload/chatWindow.ts` invokes. Keep the two in sync. */
 export const CHAT_WINDOW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
@@ -67,14 +71,14 @@ export function isTrustedFlexCrewContents(contents: WebContents | null | undefin
 
 /**
  * Whether a frame's address is one of our bundled pages (`file:`) or the development server's origin.
- * The screenshot overlay is the one window whose page is built in memory: in the `capture` scope a `data:`
- * page is ours too, since that window loads only its own page and refuses every navigation and new window.
+ * The screenshot overlay and the browser's agent overlay have pages built in memory: in their scopes a `data:`
+ * page is ours too, since each loads only its own page and refuses every navigation and new window.
  */
 export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string, scope?: TrustScope | null): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
-    if (scope === 'capture' && parsed.protocol === 'data:') return true;
+    if ((scope === 'capture' || scope === 'agent-overlay') && parsed.protocol === 'data:') return true;
     return parsed.protocol === 'file:' || (!!devOrigin && parsed.origin === new URL(devOrigin).origin);
   } catch {
     return false;
@@ -86,6 +90,7 @@ export function isChannelAllowedForScope(scope: TrustScope | null, channel: stri
   if (scope === 'application') return true;
   if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
   if (scope === 'capture') return !!channel && CAPTURE_ALLOWED_CHANNELS.has(channel);
+  if (scope === 'agent-overlay') return !!channel && AGENT_OVERLAY_ALLOWED_CHANNELS.has(channel);
   if (scope === 'chat-window') return !!channel && CHAT_WINDOW_ALLOWED_CHANNELS.has(channel);
   return false;
 }

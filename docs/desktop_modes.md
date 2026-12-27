@@ -127,6 +127,8 @@ Approvals and the agent's questions show inside the conversation that asked, lik
 
 Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
 
+- **The icon rail shrinks in a short window.** Its buttons and the space between them get smaller together
+  (`RailButton`), so Settings at the bottom stays in view at the smallest window and when the app is zoomed in.
 - **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
   `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
   the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and

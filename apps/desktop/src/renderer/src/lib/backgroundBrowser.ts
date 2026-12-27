@@ -34,6 +34,13 @@ export function backgroundBrowserChip(state: BackgroundBrowserState | null): Bac
       needsAttention: true,
     };
   }
+  if (state.controller === 'user') {
+    return {
+      label: 'Agent is waiting for the browser',
+      detail: 'You took control of the page. Press Show to open it, then Give back control to let the agent continue.',
+      needsAttention: true,
+    };
+  }
   return {
     label: state.paused ? 'Background browser paused' : 'Browser working in the background',
     detail: state.paused

@@ -23,6 +23,7 @@
     "build:voice-helper:win": "node scripts/build-voice-helper.mjs win32",
     "build:voice-helper:linux": "node scripts/build-voice-helper.mjs linux",
     "test:background-browser": "pnpm --filter @flexcrew/core build && node scripts/test-background-browser.mjs",
+    "test:browser-control": "pnpm --filter @flexcrew/core build && node scripts/test-background-browser.mjs browser-control-smoke",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
     "test:code-workspace": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-code-workspace.mjs",

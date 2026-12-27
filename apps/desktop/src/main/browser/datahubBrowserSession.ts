@@ -26,6 +26,8 @@ export interface BrowserSession {
   queue: Promise<unknown>;
   polling: boolean;
   driving: boolean;
+  /** Mouse or key input is being sent right now, so the page must stay shielded until it is done. */
+  sending?: boolean;
   running: boolean;
   run?: BrowserRun;
   handoff?: BrowserHandoff;

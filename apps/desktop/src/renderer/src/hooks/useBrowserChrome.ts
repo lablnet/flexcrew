@@ -16,6 +16,7 @@ import type {
 import type { BrowserBackendMode } from '@flexcrew/core/types/browserProfiles.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import {
+  agentHasControl,
   buildAgentBar,
   buildBrowserMenu,
   buildProfileMenu,
@@ -90,6 +91,7 @@ export function useBrowserChrome({
     return () => observer.disconnect();
   }, []);
 
+  const agentControls = agentHasControl(state);
   const suggestionsVisible = omniboxFocused && suggestionsOpen && suggestions.length > 0;
   // A new suggestion list (or closing it) clears the keyboard highlight.
   useEffect(() => setHighlight(-1), [suggestions, suggestionsVisible]);
@@ -100,14 +102,14 @@ export function useBrowserChrome({
   const navigate = useCallback(
     (target: string) => {
       const next = target.trim();
-      if (!next) return;
+      if (!next || agentControls) return;
       setUrl(next);
       setSuggestionsOpen(false);
       setShowPreview(false);
       omniboxRef.current?.blur();
       void perform(() => window.agentApi.dataHubBrowserOpen(sessionName, next));
     },
-    [perform, sessionName, setShowPreview, setSuggestionsOpen, setUrl]
+    [agentControls, perform, sessionName, setShowPreview, setSuggestionsOpen, setUrl]
   );
 
   const focusOmnibox = useCallback(() => {
@@ -267,6 +269,7 @@ export function useBrowserChrome({
     navigate,
     toggleBookmark,
     site: siteIndicator(state),
+    agentControls,
     agentBar: buildAgentBar(state, control),
     activeProfile,
     menu: menuAt,

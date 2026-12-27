@@ -61,14 +61,26 @@ export async function executeBrowserInput(
   entry: BrowserSession,
   command: BrowserCommand,
   check: () => void,
-  wait: (ms: number) => Promise<void>
+  wait: (ms: number) => Promise<void>,
+  hooks: {
+    /** Send input without moving keyboard focus to the page, so the user can keep typing elsewhere. */
+    keepFocus?: boolean;
+    /** Show the agent's cursor at a page point; with a duration it travels alongside the mouse. */
+    pointAt?(point: { x: number; y: number }, duration?: number): Promise<void>;
+    sending?(sending: boolean): void;
+  } = {}
 ): Promise<void> {
   const wc = entry.view.webContents;
   check();
-  wc.focus();
+  // The page behaves as focused (caret, focus events) while real focus stays with the user.
+  if (hooks.keepFocus) {
+    if (!wc.debugger.isAttached()) wc.debugger.attach('1.3');
+    await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+  } else wc.focus();
   const driver = createBrowserInputDriver(entry, check);
   const { expect, dispatch } = driver;
   entry.driving = true;
+  hooks.sending?.(true);
   try {
     if (command.action === 'type_text' || command.action === 'press_key') {
       await executeBrowserKeyboard(command, driver);
@@ -82,9 +94,13 @@ export async function executeBrowserInput(
         throw new Error(
           'Mouse control requires the latest screenshot_id. Take a fresh screenshot.'
         );
-      const context = (await runBrowserDom(wc, 'input_context')) as BrowserInputContext;
-      if (!sameInputContext(capture.context, context))
-        throw new Error('Page or viewport changed since capture. Take a fresh screenshot.');
+      const context = capture.context;
+      /** The page must still be what the screenshot showed at the moment of input. */
+      const verify = async () => {
+        if (!sameInputContext(context, (await runBrowserDom(wc, 'input_context')) as BrowserInputContext))
+          throw new Error('Page or viewport changed since capture. Take a fresh screenshot.');
+      };
+      await verify();
       /** Convert image pixels to viewport CSS pixels, including resized/HiDPI captures. */
       const point = (x: number | undefined, y: number | undefined) => {
         if (
@@ -110,6 +126,10 @@ export async function executeBrowserInput(
       const duration = command.milliseconds ?? 400;
       if (command.action === 'mouse_drag' && (duration < 100 || duration > 2000))
         throw new Error('Drag duration must be between 100 and 2000 milliseconds.');
+      if (hooks.pointAt) {
+        await hooks.pointAt(start);
+        await verify();
+      }
       await dispatch('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start });
       if (command.action === 'mouse_scroll') {
         // Use the actual scroll container under the cursor; avoid platform-dependent wheel phases.
@@ -125,6 +145,7 @@ export async function executeBrowserInput(
             { type: 'mouseDown', ...start, expires: Date.now() + 3000 }
           );
           if (command.action === 'mouse_drag') {
+            void hooks.pointAt?.(end, duration);
             for (let i = 1; i <= 12; i++) {
               // Do not issue debugger/DOM requests while a native drag is holding a button.
               await new Promise<void>((resolve) => setTimeout(resolve, duration / 12));
@@ -160,6 +181,7 @@ export async function executeBrowserInput(
     check();
   } finally {
     entry.driving = false;
+    hooks.sending?.(false);
     entry.expectedInput = undefined;
     entry.capture = undefined;
     if (!wc.isDestroyed()) await runBrowserDom(wc, 'clear_expected_input').catch(() => {});

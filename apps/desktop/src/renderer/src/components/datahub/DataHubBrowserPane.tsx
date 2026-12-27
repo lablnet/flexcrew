@@ -82,9 +82,9 @@ export function DataHubBrowserPane({
       >
         <BrowserToolbar
           compact={chrome.compact}
-          canGoBack={!!state?.canGoBack}
-          canGoForward={!!state?.canGoForward}
-          canReload={!!state?.open}
+          canGoBack={!!state?.canGoBack && !chrome.agentControls}
+          canGoForward={!!state?.canGoForward && !chrome.agentControls}
+          canReload={!!state?.open && !chrome.agentControls}
           loading={!!state?.loading}
           onBack={() => control('back')}
           onForward={() => control('forward')}
@@ -97,6 +97,7 @@ export function DataHubBrowserPane({
             <BrowserOmnibox
               inputRef={chrome.omniboxRef}
               value={url}
+              disabled={chrome.agentControls}
               site={chrome.site}
               focused={chrome.omniboxFocused}
               suggestions={extras.suggestions}

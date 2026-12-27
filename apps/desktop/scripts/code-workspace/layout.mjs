@@ -59,6 +59,27 @@ export default async function layout(t) {
     assert.ok(g.overflowY <= 1 && g.overflowX <= 1, `${mode} mode must not scroll the page: ${JSON.stringify(g)}`);
     await shot(`layout-${mode}`);
   }
+  // The rail shrinks its buttons in a short window: every one, down to Settings at the bottom, stays in view and apart.
+  const original = S.win.getSize();
+  const zoom = S.win.webContents.getZoomFactor();
+  const rail = () => evaluate(`(() => ({ h: innerHeight, buttons: Array.from(document.querySelectorAll('aside[aria-label="Workspaces"] button')).map(b => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), top: r.top, bottom: r.bottom, height: r.height }; }) }))()`);
+  try {
+    for (const [height, factor] of [[820, 1], [600, 1], [600, 1.2], [600, 1.44]]) {
+      S.win.setSize(900, height);
+      S.win.webContents.setZoomFactor(factor);
+      await sleep(400);
+      const { h, buttons } = await rail();
+      const at = `at ${height}px, zoom ${factor}: ${JSON.stringify({ h, buttons })}`;
+      assert.equal(buttons.at(-1)?.label, 'Settings', `Settings is the last rail button ${at}`);
+      assert.ok(buttons.at(-1).bottom <= h, `Settings must stay inside the window ${at}`);
+      assert.ok(buttons.every((b, i) => b.height >= 20 && (i === 0 || b.top >= buttons[i - 1].bottom)), `Rail buttons must not overlap or vanish ${at}`);
+      if (height === 820) assert.ok(buttons.every(b => Math.abs(b.height - 40) < 1), `Rail buttons keep their full size when there is room ${at}`);
+      await shot(`layout-rail-${height}-${factor}`);
+    }
+  } finally {
+    S.win.webContents.setZoomFactor(zoom);
+    S.win.setSize(original[0], original[1]);
+  }
   await api('setMode', 'build');
-  step('layout: an empty Code chat keeps its header on top and the terminal at the bottom in a monospace grid; Chat and Design do not scroll the page');
+  step('layout: an empty Code chat keeps its header on top and the terminal at the bottom in a monospace grid; Chat and Design do not scroll the page; the rail keeps Settings in view in a short or zoomed window');
 }

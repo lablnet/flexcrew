@@ -39,7 +39,18 @@ test('parseSessionName requires a bounded non-empty string', () => {
   assert.throws(() => parseSessionName('x'.repeat(300)), /chat name/);
 });
 
-test('resolvePreviewPath only reads files inside the attachment store', () => {
+/** Make a file link; false where Windows refuses one (only administrators and Developer Mode may). */
+function linkIfAllowed(target: string, link: string): boolean {
+  try {
+    fs.symlinkSync(target, link);
+    return true;
+  } catch (error) {
+    if (process.platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM') return false;
+    throw error;
+  }
+}
+
+test('resolvePreviewPath only reads files inside the attachment store', (t) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-preview-')));
   try {
     const root = path.join(tmp, 'attachments');
@@ -49,13 +60,14 @@ test('resolvePreviewPath only reads files inside the attachment store', () => {
     const outside = path.join(tmp, 'secret.txt');
     fs.writeFileSync(outside, 'top secret');
     const sneaky = path.join(root, 'store', 'chat', 'link.txt');
-    fs.symlinkSync(outside, sneaky);
+    const linked = linkIfAllowed(outside, sneaky);
     const folder = path.join(tmp, 'project');
     fs.mkdirSync(folder);
 
     assert.deepEqual(resolvePreviewPath(inside, root), { kind: 'file', path: inside });
     assert.equal(resolvePreviewPath(outside, root), null, 'files outside the store get no preview');
-    assert.equal(resolvePreviewPath(sneaky, root), null, 'a symlink inside the store pointing out is refused');
+    if (linked) assert.equal(resolvePreviewPath(sneaky, root), null, 'a symlink inside the store pointing out is refused');
+    else t.diagnostic('Windows refused to make a file link (it needs Developer Mode), so the link check did not run.');
     assert.equal(resolvePreviewPath(path.join(root, 'store', '..', '..', 'secret.txt'), root), null, 'no .. escapes');
     assert.deepEqual(resolvePreviewPath(folder, root), { kind: 'directory', path: folder }, 'folders are described only');
     assert.equal(resolvePreviewPath('relative/path.txt', root), null);

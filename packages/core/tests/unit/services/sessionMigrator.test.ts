@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { closeAllProjectDatabases } from '../../../src/services/session/projectDatabase.js';
+import { isSqliteAvailable } from '../../../src/db/sqliteDatabase.js';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +9,8 @@ import { SessionStore } from '../../../src/services/session/sessionStore.js';
 import { migrateProjectDataToSqlite } from '../../../src/services/session/sessionMigrator.js';
 import { getFlexCrewDbPath, getSessionsDir } from '../../../src/paths/flexcrewPaths.js';
 
-describe('sessionMigrator', () => {
+// SQLite itself is under test. After a desktop build the native driver is built for Electron (see AGENTS.md), so plain Node may not load it.
+describe.runIf(isSqliteAvailable())('sessionMigrator', () => {
   let tmpDir: string;
   let projectRoot: string;
   const prevHome = process.env.FLEXCREW_HOME;

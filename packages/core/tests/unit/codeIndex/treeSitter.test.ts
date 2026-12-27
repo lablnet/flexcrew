@@ -164,3 +164,27 @@ describe('real grammars on real syntax', () => {
     expect(await names('a.py', 'python', 'def good():\n    return 1\n\ndef broken(:\n    return 2\n\ndef also_good():\n    return 3\n')).toEqual(['Function good', 'Function also_good']);
   });
 });
+
+describe('Windows line endings', () => {
+  it('give every corpus file the same symbols and names as Unix line endings, at the same offsets', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { languageForPath } = await import('../../../src/services/codeIndex/catalog/languages.js');
+    const { parseAnnotatedSource } = await import('../../../src/services/codeIndex/benchmark/accuracy.js');
+    const { CORPUS_DIRECTORY } = await import('./accuracy/measure.js');
+    const parse = createSourceParser();
+    let compared = 0;
+    for (const file of readdirSync(CORPUS_DIRECTORY).sort()) {
+      const language = languageForPath(file);
+      if (language?.parser !== 'tree-sitter') continue;
+      const unix = parseAnnotatedSource(readFileSync(join(CORPUS_DIRECTORY, file), 'utf8').replace(/\r\n/g, '\n')).source;
+      const windows = unix.replace(/\n/g, '\r\n');
+      const [a, b] = await Promise.all([unix, windows].map(source => parse({ path: file, source, language: language.id, parser: language.parser })));
+      expect(b.symbols.map(s => `${s.kind} ${s.qualifiedName} ${s.line}-${s.endLine}`), file).toEqual(a.symbols.map(s => `${s.kind} ${s.qualifiedName} ${s.line}-${s.endLine}`));
+      expect([...b.identifiers].sort(), file).toEqual([...a.identifiers].sort());
+      // Offsets point into the file as written, so a symbol's source is read from the CRLF text itself.
+      b.symbols.forEach((symbol, index) => expect(windows.slice(symbol.start, symbol.end).replace(/\r/g, ''), `${file} ${symbol.name}`).toBe(unix.slice(a.symbols[index]!.start, a.symbols[index]!.end)));
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(10);
+  }, 120_000);
+});

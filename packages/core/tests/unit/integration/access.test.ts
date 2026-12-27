@@ -6,6 +6,7 @@ import { Workspace } from '../../../src/workspace/Workspace.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { linkOrSkip } from '../support/links.js';
 
 vi.mock('../../../src/services/agent/approval.js', () => ({ requestApproval: vi.fn() }));
 vi.mock('../../../src/services/skills/SkillRegistry.js', () => ({ createSkillRegistry: vi.fn() }));
@@ -71,12 +72,12 @@ describe('Integration filesystem and connector authorization', () => {
     ).toContain('DENIED');
   });
 
-  it('does not follow a workspace symlink into an unapproved location', async () => {
+  it('does not follow a workspace symlink into an unapproved location', async (context) => {
     const { agent, workspace } = fixture();
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'outside-integration-'));
     folders.push(outside);
     fs.writeFileSync(path.join(outside, 'private.txt'), 'private');
-    fs.symlinkSync(outside, path.join(workspace.root, 'escape'));
+    linkOrSkip(context, outside, path.join(workspace.root, 'escape'));
     vi.mocked(requestApproval).mockResolvedValue([false, 'denied']);
     expect(workspace.isInScope('escape/private.txt')).toBe(false);
     expect(workspace.readFile('escape/private.txt')).toContain('[ERROR]');

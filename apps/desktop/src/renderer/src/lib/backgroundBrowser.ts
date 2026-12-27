@@ -30,7 +30,7 @@ export function backgroundBrowserChip(state: BackgroundBrowserState | null): Bac
   if (state.waitingForUser) {
     return {
       label: state.waitingForUser.kind === 'captcha' ? 'Browser needs you: verification' : 'Browser needs you: sign in',
-      detail: `${state.waitingForUser.message} Press Show to open the browser, finish it there, then press Resume.`,
+      detail: `${state.waitingForUser.message} Press Show to open the browser, finish it there, then press Continue.`,
       needsAttention: true,
     };
   }

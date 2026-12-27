@@ -31,6 +31,7 @@ export const ChromeBridgeActionSchema = z.enum([
   'group_tabs',
   'agent_tab',
   'close_agent_tabs',
+  'set_control',
 ]);
 export type ChromeBridgeAction = z.infer<typeof ChromeBridgeActionSchema>;
 
@@ -62,6 +63,8 @@ export const ChromeBridgeRequestSchema = z.object({
   value: z.string().max(10000).optional(),
   pixels: z.number().int().min(-10000).max(10000).optional(),
   limit: z.number().int().min(1).max(200).optional(),
+  /** For `set_control`: who has control of the agent's tab. */
+  owner: z.enum(['none', 'agent', 'user']).optional(),
 });
 export type ChromeBridgeRequest = z.infer<typeof ChromeBridgeRequestSchema>;
 

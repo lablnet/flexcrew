@@ -19,7 +19,8 @@ export class ExportDesignTool extends CoreTool<typeof schema> {
     const doc = DesignCanvasStore.load();
     const outputsDir = path.join(this.workspace.root, 'outputs');
     const outPath = await writeDesignExport(doc, format, outputsDir, filename ?? doc.name);
-    const rel = path.relative(this.workspace.root, outPath);
+    // Workspace paths are shown with forward slashes on every system, like everywhere else the agent reads them.
+    const rel = path.relative(this.workspace.root, outPath).split(path.sep).join('/');
     return `[OK] Exported ${format.toUpperCase()} design to ${rel}`;
   }
 }

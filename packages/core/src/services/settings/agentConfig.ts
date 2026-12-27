@@ -1,6 +1,5 @@
 import type { AgentConfig } from '../../types/core.js';
 import { DEFAULT_AGENT_CONFIG } from '../../agent/constants.js';
-import { effortToTemperature } from '../../config/effort.js';
 import { resolveModelContext } from '../../config/modelContext.js';
 import { isLocalAgent, type AppSettings } from './types.js';
 import { enabledModelChoices } from './chatModel.js';
@@ -20,7 +19,8 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact, agentMemory: p.agentMemory, worktreeBranchPrefix: p.worktreeBranchPrefix, toolsOnDemand: p.toolsOnDemand,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,
     connectedDirs: p.connectedDirs,
-    temperature: effortToTemperature(p.effort ?? undefined) ?? p.temperature,
+    // Effort is its own request option (services/llm/effort.ts), no longer a temperature.
+    temperature: p.temperature,
     ...resolveModelContext(model, modelName ? provider?.modelContextWindows?.[modelName] : undefined, p.contextWindow),
     maxTokens: p.maxTokens ?? undefined, maxTurns: p.maxTurns ?? undefined,
     maxBudgetUsd: p.maxBudgetUsd ?? undefined, effort: p.effort ?? undefined,

@@ -55,12 +55,14 @@ const agentApi = {
   ) => ipcRenderer.invoke('settings:save-preferences', input),
   saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) =>
     ipcRenderer.invoke('settings:save-provider', input),
+  startFreshCredentials: () => ipcRenderer.invoke('settings:start-fresh-credentials'),
   discoverModels: (
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
-  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+    refresh?: boolean,
+    workspaceId?: string
+  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh, workspaceId),
   detectLocalAgents: () => ipcRenderer.invoke('settings:local-agents'),
   connectLocalAgent: (id: string) => ipcRenderer.invoke('settings:connect-local-agent', id),
   openLocalAgentHelp: (id: string) => ipcRenderer.invoke('settings:local-agent-help', id),
@@ -263,6 +265,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
   switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
     ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
+  forkChat: (sessionName: string, beforeMessageId?: string): Promise<{ ok: true; sessionName: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('chat:fork', sessionName, beforeMessageId),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),

@@ -34,6 +34,8 @@ When a skill is loaded, activity displays a short receipt such as **Reading data
 
 The generated **FlexCrew guide** is also loaded automatically for general agent roles. It explains the active agent’s capabilities and how to use skills and delegation. It is not a separate catalog entry. Finance and DataHub use their dedicated prompts and narrower tool boundaries.
 
+Ask an agent what FlexCrew can do, where a setting is or how to connect an app, and it loads the built-in **flexcrew-app** skill first. That skill describes the app itself: every Settings section (Connectors for connected apps, Plugins, Skills, Voice and so on), the panes beside a chat, the modes and the slash commands. Agents point you to the screen that does the job, not to config files, and say something happened only when a tool result says so.
+
 ## Check readiness in Settings
 
 Open **Settings → Skills**, search for a skill, and select it.

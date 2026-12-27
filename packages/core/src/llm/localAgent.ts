@@ -7,6 +7,7 @@ import { AIMessage, AIMessageChunk, type BaseMessage } from '@langchain/core/mes
 import { ChatGenerationChunk, type ChatResult } from '@langchain/core/outputs';
 import type { CallbackManagerForLLMRun } from '@langchain/core/callbacks/manager';
 import type { AgentConfig } from '../types/core.js';
+import { extractTextContent } from '../utils/messageContent.js';
 
 export interface LocalAgentRequest {
   model: string;
@@ -15,9 +16,18 @@ export interface LocalAgentRequest {
   prompt: string;
   images: string[];
   sessionName?: string;
+  /** How much effort the CLI should put in, for CLIs that accept it (`cliEffortArgs`). */
+  effort?: AgentConfig['effort'];
 }
 
-export type LocalAgentOutput = { text: string } | { attachment: MessageAttachment };
+/**
+ * What a local CLI turn produces:
+ * - `text`: a piece of what the CLI is writing, streamed live (notes between its tool calls included).
+ * - `answer`: the reply, sent once at the end. Only this becomes the saved message, so the CLI's
+ *   working notes are not repeated at the top of its answer.
+ * - `attachment`: a file the CLI made (a PNG in its outputs folder).
+ */
+export type LocalAgentOutput = { text: string } | { answer: string } | { attachment: MessageAttachment };
 type RunLocalAgent = (request: LocalAgentRequest) => AsyncIterable<LocalAgentOutput>;
 let runLocalAgent: RunLocalAgent | undefined;
 
@@ -67,9 +77,9 @@ ${text}`;
     // The CLI keeps its own system prompt, so FlexCrew's role prompt is not sent. What FlexCrew says for
     // this turn (permission mode, memory list, Research, ...) belongs to the turn, so it is sent, after the
     // conversation: right before the CLI answers is where instructions are followed best.
-    const turnContext = messages.filter(isProjectContextPrompt).map(message => String(message.content)).at(-1);
+    const turnContext = messages.filter(isProjectContextPrompt).map(message => extractTextContent(message.content)).at(-1);
     return runLocalAgent({
-      model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName,
+      model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName, effort: this.config.effort,
       prompt: [SKILL_CONFIDENTIALITY_POLICY, 'Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history, turnContext && `For this reply:\n${turnContext}`].filter(Boolean).join('\n\n'),
     });
   }
@@ -85,14 +95,22 @@ ${text}`;
   }
 
   async *_streamResponseChunks(messages: BaseMessage[], options: this['ParsedCallOptions'], manager?: CallbackManagerForLLMRun) {
+    let streamed = '';
+    let answered = false;
     for await (const output of this.request(messages, options.signal)) {
       if ('text' in output) {
+        // Shown live only; the reply's content comes from `answer` below.
+        streamed += output.text;
         await manager?.handleLLMNewToken(output.text);
-        yield new ChatGenerationChunk({ text: output.text, message: new AIMessageChunk(output.text) });
+      } else if ('answer' in output) {
+        answered = true;
+        yield new ChatGenerationChunk({ text: output.answer, message: new AIMessageChunk(output.answer) });
       } else {
         const message = new AIMessageChunk({ content: '', additional_kwargs: { attachments: [output.attachment] } });
         yield new ChatGenerationChunk({ text: '', message });
       }
     }
+    // A runner that sends no `answer` (an older host) still gets its streamed text as the reply.
+    if (!answered && streamed) yield new ChatGenerationChunk({ text: streamed, message: new AIMessageChunk(streamed) });
   }
 }

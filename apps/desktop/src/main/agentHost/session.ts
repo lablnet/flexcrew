@@ -1,5 +1,6 @@
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
+import { setModelSetupHint } from '@flexcrew/core/llm/factory.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
@@ -165,6 +166,8 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   function installSettingsCredentials(): void {
     setLocalAgentRunner(runLocalAgent);
+    // The desktop never reads .env files: a model that cannot start is fixed in Settings.
+    setModelSetupHint(() => 'Open Settings → Models & providers to add or fix the key for this provider.');
     setFlexCrewSettingsResolver((key) => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
     // Read on each lookup so a key saved in Settings applies without restarting.
@@ -264,12 +267,14 @@ export function createDesktopSession(deps: SessionDependencies) {
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
     if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before switching conversations.');
-    if (isLocalToolTurn())
-      throw new Error(
-        'Wait for the current CLI turn to finish before switching workspaces or chats.'
-      );
+    // Opening another chat parks a working CLI chat like any other (routeInit). Only changing the
+    // working chat itself in place (its folder or mode) must wait for its CLI turn.
     const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
     if (routed) return routed;
+    if (isLocalToolTurn())
+      throw new Error(
+        'Wait for the current CLI turn to finish before changing this chat’s folder or mode.'
+      );
     if (!deps.isBeside?.()) deps.clearSideChat();
     initializations++;
     try {

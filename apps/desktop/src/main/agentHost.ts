@@ -64,6 +64,7 @@ import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorkt
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
 import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
 import { createNestedSessionHost } from './sessions/nestedSessionHost.js';
+import { createChatForker } from './sessions/chatFork.js';
 import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nestedSession.js';
 import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { createRemoteChats } from './remote/remoteChats.js';
@@ -206,8 +207,10 @@ function createHost(): DesktopHost {
     processing: () => host.turns.processing,
     canPark: () =>
       BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
-      // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
-      !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading &&
+      // A side chat and a scheduled run each use something only one chat can hold. A local CLI turn
+      // does not: its tool bridge, approvals and process belong to its own chat, so it keeps running
+      // in the background like any other chat.
+      !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading &&
       // An incognito chat ends when it is left; it never works out of sight.
       !host.session.config?.incognito,
     backgroundWork: () => {
@@ -931,6 +934,28 @@ const sessionNotes = createSessionNotesHost({
   onDelivered: target => { if (target === hosts.active.sessionName()) pushState(); },
 });
 setSessionDirectory(sessionNotes.directory);
+
+/** "Fork" on a reply: the open chat's conversation up to that reply, in a new chat of the same kind. */
+export const chatForks = createChatForker({
+  open: () => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    if (!config || !agent) return null;
+    return { sessionName: config.sessionName || 'default', mode: config.agentMode ?? 'build', processing: turns.processing, remote: !!config.remote, incognito: config.incognito === true, messages: agent.context.state.messages };
+  },
+  newChatName: mode => uniqueChatName(mode as AgentMode),
+  createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
+  seedOpenChat: async messages => {
+    const target = agentSession.boot?.agent;
+    if (!target) throw new Error('The new chat is not ready.');
+    target.context.state.messages = messages;
+    target.saveHistory();
+    pushState();
+  },
+  recordFork: (parent, child) => chatPlaces.recordFork(parent, child),
+  setTitle: async (name, title) => { await agentSession.renameSession(name, title); },
+  titleOf: async name => (await agentSession.listSessions()).find(session => session.name === name)?.title,
+});
 
 /** `start_session`: a task an agent starts in a chat of its own, listed under the chat that started it. */
 const nestedSessions = createNestedSessionHost({

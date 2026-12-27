@@ -48,7 +48,7 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 
 ## 4. Decided not to do
 
-- "Rewind to here" only restores files (with backups); it never rewrites a chat's history. "Fork from here" is the way to go back in the conversation.
+- "Rewind to here" in the Timeline only restores files (with backups); it never rewrites a chat's history. Rewind on a reply goes back in the conversation the same way: it edits the next message, so what came after is kept as another version and nothing is thrown away. "Fork" on a reply copies the conversation into a new chat.
 - Pull-request push, create and merge happen only from a user's click, never from a tool or a triggered run (triggered runs open drafts only).
 - A chat in its own window has no `DesktopChatHost` (cards, Run buttons, file links): those need `window.agentApi`, which that sandboxed window deliberately does not have.
 

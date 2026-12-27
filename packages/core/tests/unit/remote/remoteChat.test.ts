@@ -42,7 +42,8 @@ afterEach(() => {
 
 const config = () => ({ ...DEFAULT_AGENT_CONFIG, projectRoot: '/local/data/folder', remote: { connection, folder: root } });
 
-describe('a chat on a remote machine', () => {
+// The fake `ssh` is a POSIX shell script that runs the command with `sh -c`, so these need a POSIX shell.
+describe.runIf(process.platform !== 'win32')('a chat on a remote machine', () => {
   it('always runs commands on the machine, in its folder, and reports the tier', async () => {
     expect(resolveExecutionTier({ ...config(), executionTier: 'vm' })).toBe('ssh');
     const result = await executeCommand('pwd && echo out && echo err >&2; exit 3', root, config(), 10);

@@ -21,7 +21,7 @@ import {
 } from '@flexcrew/core/services/settings/preferences.js';
 import { desktopAgentConfig } from '@flexcrew/core/services/settings/agentConfig.js';
 import { CredentialStore } from './credentialStore.js';
-import { discoverModels, validateEndpoint } from './providerDiscovery.js';
+import { discoverModels, KeyRefusedError, validateEndpoint } from './providerDiscovery.js';
 import { discoverLocalAgentModels } from '../localAgents/models.js';
 import { setMcpCredentialResolver } from '@flexcrew/core/services/mcp/credentials.js';
 import { MarketDataError } from '@flexcrew/core/services/finance/markets/errors.js';
@@ -37,6 +37,8 @@ interface RealtimeModelsEntry {
 type PrepareActivation = () => (() => void) | undefined;
 
 const privateVerificationKey = (model: string, endpoint: string) => `${model}\n${endpoint}`;
+/** Cloud providers whose key Save checks first. Local servers and OpenAI-compatible ones vary too much to judge. */
+const CHECKED_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>(['anthropic', 'openai', 'google']);
 
 export class DesktopSettingsService {
   private draft?: AppSettings;
@@ -188,8 +190,38 @@ export class DesktopSettingsService {
           !selected.enabledModels.includes(selected.model)) ||
         (providerNeedsKey(selected.id) && !selected.hasKey),
       secureStorage: this.credentials.available(),
+      credentialsLocked: this.credentials.locked(),
       storagePath: this.store.directory,
     };
+  }
+
+  /**
+   * Moves an unreadable saved-keys file aside (kept as a backup) so keys can be saved again.
+   * Every saved key, token and password is in that file, so each one has to be entered again.
+   * Returns the snapshot, which then reports `credentialsLocked: false`.
+   */
+  startFreshCredentials(): SettingsSnapshot {
+    this.credentials.startFresh();
+    return this.snapshot();
+  }
+
+  /**
+   * Before a provider is saved with a new key (or a changed Anthropic workspace ID), ask the provider
+   * whether it accepts them, with the same free model-list request the card uses. A key the provider
+   * refuses is not saved, and the plain reason is thrown for the card to show. Anything else (offline,
+   * a timeout, an unusual reply) lets the save go ahead, so a network problem never blocks Settings.
+   */
+  async checkCredentials(input: ProviderInput): Promise<void> {
+    if (input.removeKey || !CHECKED_PROVIDERS.has(input.id)) return;
+    const key = input.apiKey?.trim();
+    const previous = this.read().providers.find((p) => p.id === input.id);
+    const workspaceChanged = input.id === 'anthropic' && input.workspaceId !== undefined && (input.workspaceId || '') !== (previous?.workspaceId || '');
+    if (!key && !workspaceChanged) return;
+    try {
+      await this.models(input.id, input.endpoint, key || undefined, true, input.id === 'anthropic' ? input.workspaceId ?? previous?.workspaceId : undefined);
+    } catch (error) {
+      if (error instanceof KeyRefusedError) throw error;
+    }
   }
 
   save(input: ProviderInput, prepare?: PrepareActivation): SettingsSnapshot {
@@ -280,7 +312,9 @@ export class DesktopSettingsService {
     id: ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh = false
+    refresh = false,
+    /** The Anthropic workspace ID typed beside a new key; without a new key the saved one is used. */
+    workspaceId?: string
   ): Promise<ModelDiscovery> {
     if (!allProviderCatalog.some((p) => p.id === id)) throw new Error('Unsupported provider.');
     if (isLocalAgent(id)) {
@@ -298,13 +332,14 @@ export class DesktopSettingsService {
             this.store.read().providers.find((p) => p.id === id)?.endpoint ??
             allProviderCatalog.find((p) => p.id === id)!.endpoint,
           apiKey: undefined,
+          workspaceId,
         }
-      : this.resolve(id);
+      : { ...this.resolve(id), ...(workspaceId !== undefined ? { workspaceId } : {}) };
     const target = validateEndpoint(id, endpoint ?? resolved.baseURL);
-    const cacheKey = `${id}:${target}`;
+    const cacheKey = `${id}:${target}:${resolved.workspaceId ?? ''}`;
     if (!refresh && !apiKey && this.cache.has(cacheKey))
       return { ...this.cache.get(cacheKey)!, cached: true };
-    const result = await discoverModels(id, target, apiKey?.trim() || resolved.apiKey);
+    const result = await discoverModels(id, target, apiKey?.trim() || resolved.apiKey, id === 'anthropic' ? resolved.workspaceId : undefined);
     if (!apiKey) {
       this.cache.set(cacheKey, result);
       if (id === 'openai' || id === 'google') this.rememberRealtimeModels(id, target, result);

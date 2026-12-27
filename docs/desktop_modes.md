@@ -16,7 +16,7 @@ The sidebar tab switcher and workspace navigation provide four primary desktop m
 - **Primary Agent:** `CoworkAgent`
 - **Shell Execution:** VM / Docker container isolation
 - **Tool Capabilities:** `organize_folder`, `export_deliverable`, deliverable generation, and `delegate_to_coding`
-- **VM Status:** Live virtualization status indicator in header (`ready` / `unavailable`)
+- **VM Status:** "VM offline" shows in the header only where it matters. Cowork shows it as soon as the VM is not ready, because its commands and skill scripts run there. Other modes show it only after a skill script in that chat was refused for lack of a VM. Hover text says what does not work, and a click opens Settings → Virtual machines.
 - **Primary Purpose:** Document generation, research synthesis, file organization, and project deliverables
 
 ### 3. Code Tab (`build`)
@@ -99,6 +99,19 @@ Research makes a chat answer like a careful researcher, the way Claude's Researc
 - With an installed CLI agent (Claude Code, Codex and others) the instructions are sent with the turn as well (they are the per-turn context, which now reaches CLI agents too), but the CLI writes in its own style; Claude Code, for example, ends with a Sources list without numbered markers.
 
 Rules: core `services/research/researchMode.ts` (`canResearch`, `researchNoteFor`: only the chat's own agent, only with `web_search`) and the text in `prompts/research/researchMode.ts`, added to the turn's context in `invoke.ts`. `AgentConfig.research` is set by the host (`setResearch` and `researchChats` in `main/agentHost.ts`, IPC `agent:set-research` for the open chat only). The window side is `lib/research.ts`, `useResearchMode`, `ResearchContext`, the item in `AddAttachmentMenu` and `ResearchChip`. Real-app group: `research`.
+
+## Fork, Ask in side chat and Rewind on a reply
+
+The toolbar under a reply in the main chat (every mode) offers, besides Copy, Read aloud and Retry:
+- **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works, for chats on another machine and for incognito chats, whose copy would be saved). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
+- **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it.
+- **Rewind.** On an earlier reply, it opens your next message for editing. Sending it continues the chat from that reply, and what came after is kept as another version ("‹ 1 / 2 ›"), as with any edit. The reply that ends the chat has no Rewind. Which message follows each reply is `userMessageAfterReplies` in `packages/ui/src/chat/lib/messageEditing.ts`.
+
+The buttons are added only around the main chat's transcript (`WithReplyActions` in `ChatView`), because they act on the open chat. Side Chat and chats beside the open one keep their own buttons.
+
+## Tool steps folded into one line
+
+Two or more tool steps in a row (with no text between them) show as one line, for example "Read 6 files, searched 3 times, ran 1 command", with an arrow that opens the full list. While the turn works, the line shows a spinner and the step running now. A step that failed makes the line say "1 failed" and opens it. A lone step, a step with attachments (a screenshot), and a step the host draws as a card (specialists, review findings, test results, nested chats) stay on their own. The rules are pure in `packages/ui/src/chat/lib/toolRuns.ts` (`foldToolRuns`, `toolRunSummary`), and failure detection is one shared function (`lib/toolOutput.ts`). The markup is `ToolRunGroup` with `useToolRunGroup`. `ChatTranscript` applies it, so every desktop mode, Side Chat, chats beside the open one, chat windows and the web app get it.
 
 ## Approvals and questions in the chat
 

@@ -41,6 +41,7 @@ import {
   interruptSession,
   raiseBudgetLimit,
   sideChat,
+  chatForks,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -106,6 +107,14 @@ export function registerSessionIpcHandlers(
     if (typeof index !== 'number' || !Number.isInteger(index)) throw new Error('Invalid version.');
     if (isStaleChat(requestedChat(chat), getCurrentState()?.sessionName)) return false;
     return switchMessageVersion(requireId(forkId, 'version group id'), index);
+  });
+
+  // "Fork" on a reply. Only the open chat can be forked (the forker checks the name), and the cut
+  // is named by one of your messages in it, never by text or a position the window made up.
+  handle('chat:fork', (_e, chat: unknown, beforeMessageId?: unknown) => {
+    const name = requireName(chat);
+    const before = beforeMessageId === undefined || beforeMessageId === null ? undefined : requireId(beforeMessageId, 'message id');
+    return chatForks.fork(name, before);
   });
 
   handle('agent:set-session-pinned', (_e, name: unknown, pinned: unknown) => {

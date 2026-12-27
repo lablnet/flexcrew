@@ -1,5 +1,6 @@
 import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
 import { sessionRuntimes } from './sessionRuntimes.js';
+import { turnErrorMessage } from '@flexcrew/core/services/llm/providerErrors.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
@@ -479,7 +480,7 @@ export function createDesktopTurns({
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
         if (!signal.aborted && message !== 'Interrupted') {
-          emit('agent:error', { message });
+          emit('agent:error', { message: turnErrorMessage(e, session.config.model) });
         } else {
           emit('agent:interrupted', {});
         }
@@ -556,6 +557,15 @@ export function createDesktopTurns({
       agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
         lastToolInput = input;
         if (callId) inputsByCall.set(callId, input);
+        // A local CLI's text before this call is a working note: keep it where it was written (it
+        // is saved with the turn's tool steps) instead of letting it run into the next note and the
+        // answer. Other models already end their text in a message of its own.
+        if (localAgent && !side) {
+          const note = modelCallbacks.takeStreamed().trim();
+          if (note) {
+            appendToolMessage({ id: msgId(), role: 'assistant', content: note, model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+          }
+        }
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
 
@@ -620,8 +630,7 @@ export function createDesktopTurns({
         }
       };
 
-      const callbacks = [
-        createDesktopModelCallbacks(
+      const modelCallbacks = createDesktopModelCallbacks(
           agent.config.stream,
           publishTurn,
           (content, outputAttachments) => {
@@ -640,10 +649,10 @@ export function createDesktopTurns({
               });
             }
           }
-        ),
-      ];
+        );
+      const callbacks = [modelCallbacks];
 
-      const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
+      const rawInput =(side?.input ?? trimmed) || 'Please review the attached files.';
       const effectiveInput = resolveSkillPrompt(rawInput, agent);
       const invoke = () =>
         agent.invoke(effectiveInput, attachedContext, undefined, {
@@ -664,6 +673,7 @@ export function createDesktopTurns({
             url: bridge.url,
             transient: !!side,
             watchInteractions: prompts.watch,
+            watchToolCalls: bridge.watchBusy,
           },
           invoke
         );
@@ -718,8 +728,9 @@ export function createDesktopTurns({
         });
       }
       if (!signal.aborted && message !== 'Interrupted') {
-        if (side) throw e;
-        emit('agent:error', { message });
+        // Side Chat shows the same plain explanation as the main chat.
+        if (side) throw new Error(turnErrorMessage(e, agent.config.model), { cause: e });
+        emit('agent:error', { message: turnErrorMessage(e, agent.config.model) });
       } else if (!side) {
         emit('agent:interrupted', {});
       }

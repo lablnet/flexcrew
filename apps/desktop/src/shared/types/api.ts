@@ -69,11 +69,15 @@ export interface AgentApi {
   saveProvider(
     input: import('@flexcrew/core/services/settings/types.js').ProviderInput
   ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  /** Moves an unreadable saved-keys file aside (kept as a backup) so keys can be saved again. */
+  startFreshCredentials(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   discoverModels(
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
+    refresh?: boolean,
+    /** Anthropic only: the workspace ID typed on the card, sent with the model list request. */
+    workspaceId?: string
   ): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
   detectLocalAgents(): Promise<import('./settings.js').LocalAgentDetection>;
   connectLocalAgent(
@@ -331,6 +335,8 @@ export interface AgentApi {
   editMessage: (messageId: string, text: string, sessionName?: string) => Promise<boolean>;
   /** Shows another version of an edited message and the conversation that followed it. */
   switchMessageVersion: (forkId: string, index: number, sessionName?: string) => Promise<boolean>;
+  /** A new chat with the open chat's conversation up to your message `beforeMessageId` (or all of it), opened. */
+  forkChat: (sessionName: string, beforeMessageId?: string) => Promise<{ ok: true; sessionName: string } | { ok: false; error: string }>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;

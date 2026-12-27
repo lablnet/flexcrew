@@ -97,5 +97,5 @@ export function backendNotConfiguredMessage(kind: 'dictation' | 'speech', prefer
   const labels = kind === 'dictation' ? DICTATION_LABELS : SPEECH_LABELS;
   const name = labels[preference] ?? preference;
   const label = kind === 'dictation' ? 'speech-to-text' : 'text-to-speech';
-  return `${name} ${label} is selected in Voice settings but not configured. Set it up in Settings → Voice & Crews or choose another backend.`;
+  return `${name} ${label} is selected in Voice settings but not configured. Set it up in Settings → Voice or choose another backend.`;
 }

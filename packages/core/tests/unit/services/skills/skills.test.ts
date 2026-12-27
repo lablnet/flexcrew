@@ -11,6 +11,7 @@ import { listSkillResources, readSkillResource } from '../../../../src/services/
 import { ROLE_POLICIES } from '../../../../src/agent/roles.js';
 import { ALL_TOOLS } from '../../../../src/tools/registry.js';
 import type { AgentRole } from '../../../../src/types/agent.js';
+import { linkOrSkip } from '../../support/links.js';
 
 function writeSkill(dir: string, name: string, frontmatter: string, body = 'Body.'): string {
   const folder = path.join(dir, name);
@@ -107,13 +108,13 @@ describe('SkillResources', () => {
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  it('lists and reads bundled files but blocks traversal and symlink escapes', () => {
+  it('lists and reads bundled files but blocks traversal and symlink escapes', (context) => {
     const file = writeSkill(root, 'demo', 'description: d');
     const skillDir = path.dirname(file);
     fs.mkdirSync(path.join(skillDir, 'references'));
     fs.writeFileSync(path.join(skillDir, 'references', 'a.md'), 'ref text');
     fs.writeFileSync(path.join(root, 'secret.txt'), 'secret');
-    fs.symlinkSync(path.join(root, 'secret.txt'), path.join(skillDir, 'link.txt'));
+    linkOrSkip(context, path.join(root, 'secret.txt'), path.join(skillDir, 'link.txt'));
 
     const skill = { name: 'demo', path: file, description: 'd' };
     expect(listSkillResources(skill)).toContain('references/a.md');

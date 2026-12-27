@@ -1,5 +1,6 @@
 import type { ModelDiscovery, ModelOption, ProviderId } from '@flexcrew/core/services/settings/types.js';
 import { providerCatalog } from '@flexcrew/core/services/settings/types.js';
+import { describeProviderError } from '@flexcrew/core/services/llm/providerErrors.js';
 import * as http from 'node:http';
 import * as https from 'node:https';
 
@@ -17,6 +18,19 @@ export function validateEndpoint(id: ProviderId, value: string): string {
   return url.href.replace(/\/$/, '');
 }
 
+/**
+ * The provider answered and refused the key, the workspace or the account's access. Saving checks
+ * for this one error type, so a key that is wrong is not kept, while a network failure (offline,
+ * a firewall) never stops a save.
+ */
+export class KeyRefusedError extends Error {}
+
+/** The kinds of provider answer that mean these credentials will not work as entered. */
+const REFUSALS = new Set(['auth', 'workspace', 'workspace-invalid', 'permission']);
+
+/** What Anthropic accepts as a workspace ID header value; anything else is refused before a request. */
+const WORKSPACE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 interface ModelPage {
   data?: Array<{ id: string; display_name?: string; context_length?: number; max_input_tokens?: number }>;
   models?: Array<{ name: string; displayName?: string; supportedGenerationMethods?: string[]; inputTokenLimit?: number }>;
@@ -26,8 +40,11 @@ interface ModelPage {
 /** Map structured API diagnostics to safe guidance; never echo response messages or credentials. */
 export async function modelDiscoveryError(response: Response, id: ProviderId): Promise<Error> {
   let reason = '';
+  let advice: ReturnType<typeof describeProviderError>;
   try {
     const body = await response.json() as { error?: { status?: string; details?: Array<{ reason?: string }> } };
+    // The shared explanation (core `providerErrors.ts`) reads only the status, the error type and known markers.
+    advice = id === 'google' ? undefined : describeProviderError({ status: response.status, error: body }, `${id}:`);
     const explanations: Record<string, string> = {
       API_KEY_INVALID: 'The API key is invalid. Replace it with a Gemini Developer API key from Google AI Studio.',
       API_KEY_EXPIRED: 'The API key has expired. Create a replacement key in Google AI Studio.',
@@ -43,13 +60,15 @@ export async function modelDiscoveryError(response: Response, id: ProviderId): P
     }
     if (!reason && body.error?.status === 'FAILED_PRECONDITION') reason = 'Google reports that a project prerequisite is not met. Check API availability for your region and whether this project requires billing. (FAILED_PRECONDITION)';
   } catch { /* Malformed error responses still get a bounded, redacted fallback. */ }
-  if (id === 'google') return new Error(`Gemini model discovery failed (HTTP ${response.status}). ${reason || (response.status === 400
+  if (advice && REFUSALS.has(advice.kind)) return new KeyRefusedError(advice.message);
+  // A Gemini key Google calls invalid, expired or blocked, or a 401/403, is a refusal like Anthropic's.
+  const googleRefused = response.status === 401 || response.status === 403 || reason.includes('(API_KEY_');
+  if (id === 'google') return new (googleRefused ? KeyRefusedError : Error)(`Gemini model discovery failed (HTTP ${response.status}). ${reason || (response.status === 400
     ? 'Google rejected the request. Check that you entered a Gemini Developer API key from Google AI Studio, without quotes or a Bearer prefix, and that its restrictions permit this app.'
     : response.status === 429 ? 'The project’s request quota is exhausted. Check Google AI Studio usage and retry later.'
     : 'Check the key’s project, API access and application restrictions in Google AI Studio.')}`);
-  return new Error(response.status === 401 || response.status === 403
-    ? 'The provider rejected these credentials or account permissions.'
-    : `Model discovery failed (HTTP ${response.status}). Check provider configuration and account access.`);
+  if (response.status === 401 || response.status === 403) return new KeyRefusedError('The provider rejected these credentials or account permissions.');
+  return new Error(`Model discovery failed (HTTP ${response.status}). Check provider configuration and account access.`);
 }
 
 /** Direct host HTTP bypasses proxy settings and bounds the entire response time. A `payload` makes it a JSON POST. */
@@ -153,7 +172,7 @@ function validContextWindow(value: unknown): number | undefined {
 }
 
 /** Fetch every page using provider APIs. Never return provider response bodies in errors. */
-export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: string): Promise<ModelDiscovery> {
+export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: string, workspaceId?: string): Promise<ModelDiscovery> {
   endpoint = validateEndpoint(id, endpoint);
   if (id === 'ollama') return readOllamaModels(endpoint);
   if (id !== 'compatible' && !apiKey) throw new Error('Enter an API key first.');
@@ -161,6 +180,12 @@ export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: 
   if (id === 'anthropic') {
     headers['x-api-key'] = apiKey!;
     headers['anthropic-version'] = '2023-06-01';
+    // An organization-level key lists models only inside a workspace, like every other request it makes.
+    const workspace = workspaceId?.trim();
+    if (workspace) {
+      if (!WORKSPACE_ID.test(workspace)) throw new KeyRefusedError('Enter the workspace ID exactly as the Anthropic Console shows it (letters, numbers, - and _ only).');
+      headers['anthropic-workspace-id'] = workspace;
+    }
   } else if (id === 'google') headers['x-goog-api-key'] = apiKey!;
   else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   const models = new Map<string, ModelOption>();

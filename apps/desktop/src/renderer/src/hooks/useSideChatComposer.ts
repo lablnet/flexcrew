@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { usePendingAttachments } from '@flexcrew/client/hooks/usePendingAttachments.js';
 import { useDesktopQueue } from '../lib/desktopQueue.js';
-import { HAND_OVER_REFUSED, handOverProblem } from '../lib/sideChat.js';
+import { HAND_OVER_REFUSED, handOverProblem, takeSideChatQuestion } from '../lib/sideChat.js';
+import { useAppCommands } from './useAppCommands.js';
 import type { useSideChat } from './useSideChat.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { useDesktopAttachments } from './useDesktopAttachments.js';
@@ -30,13 +31,24 @@ export function useSideChatComposer(chat: SideChat, mainBusy: boolean, sessionNa
   const latest = useRef({ chat, busy, finish: dictation.finish, attachments });
   latest.current = { chat, busy, finish: dictation.finish, attachments };
 
-  // A new tab or another conversation starts with an empty draft.
+  // A new tab or another conversation starts with an empty draft, or with the question "Ask in side
+  // chat" left for it (a quoted reply), which is placed in the box and never sent by itself.
   useEffect(() => {
-    setText('');
+    setText(chat.open ? takeSideChatQuestion() ?? '' : '');
     setAttachError(null);
     latest.current.attachments.clearAttachments();
     if (chat.open) input.current?.focus();
   }, [chat.activeTabId, chat.open, sessionName]);
+
+  // "Ask in side chat" while Side Chat is already open: the effect above does not run again.
+  useAppCommands(command => {
+    if (command.type !== 'ask-in-side-chat' || !latest.current.chat.open) return;
+    // The shell stores the question first; take it here so it is used once.
+    queueMicrotask(() => {
+      const question = takeSideChatQuestion();
+      if (question) { setText(question); input.current?.focus(); }
+    });
+  });
 
   const guarded = useCallback(async (work: () => Promise<unknown>) => {
     setAttachError(null);

@@ -62,9 +62,12 @@ function readMeta(access: RepoAccess, repoRoot: string, slug: string): SessionWo
     const fields: Array<keyof SessionWorktree> = ['sessionName', 'repoRoot', 'path', 'branch', 'baseCommit', 'createdAt', 'lastUsedAt'];
     if (!fields.every(field => typeof raw[field] === 'string' && raw[field])) return null;
     const meta = raw as SessionWorktree;
-    if (meta.repoRoot !== repoRoot || meta.path !== worktreePath(repoRoot, slug, access.path)) return null;
+    const folder = worktreePath(repoRoot, slug, access.path);
+    // Compared resolved: earlier versions stored Git's `C:/...` form on Windows, and those worktrees must still be found.
+    const same = (a: string, b: string) => access.path.resolve(a) === access.path.resolve(b);
+    if (!same(meta.repoRoot, repoRoot) || !same(meta.path, folder)) return null;
     if (!isSafeBranchName(meta.branch) || !/^[0-9a-f]{7,64}$/i.test(meta.baseCommit)) return null;
-    return meta;
+    return { ...meta, repoRoot, path: folder };
   } catch {
     return null;
   }
@@ -96,8 +99,8 @@ function mainRepositoryRoot(folder: string, access: RepoAccess): string | null {
   if (!root) return null;
   const common = access.git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const dir = common.stdout.trim();
-  // For a normal repository the common dir is `<root>/.git`.
-  return common.ok && access.path.basename(dir) === '.git' ? access.path.dirname(dir) : root;
+  // For a normal repository the common dir is `<root>/.git`. Git prints `C:/...` on Windows; resolve gives the system's own form.
+  return common.ok && access.path.basename(dir) === '.git' ? access.path.resolve(access.path.dirname(dir)) : root;
 }
 
 /**

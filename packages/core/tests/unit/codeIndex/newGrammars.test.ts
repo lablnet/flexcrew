@@ -64,7 +64,7 @@ describe('the compiled grammars', () => {
     for (const language of ['swift', 'dart']) {
       const source = TREE_SITTER_LANGUAGES[language]!.grammar;
       expect(source.bundled).toBe(true);
-      expect(grammarFile(source)).toMatch(/grammars\/tree-sitter-\w+\.wasm$/);
+      expect(grammarFile(source)).toMatch(/grammars[\\/]tree-sitter-\w+\.wasm$/);
       expect(grammarFile(source, undefined, resolve('package.json'))).toBe(grammarFile(source));
     }
     expect(grammarFilesToShip(Object.values(TREE_SITTER_LANGUAGES).map(language => language.grammar), resolve('package.json')).map(file => file.name)).toEqual(expect.arrayContaining(['tree-sitter-swift.wasm', 'tree-sitter-dart.wasm', 'tree-sitter-r.wasm']));

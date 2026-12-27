@@ -143,7 +143,8 @@ dialog.showMessageBox = async (...args) => {
  * What the model fixture answers. `reply` is the default text. `script` holds scripted steps for
  * the next requests, in order: a string is a text reply, `{ tool, args }` is one tool call,
  * `{ calls: [{ tool, args }, …] }` is several tool calls in ONE reply (they run at the same time),
- * and `{ hold: text }` is a text reply kept back until `S.releaseHeld()`.
+ * `{ hold: text }` is a text reply kept back until `S.releaseHeld()`, and `{ wait: ms, then: step }` answers
+ * `step` after `ms` (a slow model: the turn is busy without running a command, the same on every system).
  */
 S.reply = 'ok';
 S.script = [];
@@ -199,6 +200,10 @@ const server = createServer((request, response) => {
     const users = (input.messages ?? []).filter(message => message.role === 'user').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)));
     const fromSpecialist = users.some(text => text.startsWith('You are a subagent working for another agent'));
     const next = fromSpecialist && S.specialistScript.length && input.tools?.length ? S.specialistScript.shift() : S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
+    if (typeof next === 'object' && next.wait) {
+      await new Promise(done => setTimeout(done, next.wait));
+      return respond(input, response, next.then);
+    }
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
       await new Promise(release => { held.push(release); });

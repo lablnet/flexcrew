@@ -28,7 +28,8 @@ describe('remote passwords', () => {
     expect(store.get('conn-00000001')).toBe('hunter2 with spaces');
     expect(store.ids()).toEqual(['conn-00000001']);
     expect(readFileSync(file, 'utf8')).not.toContain('hunter2');
-    expect(statSync(file).mode & 0o077).toBe(0);
+    // Unix file modes only; on Windows the file is private by living in the user's own profile.
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0);
     expect(v.stored.size).toBe(1);
   });
 

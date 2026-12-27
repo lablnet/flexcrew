@@ -16,7 +16,8 @@ describe('remote host', () => {
     expect(await remote.list()).toEqual([]);
     const [first] = await remote.save({ kind: 'ssh', name: 'Dev', host: 'dev.example.com', user: 'umer' });
     expect(first!.id).toMatch(/^conn-[0-9a-f]{8}$/);
-    expect(statSync(file).mode & 0o077).toBe(0);
+    // Unix file modes only; on Windows the file is private by living in the user's own profile.
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0);
     const renamed = await remote.save({ ...first, name: 'Dev box' });
     expect(renamed).toHaveLength(1);
     expect(renamed[0]!.name).toBe('Dev box');

@@ -8,6 +8,7 @@ import { DevServerManager, PREVIEW_LIMITS, PreviewError } from '../../../src/ser
 import { previewPromptNote } from '../../../src/services/preview/autoVerify.js';
 import { nodeDevServerLauncher, nodePreviewPorts, systemPreviewClock } from '../../../src/services/preview/adapters/nodePreviewHost.js';
 import type { DevServerProcess } from '../../../src/services/preview/ports.js';
+import { linkOrSkip } from '../support/links.js';
 
 const json = (configurations: unknown) => JSON.stringify({ configurations });
 const one = (extra: object = {}) => parseLaunchConfig(json([{ name: 'web', command: 'npm', args: ['run', 'dev'], ...extra }]))[0]!;
@@ -63,13 +64,13 @@ describe('launch files on disk', () => {
     write('.flexcrew/launch.json', json([{ name: 'ours', command: 'a' }]));
     expect(readLaunchConfig(root)!.configurations[0]!.name).toBe('ours');
   });
-  it('refuses a symlinked launch file and a cwd that leaves the project', () => {
+  it('refuses a symlinked launch file and a cwd that leaves the project', (context) => {
     const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-outside-')));
     fs.writeFileSync(path.join(outside, 'launch.json'), json([{ name: 'x', command: 'a' }]));
     fs.mkdirSync(path.join(root, '.flexcrew'));
-    fs.symlinkSync(path.join(outside, 'launch.json'), path.join(root, '.flexcrew', 'launch.json'));
+    linkOrSkip(context, path.join(outside, 'launch.json'), path.join(root, '.flexcrew', 'launch.json'));
     expect(() => readLaunchConfig(root)).toThrow(LaunchConfigError);
-    fs.symlinkSync(outside, path.join(root, 'link'));
+    linkOrSkip(context, outside, path.join(root, 'link'));
     expect(() => resolveLaunchCwd(root, 'link')).toThrow(/outside/);
     expect(() => resolveLaunchCwd(root, 'missing')).toThrow(/does not exist/);
     fs.mkdirSync(path.join(root, 'app'));
@@ -80,12 +81,15 @@ describe('launch files on disk', () => {
 
 describe('buildPreviewPlan', () => {
   it('fills {port}, sets PORT and quotes every argument', () => {
-    const plan = buildPreviewPlan(one({ args: ['run', 'dev', '--port={port}', '; rm -rf ~', "it's"], env: { BASE: 'http://localhost:{port}' }, url: 'http://localhost:{port}/app' }), '/p', 5123, true);
+    const plan = buildPreviewPlan(one({ args: ['run', 'dev', '--port={port}', '; rm -rf ~', "it's"], env: { BASE: 'http://localhost:{port}' }, url: 'http://localhost:{port}/app' }), '/p', 5123, true, 'posix');
     expect(plan.command).toBe(`'npm' 'run' 'dev' '--port=5123' '; rm -rf ~' 'it'\\''s'`);
     expect(plan.env).toEqual({ BASE: 'http://localhost:5123', PORT: '5123' });
     expect(plan.url).toBe('http://localhost:5123/app');
     const shown = describePreviewPlan(plan, '.flexcrew/launch.json');
     expect(shown).toContain(plan.command); expect(shown).toContain('PORT=5123'); expect(shown).toContain('chosen by FlexCrew');
+    // cmd.exe cannot be given a quote safely, so a plan for Windows refuses it instead.
+    expect(() => buildPreviewPlan(one({ args: ["it's"] }), '/p', 5123, true, 'cmd')).toThrow(/cmd\.exe/);
+    expect(buildPreviewPlan(one({ args: ['run', 'dev'] }), 'C:\\p', 5123, true, 'cmd').command).toBe('npm run dev');
   });
 });
 

@@ -287,6 +287,7 @@ export function App() {
     // The name can come from a card, which is message text: only a chat that exists is opened.
     openChat: chat => { if (titleApi.has(chat) && chat !== state?.sessionName) navigation.selectSession(chat); },
     startTask: command => { void startTask(command); },
+    openSideChat: () => { if (sideChatInPanel) showPane('sidechat'); sideChat.show(); },
     open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues, memory: overlays.open.memory, housekeeping: overlays.open.housekeeping, logWatches: overlays.open.logWatches },
   });
   useLogWatchNotifications();

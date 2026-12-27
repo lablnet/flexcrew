@@ -16,7 +16,14 @@ export interface LocalAgentRequest {
   sessionName?: string;
 }
 
-export type LocalAgentOutput = { text: string } | { attachment: MessageAttachment };
+/**
+ * What a local CLI turn produces:
+ * - `text`: a piece of what the CLI is writing, streamed live (notes between its tool calls included).
+ * - `answer`: the reply, sent once at the end. Only this becomes the saved message, so the CLI's
+ *   working notes are not repeated at the top of its answer.
+ * - `attachment`: a file the CLI made (a PNG in its outputs folder).
+ */
+export type LocalAgentOutput = { text: string } | { answer: string } | { attachment: MessageAttachment };
 type RunLocalAgent = (request: LocalAgentRequest) => AsyncIterable<LocalAgentOutput>;
 let runLocalAgent: RunLocalAgent | undefined;
 
@@ -80,14 +87,22 @@ ${text}`;
   }
 
   async *_streamResponseChunks(messages: BaseMessage[], options: this['ParsedCallOptions'], manager?: CallbackManagerForLLMRun) {
+    let streamed = '';
+    let answered = false;
     for await (const output of this.request(messages, options.signal)) {
       if ('text' in output) {
+        // Shown live only; the reply's content comes from `answer` below.
+        streamed += output.text;
         await manager?.handleLLMNewToken(output.text);
-        yield new ChatGenerationChunk({ text: output.text, message: new AIMessageChunk(output.text) });
+      } else if ('answer' in output) {
+        answered = true;
+        yield new ChatGenerationChunk({ text: output.answer, message: new AIMessageChunk(output.answer) });
       } else {
         const message = new AIMessageChunk({ content: '', additional_kwargs: { attachments: [output.attachment] } });
         yield new ChatGenerationChunk({ text: '', message });
       }
     }
+    // A runner that sends no `answer` (an older host) still gets its streamed text as the reply.
+    if (!answered && streamed) yield new ChatGenerationChunk({ text: streamed, message: new AIMessageChunk(streamed) });
   }
 }

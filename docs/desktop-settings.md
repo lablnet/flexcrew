@@ -112,6 +112,14 @@ The desktop settings service scans standard paths across macOS, Windows, and Lin
 ### Ephemeral Turn-Level MCP Tool Bridge
 For CLI agents supporting tools (such as Claude Code and Codex), FlexCrew spins up a lightweight ephemeral loopback MCP server (`TurnServer`) scoped strictly per turn. This exposes FlexCrew's active workspace tools (file read/write/edit, text search, diffs, terminal execution) to the local CLI subprocess, with process-tree cleanup and session deadlines ensuring clean termination on stop or timeout.
 
+How a CLI turn behaves:
+- **No fixed time limit.** A turn stops only when the CLI has been quiet for five minutes, with no output and no tool call. A running FlexCrew tool (a long test run) does not count as quiet. The turn also stops after an hour of work, and time spent answering an approval does not count (`localAgents/deadline.ts`). The error says what happened, and "continue" picks the work up again.
+- **Notes stay where they were written.** What the CLI writes between its tool calls streams live and is kept in the conversation as a short note before the steps that followed. The reply is only the CLI's final answer, so the notes are not repeated at its top. The runner sends one `answer` at the end, and `LocalAgentModel` makes only that the saved reply.
+- **Reads run in parallel.** The CLI may run several tools that only read at the same time (the read-only specialist's set, `EXPLORE_ALLOWED`). Anything that writes, runs a command or asks you still runs alone.
+- **No hidden helpers.** Tools that start another FlexCrew agent (`spawn_subagent`, `delegate_to_*`) are not offered through the bridge, because that agent would have no workspace tools there.
+- **Other chats stay usable.** A chat whose CLI turn is running keeps working in the background when you open another chat, like any other chat. Changing that chat's own folder or mode still waits for the turn.
+- **Windows.** Shell commands are refused while protected skill folders exist, because Windows has no sandbox adapter yet (`execution/protectedCommand.ts`). This applies to every model, not only CLIs, and is a known open item.
+
 ## Preferences
 
 General, Agent & generation, Permissions & workspace, Browser & network, and Advanced

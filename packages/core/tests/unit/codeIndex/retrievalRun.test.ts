@@ -25,7 +25,7 @@ describe('retrieval benchmark', () => {
     expect(baseline.variants.words?.stats.top10 ?? 0).toBe(0);
     expect(baseline.variants.exact!.stats.top10).toBeGreaterThan(0);
     expect(index.falsePositives).toBe(0);
-    const comparison: RetrievalComparison = { repository: 'generated', targets: 10, baselineTargets: 10, ambiguousNames: 0, index, baseline };
+    const comparison: RetrievalComparison = { repository: 'generated', targets: 10, baselineTargets: 10, ambiguousNames: 0, index, pairedIndex: index, baseline };
     expect(retrievalMarkdown(comparison)).toContain('words');
   }, 60_000);
 
@@ -35,12 +35,21 @@ describe('retrieval benchmark', () => {
     const strong = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([1, 2, 1]), 'other style': row([1, 1, 2]), prefix: row([1, 3, 2]), inside: row([2, 1, 4]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
     const weak = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([1, 1, 1]), inside: row([1, 1, 1]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
     const base = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([5, 6, 7]), inside: row([5, 6, 7]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
-    const comparison = (index: typeof strong): RetrievalComparison => ({ repository: 'x', targets: 3, baselineTargets: 3, ambiguousNames: 0, index, baseline: base });
+    const comparison = (index: typeof strong): RetrievalComparison => ({ repository: 'x', targets: 3, baselineTargets: 3, ambiguousNames: 0, index, pairedIndex: index, baseline: base });
     expect(retrievalFailures(comparison(strong))).toEqual([]);
     expect(retrievalFailures(comparison(weak)).join('\n')).toMatch(/words recall@10/);
     // Worse than the search it replaces is a failure even when the numbers look fine alone.
     expect(retrievalFailures({ ...comparison(strong), baseline: { ...base, variants: { ...base.variants, prefix: row([1, 1, 1]) } } }).join('\n')).toMatch(/prefix: the index/);
     expect(retrievalFailures(comparison({ ...strong, falsePositives: 0.3 })).join('\n')).toMatch(/absent names/);
+    // The full sample can be harder than the baseline subset without a ranking regression on shared queries.
+    const easier = { ...base, variants: { ...base.variants, inside: row([1, 1, 1]) } };
+    const paired = { ...strong, variants: { ...strong.variants, inside: row([1, 1, 1]) } };
+    const matched = { ...comparison(strong), pairedIndex: paired, baseline: easier };
+    expect(retrievalFailures(matched)).toEqual([]);
+    expect(retrievalMarkdown(matched)).toContain('Index (paired)');
+    // A regression on those same queries still fails even if the full sample looks strong.
+    expect(retrievalFailures({ ...matched, pairedIndex: strong }).join('\n')).toMatch(/inside: the index/);
+    expect(retrievalFailures({ ...matched, index: weak }).join('\n')).toMatch(/words recall@10/);
   });
 });
 

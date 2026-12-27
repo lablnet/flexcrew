@@ -92,4 +92,7 @@ export default async function screenshots(t) {
     assert.equal(captureCalls, calls, 'A cancelled selection must not read the screen');
   }
   step('screenshot: a dragged area is cropped and attached; Esc, a click or closing the overlay cancels');
+  // Later groups switch chats and submit the composer; this staged file belongs only to this chat.
+  await evaluate(`document.querySelector('button[title="Remove attachment"]').click()`);
+  await waitFor(() => evaluate(`!document.querySelector('button[title="Remove attachment"]')`), 'The screenshot attachment was not removed');
 }

@@ -53,6 +53,7 @@ import { createSecondaryChats } from './agentHost/secondaryChats.js';
 import { assertChatName } from '../shared/chatName.js';
 import { clearAutoDecisions } from '@flexcrew/core/services/agent/autoClassifier.js';
 import { createPostTurnHooks } from './agentHost/postTurnHooks.js';
+import { createFolderFromMessage } from './agentHost/folderFromMessage.js';
 import { createChatModel } from '@flexcrew/core/llm/factory.js';
 import { createAutomaticChatTitles } from '@flexcrew/core/services/session/automaticChatTitle.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
@@ -89,7 +90,8 @@ import { createTimelineHost } from './timeline/timelineHost.js';
 import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createChatPlaces } from './sessions/chatPlacesRuntime.js';
 import type { ChatPlaces } from '../shared/chatPlaces.js';
 import { getStorageProvider } from '@flexcrew/core';
@@ -1127,7 +1129,12 @@ function mayStartTurn(): boolean {
   return false;
 }
 const sendMessage: TurnModule['sendMessage'] = async (...args) => (mayStartTurn() ? turns.sendMessage(...args) : false);
-const sendUserMessage: TurnModule['sendUserMessage'] = async (...args) => (mayStartTurn() ? turns.sendUserMessage(...args) : false);
+const sendUserMessage: TurnModule['sendUserMessage'] = async (...args) => {
+  if (!mayStartTurn()) return false;
+  // A new Code chat with no folder takes the one folder the user's first message names.
+  await adoptFolderFromMessage(args[0]);
+  return turns.sendUserMessage(...args);
+};
 const editMessage: TurnModule['editMessage'] = async (...args) => (mayStartTurn() ? turns.editMessage(...args) : false);
 const requestCoworkFolderPermission: TurnModule['requestCoworkFolderPermission'] = (...args) => turns.requestCoworkFolderPermission(...args);
 export const sideChat = createSideChat(agentSession, turns);
@@ -1144,6 +1151,18 @@ export const {
   createCoworkProject, updateCoworkProject, deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot,
   listFolderFiles, readWorkspaceFile, resolveViewablePath, openEditableFile, saveEditableFile,
 } = workspaces;
+const adoptFolderFromMessage = createFolderFromMessage({
+  readState,
+  setCodeWorkspace: folder => workspaces.setCodeWorkspace(folder),
+  notify: text => emit('agent:append-message', { id: `folder-${Date.now()}`, role: 'system', content: text, kind: 'text', timestamp: new Date().toISOString() } satisfies ChatMessage),
+  probe: {
+    home: homedir(),
+    windows: process.platform === 'win32',
+    folder: candidate => {
+      try { return statSync(candidate).isDirectory() ? realpathSync.native(candidate) : null; } catch { return null; }
+    },
+  },
+});
 /** Triggered runs: schedules that work in their own worktree, open a draft pull request, or start from an event. */
 const triggeredRuns = createTriggeredRuns({
   store: new AutomationStore(join(getFlexCrewHome(), 'schedule-automation.json')),

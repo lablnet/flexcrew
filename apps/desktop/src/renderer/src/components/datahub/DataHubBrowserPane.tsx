@@ -151,12 +151,16 @@ export function DataHubBrowserPane({
             <DataHubRecordsTable rows={state?.preview ?? []} compact />
           </div>
         ) : !state?.open ? (
-          <div className="flex h-full items-center justify-center">
-            <EmptyState
-              icon={Globe}
-              title="Start browsing"
-              hint="Type an address above (⌘L), pick a bookmark, or ask the agent to open a page. Pages stay open between turns."
-            />
+          <div className="flex h-full overflow-y-auto">
+            {/* m-auto, not items-center: in a short pane the block starts at the top instead of running up over the toolbar. */}
+            <div className="m-auto">
+              <EmptyState
+                compact
+                icon={Globe}
+                title="Start browsing"
+                hint="Type an address above (⌘L), pick a bookmark, or ask the agent to open a page. Pages stay open between turns."
+              />
+            </div>
           </div>
         ) : viewCovered && !covered ? (
           // The page is hidden while a menu or resize drag is over it.

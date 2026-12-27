@@ -31,7 +31,7 @@ export function DataHubBrowserTabs({
         {/* The tablist holds only tabs; the New tab button follows it, as ARIA expects. */}
         <div className="flex min-w-0 shrink items-end" role="tablist" aria-label="Open browser pages">
         {tabs.length === 0 && (
-          <div className="flex h-8 w-56 min-w-0 shrink items-center gap-2 rounded-t-lg bg-surface-card px-3 text-micro text-subtle">
+          <div className="flex h-8 w-56 min-w-0 shrink items-center gap-2 rounded-t-lg bg-surface-card px-3 text-1xs text-subtle">
             <Globe className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">New tab</span>
           </div>
@@ -55,7 +55,7 @@ export function DataHubBrowserTabs({
                 disabled={locked && !active}
                 title={label(tab) === 'New tab' ? 'New tab' : `${label(tab)}\n${tab.url}`}
                 onClick={() => !active && onAction({ action: 'select', tabId: tab.id })}
-                className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent pl-3 pr-1 text-left text-micro text-inherit disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent pl-3 pr-1 text-left text-1xs text-inherit disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {active && state?.loading ? (
                   <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-brand-light" />

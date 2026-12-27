@@ -17,7 +17,7 @@ export function SubagentToolCard({ row, onOpen }: { row: SubagentRow; onOpen: ()
         data-testid="subagent-card"
         data-status={row.status}
         title="Show what this specialist is doing"
-        className="group flex w-full max-w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-left text-[13px] text-subtle transition hover:bg-white/[0.05] hover:text-white"
+        className="group flex w-full max-w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-left text-[0.8125rem] text-subtle transition hover:bg-white/[0.05] hover:text-white"
       >
         <Icon className={`h-3.5 w-3.5 shrink-0 ${iconColour} ${row.status === 'running' ? 'animate-spin' : ''}`} />
         <span className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wider ${SUBAGENT_TONE_CLASSES[row.tone]}`}>{row.role}</span>

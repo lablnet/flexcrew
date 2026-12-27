@@ -5,9 +5,9 @@ import { useDesktopControlStatus } from '../../hooks/useDesktopControlStatus.js'
 function PermissionBadge({ label, status }: { label: string; status: string }) {
   const granted = status === 'granted';
   return (
-    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
       <span className="text-sm text-white">{label}</span>
-      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${granted ? 'text-emerald-300' : 'text-amber-300'}`}>
+      <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium ${granted ? 'text-emerald-300' : 'text-amber-300'}`}>
         {granted ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
         {status.replace('_', ' ')}
       </span>
@@ -40,12 +40,12 @@ export function DesktopControlSettingsPanel() {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-2.5">
             <Monitor className="h-4 w-4 text-indigo-300" />
             <h3 className="text-sm font-medium text-white">OS Permissions & Helper</h3>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>
               Refresh
             </Button>

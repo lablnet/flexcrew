@@ -47,7 +47,7 @@ export function CoworkFolderList({
   if (all.length === 0) {
     return (
       <div className={compact ? 'px-1' : ''}>
-        <p className="text-micro text-muted-foreground m-0 mb-2">No folders added yet. Add one so the agent can work on your files.</p>
+        <p className="text-1xs text-muted-foreground m-0 mb-2">No folders added yet. Add one so the agent can work on your files.</p>
         <button
           type="button"
           onClick={(e) => {
@@ -56,7 +56,7 @@ export function CoworkFolderList({
           }}
           className={cn(
             'w-full rounded-lg border-0 bg-transparent hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
-            compact ? 'py-2 text-xs' : 'py-2 text-micro'
+            compact ? 'py-2 text-xs' : 'py-2 text-1xs'
           )}
         >
           Add folders
@@ -140,7 +140,7 @@ export function CoworkFolderList({
         }}
         className={cn(
           'w-full rounded-lg border-0 bg-transparent hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
-          compact ? 'py-2 text-xs mt-1' : 'py-2 text-micro mt-1'
+          compact ? 'py-2 text-xs mt-1' : 'py-2 text-1xs mt-1'
         )}
       >
         Add more folders

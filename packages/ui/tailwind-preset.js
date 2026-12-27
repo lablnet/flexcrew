@@ -22,7 +22,9 @@ export default {
       fontSize: {
         '2xs': ['10px', { lineHeight: '14px' }],
         '3xs': ['9px', { lineHeight: '12px' }],
-        micro: ['11px', { lineHeight: '15px' }],
+        // Named like the sizes around it: `cn` (tailwind-merge) takes an unknown name such as `text-micro` for a
+        // colour and drops it beside a real one, which left the text at 16px.
+        '1xs': ['11px', { lineHeight: '15px' }],
       },
       colors: {
         border: 'hsl(var(--border))',

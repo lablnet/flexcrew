@@ -96,7 +96,7 @@ export function DiagramPage({
           className={cn(
             'flex flex-col min-h-0 bg-surface-sidebar',
             layout.studioOpen
-              ? 'shrink-0 max-w-[55%]'
+              ? 'shrink-0 max-w-[min(55%,calc(100%_-_340px))]'
               : 'flex-1 min-w-0',
           )}
         >

@@ -12,6 +12,7 @@
  * - Text inside something that scrolls on the same axis: the user can reach it.
  * - Deliberate truncation: `text-overflow: ellipsis` (the full text belongs in a `title`), and
  *   `line-clamp` vertically.
+ * - `covered` for text the pointer passes through (`pointer-events: none`): a hit test cannot see it.
  * - Editors and terminals (Monaco, xterm); hidden, inert, transparent or aria-hidden elements, and
  *   the content of a closed <details>;
  *   labels only for screen readers (a 1-2px clipped box, `sr-only`); popovers, tooltips, menus,
@@ -90,7 +91,7 @@ export const TEXT_FIT_PROBE = `(() => {
     if (!problem && shows && (visible.right > innerWidth + SLACK || visible.left < -SLACK)) {
       problem = { kind: 'off screen', by: Math.round(Math.max(visible.right - innerWidth, -visible.left)) };
     }
-    if (!problem && shows) {
+    if (!problem && shows && style(el).pointerEvents !== 'none') {
       // Covered by another panel: the topmost element at the middle of the visible text is not this text's own.
       const x = (visible.left + visible.right) / 2;
       const y = (visible.top + visible.bottom) / 2;

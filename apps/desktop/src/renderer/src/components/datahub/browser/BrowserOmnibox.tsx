@@ -82,7 +82,7 @@ export function BrowserOmnibox({
           aria-activedescendant={showSuggestions && highlight >= 0 ? optionId(listboxId, highlight) : undefined}
           spellCheck={false}
           autoComplete="off"
-          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-white outline-none placeholder:text-subtle-dim disabled:cursor-not-allowed disabled:text-subtle-light"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.8125rem] text-white outline-none placeholder:text-subtle-dim disabled:cursor-not-allowed disabled:text-subtle-light"
           value={value}
           disabled={disabled}
           title={disabled ? 'The agent is using this page. Press Take control to browse yourself.' : undefined}
@@ -137,8 +137,8 @@ export function BrowserOmnibox({
                 )}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-subtle" />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-white">{item.title || item.url}</span>
-                <span className="max-w-[45%] shrink-0 truncate text-micro text-brand-lighter">
+                <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-white">{item.title || item.url}</span>
+                <span className="max-w-[45%] shrink-0 truncate text-1xs text-brand-lighter">
                   {item.url.replace(/^https?:\/\/(www\.)?/, '')}
                 </span>
               </button>

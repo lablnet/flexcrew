@@ -16,7 +16,7 @@ export function WorktreeToggle({ state, chat }: { state: WorktreeState | undefin
     <span className="relative flex items-center">
       <button type="button" role="switch" aria-checked={view.on} aria-label="Worktree" title={toggle.error ?? view.title}
         disabled={view.on || toggle.busy} onClick={() => void toggle.enable()}
-        className={`flex max-w-[190px] items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-micro font-semibold transition ${view.on ? 'cursor-default text-emerald-400' : 'cursor-pointer text-subtle hover:bg-white/[0.06] hover:text-white'} disabled:opacity-100`}>
+        className={`flex max-w-[190px] items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-1xs font-semibold transition ${view.on ? 'cursor-default text-emerald-400' : 'cursor-pointer text-subtle hover:bg-white/[0.06] hover:text-white'} disabled:opacity-100`}>
         <GitBranch className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{view.label}</span>
       </button>

@@ -6,7 +6,7 @@ export function SidebarPanel({ id, title, subtitle, action, children }: { id?: s
     <section id={id} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-3">
         <div className="min-w-0 flex-1">
-          <h3 className="m-0 truncate text-[13px] font-medium text-white">{title}</h3>
+          <h3 className="m-0 truncate text-[0.8125rem] font-medium text-white">{title}</h3>
           {subtitle && <p className="m-0 truncate text-2xs text-muted-foreground">{subtitle}</p>}
         </div>
         {action}
@@ -27,7 +27,7 @@ export function PanelAction({ label, title, onClick, icon }: { label: string; ti
 export function PanelEmpty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-3 py-8 text-center">
-      <p className="m-0 text-micro leading-relaxed text-muted-foreground">{children}</p>
+      <p className="m-0 text-1xs leading-relaxed text-muted-foreground">{children}</p>
       {action}
     </div>
   );

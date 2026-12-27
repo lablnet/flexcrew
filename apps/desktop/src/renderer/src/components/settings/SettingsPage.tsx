@@ -81,7 +81,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
   return (
     <div className="flex h-full min-h-0 bg-surface-sidebar" role="region" aria-label="Settings">
       {(
-        <nav aria-label="Settings sections" className="flex w-72 shrink-0 flex-col overflow-y-auto px-4 pb-4 pt-10">
+        <nav aria-label="Settings sections" className="flex w-[clamp(13.5rem,30vw,18rem)] shrink-0 flex-col overflow-y-auto px-[clamp(0.5rem,1.6vw,1rem)] pb-4 pt-10">
           <button type="button" onClick={leave} aria-label="Back to app" title="Back (Esc)"
             className="mb-4 flex w-fit cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-sm text-subtle transition hover:bg-white/[0.06] hover:text-white">
             <ArrowLeft className="h-4 w-4" />Back to app
@@ -101,7 +101,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
                     <button type="button" key={item.id} disabled={skillChecksBusy} aria-current={section === item.id ? 'page' : undefined}
                       onClick={() => selectSection(item.id)}
                       className={`flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-3 py-2 text-left text-sm transition ${section === item.id ? 'bg-white/[0.08] text-white' : 'bg-transparent text-subtle-light hover:bg-white/[0.05] hover:text-white'}`}>
-                      <item.icon className="h-4 w-4 shrink-0 text-subtle" />{item.name}
+                      <item.icon className="h-4 w-4 shrink-0 text-subtle" /><span title={item.name} className="min-w-0 truncate">{item.name}</span>
                     </button>
                   ))}
                 </div>
@@ -113,7 +113,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
       )}
 
       <main className={`my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-canvas`}>
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-12">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-[clamp(1rem,3.5vw,2rem)] pb-10 pt-[clamp(1.5rem,8vh,3rem)]">
           <div className="mx-auto w-full max-w-3xl">
             {skillChecksBusy && <p role="status" className="mb-4 text-sm text-brand-lightest">Updating the execution environment. Settings will be available when this finishes.</p>}
             {processing && <p className="mb-4 text-sm text-amber-300" role="status">A task is running. You can browse settings; changes are available when it finishes.</p>}

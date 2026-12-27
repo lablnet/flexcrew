@@ -171,7 +171,7 @@ open chat.
   Both fonts are bundled with the app under the SIL Open Font License, so they work offline. Code, diffs
   and the terminal keep the code font.
 - **Text size.** Compact, Default, Large and Larger (14 to 20 px root size). It is the same setting as
-  Appearance → Interface size.
+  Appearance → Interface size. Default (16 px) gets a little denser, down to 14 px, in a very small or zoomed-in window.
 - **Wider text spacing.** More space between letters, words and lines, in the spirit of WCAG 1.4.12.
   Code keeps its grid.
 - **Underline links**, so links are not shown by colour alone.

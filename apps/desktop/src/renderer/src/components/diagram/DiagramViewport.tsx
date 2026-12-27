@@ -106,7 +106,7 @@ export function DiagramViewport({
 
       {empty ? (
         <div
-          className="flex-1 overflow-auto min-h-0 flex items-center justify-center"
+          className="flex-1 overflow-auto min-h-0 flex"
           style={viewportBackgroundStyle(bgStyle, theme)}
         >
           <DiagramEmptyState

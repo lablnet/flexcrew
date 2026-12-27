@@ -27,7 +27,7 @@ function TaskRow({ task, stopping, stop }: { task: BackgroundTask; stopping: boo
       <div className="flex items-center gap-2">
         <StatusIcon status={task.status} />
         <div className="min-w-0 flex-1">
-          <p className="text-micro text-white m-0 truncate font-mono" title={task.command}>{task.command}</p>
+          <p className="text-1xs text-white m-0 truncate font-mono" title={task.command}>{task.command}</p>
           <p className="text-3xs text-muted-foreground m-0 capitalize">{task.status}{task.pid ? ` · PID ${task.pid}` : ''}</p>
         </div>
         <button type="button" aria-expanded={showOutput} aria-label={`${showOutput ? 'Hide' : 'Show'} output of ${task.command}`} onClick={() => setShowOutput(value => !value)}

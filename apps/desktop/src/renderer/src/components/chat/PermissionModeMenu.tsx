@@ -31,7 +31,7 @@ export function PermissionModeMenu({ askMode, setAskMode, showAskMenu, setShowAs
         aria-haspopup="menu"
         aria-expanded={showAskMenu}
         title={current.title}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition"
+        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-1xs font-semibold text-subtle hover:text-white cursor-pointer transition"
       >
         <CurrentIcon className={`h-3.5 w-3.5 ${ICON_CLASS[current.icon]}`} />
         <span>{current.label}</span>

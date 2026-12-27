@@ -40,7 +40,7 @@ export function ConnectorCatalogGrid({
             Connect popular apps, services, and cloud tools directly to your AI agent.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <div className="relative w-56 sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -68,7 +68,7 @@ export function ConnectorCatalogGrid({
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-1.5 pb-1">
         {categories.map(cat => (
           <button
             type="button"

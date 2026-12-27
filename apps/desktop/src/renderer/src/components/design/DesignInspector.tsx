@@ -17,7 +17,7 @@ function numField(label: string, value: number, onChange: (v: number) => void) {
         type="number"
         value={Math.round(value)}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-micro text-white outline-none focus:border-brand/50"
+        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-1xs text-white outline-none focus:border-brand/50"
       />
     </label>
   );
@@ -31,7 +31,7 @@ function textField(label: string, value: string, onChange: (v: string) => void) 
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-micro text-white outline-none focus:border-brand/50"
+        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-1xs text-white outline-none focus:border-brand/50"
       />
     </label>
   );

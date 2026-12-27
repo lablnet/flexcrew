@@ -47,7 +47,7 @@ export function SearchableSelect({ label, placeholder, value, options, disabled,
       <button type="button" role="combobox" aria-label={label} aria-expanded={expanded && !disabled} aria-controls={expanded ? listId : undefined} aria-haspopup="listbox"
         disabled={disabled} title={selected?.label ?? placeholder}
         onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); } }}
-        className={`flex min-w-0 items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-xs text-subtle transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50 ${label === 'Provider' ? 'max-w-[120px]' : 'max-w-[190px]'}`}>
+        className={`flex min-w-0 items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-xs text-subtle transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50 ${label === 'Provider' || label === 'Effort' ? 'max-w-[120px]' : 'max-w-[190px]'}`}>
         <span className="truncate">{selected?.label ?? placeholder}</span>{loading ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
       </button>
     </PopoverTrigger>

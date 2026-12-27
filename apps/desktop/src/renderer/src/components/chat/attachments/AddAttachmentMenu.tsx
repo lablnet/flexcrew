@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Camera, Paperclip, Folder, FolderOpen, Plus } from 'lucide-react';
+import { Camera, Check, Paperclip, Folder, FolderOpen, Plus, Telescope } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+import { RESEARCH_COPY } from '../../../lib/research.js';
 
 interface AddAttachmentMenuProps {
   open: boolean;
@@ -13,6 +14,8 @@ interface AddAttachmentMenuProps {
   showDirectory?: boolean;
   showSetWorkspace?: boolean;
   setWorkspaceLabel?: string;
+  /** The Research switch, for chats that can research; the item is hidden without it. */
+  research?: { on: boolean; onToggle: () => void };
   className?: string;
   buttonClassName?: string;
 }
@@ -27,6 +30,7 @@ export function AddAttachmentMenu({
   showDirectory = false,
   showSetWorkspace = false,
   setWorkspaceLabel = 'Set workspace directory',
+  research,
   className,
   buttonClassName,
 }: AddAttachmentMenuProps) {
@@ -114,6 +118,27 @@ export function AddAttachmentMenu({
             >
               <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
               <span>{setWorkspaceLabel}</span>
+            </button>
+          )}
+
+          {research && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={research.on}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onOpenChange(false);
+                research.onToggle();
+              }}
+              title={RESEARCH_COPY.menuHint}
+              className="flex items-center justify-between gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Telescope className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{RESEARCH_COPY.menuItem}</span>
+              </span>
+              {research.on && <Check className="h-3.5 w-3.5 shrink-0 text-brand-lighter" aria-hidden="true" />}
             </button>
           )}
 

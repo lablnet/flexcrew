@@ -9,8 +9,23 @@ import { getAgentTools, wrapAgentTool } from '../../agent/graph/builder.js';
 import type { AgentRuntime } from '../../types/agent_runtime.js';
 import { normalizeToolResult } from '../../utils/toolResult.js';
 import { withToolCancellation } from '../agent/interrupt.js';
+import { EXPLORE_ALLOWED } from '../../agent/roles.js';
 
-const RECURSIVE_TOOLS = new Set(['spawn_subagent', 'message_subagent', 'delegate_to_coding', 'delegate_to_cowork']);
+// Tools that start another FlexCrew agent. Through the bridge that agent would run without the
+// chat's workspace tools (a review run reported "none of the subagents had file tools"), so the
+// CLI does its own work instead.
+const RECURSIVE_TOOLS = new Set(['spawn_subagent', 'message_subagent', 'delegate_to_coding', 'delegate_to_cowork', 'delegate_to_agent']);
+/** Tools that only read, so a CLI may run several at once: the read-only specialist's own set. */
+export const PARALLEL_READ_TOOLS: ReadonlySet<string> = new Set(EXPLORE_ALLOWED);
+
+/**
+ * Whether a call may start while `running` calls are in progress: always when nothing runs, and
+ * otherwise only when it and every running call just read.
+ */
+export function mayRunAlongside(running: Iterable<{ readOnly: boolean }>, readOnly: boolean): boolean {
+  const calls = [...running];
+  return calls.length === 0 || (readOnly && calls.every(call => call.readOnly));
+}
 const WORKSPACE_FREE_CHAT_TOOLS = new Set(['web_search', 'read_url', 'system_info', 'ask_multiple_choice']);
 const MAX_REQUEST_BYTES = 1024 * 1024;
 
@@ -50,7 +65,11 @@ export async function openTurnToolServer(agent: AgentRuntime, onCancel: () => vo
   const mcp = new Server({ name: 'flexcrew', version: '1.0.0' }, { capabilities: { tools: {} } });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: randomUUID, enableJsonResponse: true });
   const failure = (text: string) => ({ isError: true, content: [{ type: 'text' as const, text }] });
-  let active: Promise<unknown> | undefined;
+  // Calls in progress. Tools that only read may run together (the CLI asks for several at once);
+  // anything that writes, runs a command or asks the user runs alone.
+  const active = new Set<{ promise: Promise<unknown>; readOnly: boolean }>();
+  const busyListeners = new Set<(busy: boolean) => void>();
+  const announce = () => { for (const listener of busyListeners) listener(active.size > 0); };
   let calls = 0;
   const maxCalls = agent.agentMode === 'datahub' ? Math.max(agent.config.maxTurns ?? DEFAULT_MAX_TURNS, 50) : agent.config.maxTurns ?? DEFAULT_MAX_TURNS;
   mcp.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...entries.values()].map(entry => entry.definition) }));
@@ -58,22 +77,28 @@ export async function openTurnToolServer(agent: AgentRuntime, onCancel: () => vo
     const entry = entries.get(params.name);
     if (!entry) return failure('Tool is unavailable in this FlexCrew mode.');
     if (controller.signal.aborted || extra.signal.aborted) return failure('Turn ended.');
-    if (active) return failure('Call one FlexCrew tool at a time.');
+    const readOnly = PARALLEL_READ_TOOLS.has(params.name);
+    if (!mayRunAlongside(active, readOnly)) {
+      return failure('Only tools that read can run at the same time. Wait for the running FlexCrew tool to finish, then call this one.');
+    }
     if (calls >= maxCalls) return failure('This turn reached its FlexCrew tool call limit.');
     calls++;
     const signal = AbortSignal.any([controller.signal, extra.signal]);
     const cancel = () => onCancel();
     signal.addEventListener('abort', cancel, { once: true });
+    const call = { promise: withToolCancellation(signal, () => entry.tool.invoke(params.arguments ?? {}, { signal })), readOnly };
+    active.add(call);
+    announce();
     try {
-      active = withToolCancellation(signal, () => entry.tool.invoke(params.arguments ?? {}, { signal }));
-      const result = await active;
+      const result = await call.promise;
       signal.throwIfAborted();
       return { content: resultContent(result) };
     } catch (error) {
       return failure(signal.aborted ? 'Tool call interrupted.' : error instanceof Error ? error.message : 'Tool call failed.');
     } finally {
       signal.removeEventListener('abort', cancel);
-      active = undefined;
+      active.delete(call);
+      announce();
     }
   });
 
@@ -123,11 +148,18 @@ export async function openTurnToolServer(agent: AgentRuntime, onCancel: () => vo
 
   return {
     url: 'http://' + host + path,
+    /** Tells `listener` whether a FlexCrew tool is running, so the CLI's idle timer can pause. */
+    watchBusy(listener: (busy: boolean) => void): () => void {
+      busyListeners.add(listener);
+      listener(active.size > 0);
+      return () => { busyListeners.delete(listener); };
+    },
     async close() {
       controller.abort();
+      busyListeners.clear();
       const closed = new Promise<void>(resolve => http.close(() => resolve()));
       http.closeAllConnections();
-      await Promise.allSettled([mcp.close(), closed, active]);
+      await Promise.allSettled([mcp.close(), closed, ...[...active].map(call => call.promise)]);
     },
   };
 }

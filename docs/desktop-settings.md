@@ -29,6 +29,8 @@ Session keys are lost when the app exits. Saved keys are never returned to the r
 Encrypted credentials are machine/user dependent; copying the files to another machine
 does not constitute a portable credentials backup.
 
+If `credentials.enc` cannot be unlocked, usually because another installation of FlexCrew wrote it, no key can be saved, since every save reads the file first. Models & providers then shows **FlexCrew can’t unlock the keys saved on this computer** with a **Start fresh** button. It renames the file to `credentials.enc.bak-<time>` (it is never deleted) and lets keys be saved again. Every key, token and password in the old file has to be entered again. The rename is refused while a chat or schedule is running (`CredentialStore.locked` / `startFresh`, IPC `settings:start-fresh-credentials`).
+
 Files are replaced atomically with private permissions. Provider saves check a revision;
 stale changes must be reloaded. The desktop never loads `.env` files or imports environment credentials, models, or
 preferences. Configure everything in Settings. The CLI retains its separate environment
@@ -51,6 +53,12 @@ model. IDs missing from the discovered list are labelled unverified. Forgetting 
 key removes the local credential after explicit saving, not the provider account's API key.
 Replacement keys can be saved directly without first forgetting the previous key.
 
+The Anthropic card's **Workspace ID** is needed only for a key made for a whole organization. Such a key gets a 400 asking for the `anthropic-workspace-id` header on every request until the ID is entered. A key made inside a workspace leaves it empty.
+
+Saving the Anthropic, OpenAI or Gemini card with a new key (or, for Anthropic, a changed Workspace ID) first asks the provider for its model list, the same free request **Refresh models** makes, and sends the Workspace ID with it. A key the provider refuses, an organization key without a workspace and a workspace ID the provider does not recognise are not saved, and the card says which it was. When the provider cannot be reached the key is saved as before, so being offline never blocks Settings (`checkCredentials` in `settingsService.ts`, `KeyRefusedError` in `providerDiscovery.ts`).
+
+When a turn fails because of the provider, the chat shows one plain sentence instead of the provider's raw reply. This covers a refused key, a key that needs a workspace, no credits, a model the key cannot use, rate limits, overload, and saved keys that cannot be unlocked. When the fix is in Settings, the error card has an **Open settings** button. The rules live in core `services/llm/providerErrors.ts` (`describeProviderError`, `turnErrorMessage`, `errorOpensModelSettings`) and read only the status, the error type and a few known markers. The provider's own text is never shown. They apply to every mode, Side Chat, chats beside the open one and in their own window, and schedule runs. Unknown errors keep their own message. The hint added when a model cannot be created is host-specific (`setModelSetupHint`): the CLI names the environment variables, and the desktop points to Settings.
+
 Gemini errors use allowlisted structured reason codes to explain invalid keys, API/service
 restrictions, and project prerequisites without logging raw provider messages or secrets.
 
@@ -63,6 +71,13 @@ The composer offers separate searchable provider and model dropdowns. Choosing a
 applies its saved default (or first enabled model), then opens that provider's model list.
 Search matches display names and model IDs. Arrow keys, Enter and Escape are supported;
 disabled models are excluded and both controls are disabled during an active turn.
+
+**Effort.** When the chosen model supports it, an effort menu sits next to the model picker in the composer: Default, Low, Medium, High, Extra high and Max. It saves the **Effort** preference in Settings → Agent & generation, so, like the model, it applies to every chat and mode. It is sent as each provider's own control (core `services/llm/effort.ts`):
+- Claude models from 4.5 on get `output_config.effort`, with adaptive thinking turned on for Opus 4.6 to 4.8 and Sonnet 4.6, which do not think by default.
+- OpenAI reasoning models (o-series, GPT-5 family) get `reasoning.effort` (Low to High).
+- Claude Code gets `--effort`.
+
+A level a model lacks is sent as the nearest lower one (Max on GPT-5 is High). Models without a control (Gemini, Ollama, OpenAI-compatible servers, other CLIs, older Claude models) hide the menu. Effort no longer changes the temperature. `/effort <level>` changes it for the open chat until settings change.
 
 Assistant replies show their captured model ID beside FlexCrew, including during streaming.
 The provider-qualified ID is available on hover. Model provenance is stored in assistant
@@ -106,6 +121,14 @@ The desktop settings service scans standard paths across macOS, Windows, and Lin
 ### Ephemeral Turn-Level MCP Tool Bridge
 For CLI agents supporting tools (such as Claude Code and Codex), FlexCrew spins up a lightweight ephemeral loopback MCP server (`TurnServer`) scoped strictly per turn. This exposes FlexCrew's active workspace tools (file read/write/edit, text search, diffs, terminal execution) to the local CLI subprocess, with process-tree cleanup and session deadlines ensuring clean termination on stop or timeout.
 
+How a CLI turn behaves:
+- **No fixed time limit.** A turn stops only when the CLI has been quiet for five minutes, with no output and no tool call. A running FlexCrew tool (a long test run) does not count as quiet. The turn also stops after an hour of work, and time spent answering an approval does not count (`localAgents/deadline.ts`). The error says what happened, and "continue" picks the work up again.
+- **Notes stay where they were written.** What the CLI writes between its tool calls streams live and is kept in the conversation as a short note before the steps that followed. The reply is only the CLI's final answer, so the notes are not repeated at its top. The runner sends one `answer` at the end, and `LocalAgentModel` makes only that the saved reply.
+- **Reads run in parallel.** The CLI may run several tools that only read at the same time (the read-only specialist's set, `EXPLORE_ALLOWED`). Anything that writes, runs a command or asks you still runs alone.
+- **No hidden helpers.** Tools that start another FlexCrew agent (`spawn_subagent`, `delegate_to_*`) are not offered through the bridge, because that agent would have no workspace tools there.
+- **Other chats stay usable.** A chat whose CLI turn is running keeps working in the background when you open another chat, like any other chat. Changing that chat's own folder or mode still waits for the turn.
+- **Windows.** Shell commands are refused while protected skill folders exist, because Windows has no sandbox adapter yet (`execution/protectedCommand.ts`). This applies to every model, not only CLIs, and is a known open item.
+
 ## Preferences
 
 General, Agent & generation, Permissions & workspace, Browser & network, and Advanced
@@ -117,16 +140,54 @@ proxy profiles, choose one active proxy, or select No proxy while retaining the 
 Passwords are encrypted and existing single-proxy settings are retained as an Existing proxy
 profile. Proxies apply only to DataHub’s built-in browser; Connected Chrome uses Chrome’s
 own proxy settings. Close and reopen the built-in browser after saving proxy changes.
+The Browser engine card picks where the agent's browser commands run: the Embedded Browser or
+Connected Chrome. The chosen one has a solid border, a check mark and "Selected", and it
+applies from the next command. Every result the agent gets names the browser that ran it, so
+it can tell you truthfully; while the DataHub pane does not show the chat, commands run in the
+built-in browser out of view whatever is chosen. Page snapshots in both browsers list the
+page's h1 to h3 headings in order.
 
 General controls are exercised by `test:general-settings` against actual Electron startup
 and model turns using an isolated local API fixture. Start in applies on the next launch.
 Streaming controls incremental renderer events while complete answers still appear when
 disabled. Token usage visibility updates after saving across chat headers. History-off
 stops both transcript and graph-checkpoint writes, retaining the current conversation in
-memory. Re-enabling history applies to a new chat and never saves earlier private turns
+memory. The checkpoint store is shared by every chat of a project, so this is decided per chat
+(`FileCheckpointSaver.keepInMemory`): other chats saving never write a history-off or incognito
+chat to disk, and a chat that turns history off keeps the checkpoints it had saved before. Re-enabling history applies to a new chat and never saves earlier private turns
 retroactively. Existing saved chats are not deleted. Detailed diagnostics writes bounded,
 opt-in model timing/outcome metadata to `runtime-diagnostics.jsonl` in the project's global
 store, excluding prompts, answers, credentials, tool arguments, and raw errors.
+
+## Accessibility
+
+Settings → Accessibility collects the choices that make FlexCrew easier to read and use. They apply at
+once, are saved on this device (`flexcrew.accessibility.v1` in the window's local storage) and need no
+open chat.
+
+- **Font.** Default (the system font), Atkinson Hyperlegible Next (made for low vision) or OpenDyslexic.
+  Both fonts are bundled with the app under the SIL Open Font License, so they work offline. Code, diffs
+  and the terminal keep the code font.
+- **Text size.** Compact, Default, Large and Larger (14 to 20 px root size). It is the same setting as
+  Appearance → Interface size.
+- **Wider text spacing.** More space between letters, words and lines, in the spirit of WCAG 1.4.12.
+  Code keeps its grid.
+- **Underline links**, so links are not shown by colour alone.
+- **Reduce motion.** Match system, On or Off. On stops animations, transitions and smooth scrolling;
+  Off keeps them even when the system asks for less motion.
+- **Increase contrast.** Match system (`prefers-contrast: more`), On or Off. Secondary text moves
+  halfway to the text colour, which reaches 7:1 on every built-in theme, and borders reach 3:1. It works
+  with custom themes too.
+- **Always show the focus outline.** A thicker outline also after a click, not only for the keyboard.
+- **Announce replies** (on by default). A screen reader hears when a reply in the open chat finishes,
+  or when FlexCrew needs an approval or an answer. Opening another chat announces nothing.
+
+The rules are pure in `lib/accessibility/accessibilityPrefs.ts` and `turnAnnouncements.ts`;
+`accessibilityController.ts` applies them to `<html>` as attributes that the shared styles act on, and
+passes contrast to the theme (`themeController.setMoreContrast`, `deriveThemeVariables(seed, { moreContrast })`).
+Script-driven scrolling uses `smoothScroll()` so it follows Reduce motion. The real-app group
+`accessibility` checks every choice in the built app, that text still fits with the largest combination,
+and the announcement.
 
 ## Market data
 

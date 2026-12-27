@@ -1,6 +1,7 @@
 import type { AgentMode, AgentRole, ExecutionTier, PermissionMode } from './agent.js';
 
-export type EffortLevel = 'low' | 'medium' | 'high';
+/** How much effort a model puts into an answer; see services/llm/effort.ts for what each provider gets. */
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type ContextWindowSource = 'provider' | 'model-default' | 'fallback' | 'override';
 
 export interface ContextUsage {
@@ -26,6 +27,13 @@ export interface AgentConfig {
   showTokenUsage: boolean;
   sessionName?: string;
   persistHistory: boolean;
+  /**
+   * An incognito chat (see `services/session/incognito.ts`): nothing of it is saved (`persistHistory` is
+   * false), it has no memory, and it cannot pass its words to another chat. Set only by the host.
+   */
+  incognito?: boolean;
+  /** Research is on for this chat: each turn gets research instructions (`services/research/researchMode.ts`). Set by the host. */
+  research?: boolean;
   headless: boolean;
   theme: string;
   mcpConfigPath?: string;

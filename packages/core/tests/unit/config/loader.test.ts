@@ -62,11 +62,16 @@ describe('ConfigManager.loadFromEnv', () => {
     expect(config.contextWindow).toBe(200_000);
   });
 
-  it('maps effort to temperature when set', () => {
-    vi.stubEnv('FLEXCREW_EFFORT', 'high');
+  it('reads effort as its own setting, separate from temperature', () => {
+    vi.stubEnv('FLEXCREW_EFFORT', 'XHigh');
     const config = ConfigManager.loadFromEnv(tmpDir);
-    expect(config.effort).toBe('high');
-    expect(config.temperature).toBe(0.6);
+    expect(config.effort).toBe('xhigh');
+    expect(config.temperature).toBe(0.2);
+  });
+
+  it('ignores an effort level that does not exist', () => {
+    vi.stubEnv('FLEXCREW_EFFORT', 'turbo');
+    expect(ConfigManager.loadFromEnv(tmpDir).effort).toBeUndefined();
   });
 
   it('parses boolean and list env vars', () => {

@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { BaseMessage, SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { estimateTokens } from '../utils/tokens.js';
+import { extractTextContent } from '../utils/messageContent.js';
 import { AttachedFile, ContextUsage } from '../types/core.js';
 import { buildContextBreakdown, type ContextBreakdown, type ContextCategoryTokens } from './breakdown.js';
 
@@ -271,7 +272,7 @@ export class ContextManager {
   private buildFallbackSummary(messages: BaseMessage[]): string {
     const humanTurns = messages
       .filter(m => m.getType() === 'human')
-      .map(m => String(m.content))
+      .map(m => extractTextContent(m.content))
       .slice(0, 3);
     return 'Key user requests: ' + humanTurns.map(t => t.slice(0, 120)).join('; ');
   }

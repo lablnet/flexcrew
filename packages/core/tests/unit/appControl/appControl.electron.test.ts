@@ -38,7 +38,8 @@ const ref = (snapshot: string, line: RegExp): string => {
   return match[1];
 };
 
-describe.skipIf(!electron || !hasDisplay)('app_control with a real Electron app', () => {
+// Launches go through protectedCommand, which has no Windows adapter yet and refuses every command there (an open decision).
+describe.skipIf(!electron || !hasDisplay || process.platform === 'win32')('app_control with a real Electron app', () => {
   let root: string;
   let home: string;
   const previousHome = process.env.FLEXCREW_HOME;

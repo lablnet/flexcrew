@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { AgentMemoryStore, ChatMemory, MEMORY_LIMITS, looksLikeSecret, memoryIndexNote, memoryProjectRoot, validateMemory } from '../../../src/services/memory/agentMemory.js';
 import { chatMemoryOf, hasAgentMemory } from '../../../src/services/memory/chatMemoryAccess.js';
+import { linkOrSkip } from '../support/links.js';
 
 let dir: string;
 let clock = 0;
@@ -88,16 +89,16 @@ describe('AgentMemoryStore', () => {
     const refused = memory.save(note('one-more'));
     expect(refused.ok).toBe(false);
     expect(memory.save(note('n0', { content: 'changed' })).ok).toBe(true);
-  });
+  }, 60_000); // 100 saves each read every note: slow where a virus scanner checks every file (Windows).
 
-  it('writes private files, skips links and damaged files, and never leaves its folder', () => {
+  it('writes private files, skips links and damaged files, and never leaves its folder', (context) => {
     const memory = store();
     memory.save(note('real'));
     if (process.platform !== 'win32') expect(fs.statSync(path.join(dir, 'real.md')).mode & 0o077).toBe(0);
     fs.writeFileSync(path.join(dir, 'broken.md'), 'no front matter');
     const outside = path.join(path.dirname(dir), 'outside.md');
     fs.writeFileSync(outside, '---\ndescription: "x"\ntype: user\n---\nstolen');
-    fs.symlinkSync(outside, path.join(dir, 'linked.md'));
+    linkOrSkip(context, outside, path.join(dir, 'linked.md'));
     expect(memory.list().map((entry) => entry.name)).toEqual(['real']);
     expect(memory.remove('../outside')).toBe(false);
     expect(fs.existsSync(outside)).toBe(true);
@@ -190,6 +191,8 @@ describe('which agents have a memory', () => {
     expect(hasAgentMemory(agent({ role: 'chat', agentMode: 'chat' }))).toBe(true);
     expect(hasAgentMemory(agent({ role: 'coding', config: { isSubagent: true } }))).toBe(false);
     expect(hasAgentMemory(agent({ role: 'coding', config: { agentMemory: false } }))).toBe(false);
+    // An incognito chat neither reads nor writes notes.
+    expect(hasAgentMemory(agent({ role: 'coding', config: { incognito: true } }))).toBe(false);
     for (const role of ['finance', 'datahub', 'design', 'diagram', 'explore']) expect(hasAgentMemory(agent({ role, agentMode: role }))).toBe(false);
   });
 

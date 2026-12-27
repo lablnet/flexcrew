@@ -18,7 +18,7 @@ export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): s
   const blocks = [welcome + '\n'];
   for (const m of agent.context.state.messages) {
     if (m.getType() === 'human') {
-      blocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
+      blocks.push(applyThemeMarkup(`[primary]›[/primary] ${extractTextMessageContent(m.content).trim()}`, config.theme));
     } else if (m.getType() === 'ai') {
       const text = extractTextMessageContent(m.content).trim();
       if (text) blocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));

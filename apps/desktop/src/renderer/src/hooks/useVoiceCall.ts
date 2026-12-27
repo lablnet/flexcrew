@@ -10,6 +10,7 @@ import {
   type VoiceTranscriptEntry,
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import { callSetupProblem } from '@flexcrew/core/services/voice/readiness.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
@@ -250,6 +251,13 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
         if (!isCurrent()) return;
         const res = caps.defaultCallResolution;
         setResolution(res);
+        // Say why before the microphone opens, never after the user has spoken into nothing.
+        const problem = callSetupProblem(caps);
+        if (problem) {
+          releaseEngine();
+          dispatch({ type: 'ERROR', message: problem.message });
+          return;
+        }
 
         const deviceId = latest.current.preferredInputDeviceId;
         const mic = await navigator.mediaDevices.getUserMedia({

@@ -23,7 +23,7 @@ export function AccessibilitySettings() {
           <ChoiceCards name="Font" value={prefs.readingFont} onChange={readingFont => update({ readingFont })}
             options={READING_FONT_OPTIONS.map(o => ({ value: o.id, label: o.label, description: o.hint }))} />
         </SettingsRow>
-        <SettingsRow label="Text size" description="Scales text and spacing across the app. Also in Appearance.">
+        <SettingsRow label="Text size" description="Scales text and spacing across the app. Default gets a little denser in a small window. Also in Appearance.">
           <SegmentedControl label="Text size" value={display.prefs.interfaceSize} onChange={interfaceSize => display.update({ interfaceSize })} options={INTERFACE_SIZE_OPTIONS} />
         </SettingsRow>
         <SettingsRow label="Wider text spacing" description="More room between letters, words and lines.">

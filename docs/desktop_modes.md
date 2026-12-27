@@ -127,6 +127,21 @@ Approvals and the agent's questions show inside the conversation that asked, lik
 
 Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
 
+- **The icon rail shrinks in a short window.** Its buttons and the space between them get smaller together
+  (`RailButton`), so Settings at the bottom stays in view at the smallest window and when the app is zoomed in.
+- **The default text size follows the room there is.** Everything is sized in `rem`, so the root size sets how dense
+  the app is. With Interface size on Default it is 16px at 900×600 and above, and goes down to 14px as the page gets
+  fewer CSS pixels, which happens when the app is zoomed in (⌘+). It changes gradually, so zooming in still makes
+  things larger, and ⌘0 returns to 100%. A size the user picked is never changed, and windows that are small by
+  design (a chat in its own window, a popped-out pane) keep the normal size (`lib/displayPrefs.ts`).
+- **Pages of two panes give up the chat list first.** Design, Diagram and DataHub need 660px (`SPLIT_PAGE_MIN_WIDTH`).
+  Without that, the list closes and its rail toggle opens it over the page (`useChatListDrawer`); choosing a chat,
+  a click on the page or Escape closes it again.
+- **The composer answers to its own width.** Its controls take one or two rows (`.composer` in `index.css`); in a
+  narrow one the model gets its own line, so its name stays readable and Send stays beside the other buttons. A
+  very narrow Design chat can still need a third.
+- **Centred start screens use `m-auto`, not `items-center`.** When such a block is taller than its pane, `items-center`
+  pushes its top out of reach.
 - **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
   `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
   the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and
@@ -145,6 +160,10 @@ Text must fit where it is drawn, in every panel and at every window size the app
   aria-labels. Window-width breakpoints are not enough, because a docked pane makes the chat narrow in a wide
   window. Rows of controls (the composer's folder, branch and mode, pane headers) wrap rather than run off the
   edge, and the file editor keeps at least 160px of height whatever its header does.
+- **The smallest sizes have their own check.** The `small-window` group visits every mode, page and Settings section
+  at 900×600 and zoomed in to 158%, and also checks that the composer is centred and the title is not cut.
+  `FLEXCREW_TEST_WINDOW=zoomed` or `smallest` runs one size, so both can run at the same time, and
+  `FLEXCREW_TEST_OUT=<folder>` tests a build other than `out/`.
 - **How it is checked.** `apps/desktop/scripts/lib/textFitProbe.mjs` finds text that spills past its box, is cut
   off by any box that clips it without an ellipsis, runs off the window, or sits under another panel. Scrolling
   areas (per axis), deliberate truncation, editors, terminals, hidden, inert and screen-reader-only text, closed

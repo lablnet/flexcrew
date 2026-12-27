@@ -1,4 +1,5 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
+import { AGENT_OVERLAY_URL } from './browser/agentOverlayPage.js';
 import { REGION_OVERLAY_URL } from './capture/regionOverlayPage.js';
 
 /**
@@ -8,8 +9,9 @@ import { REGION_OVERLAY_URL } from './capture/regionOverlayPage.js';
  * - `capture`: the screenshot region overlay; may only report the dragged rectangle or a cancel.
  * - `chat-window`: a window that shows one chat; may only read, write to and stop the chat it is
  *   bound to (the host decides which chat from the window, never from a name the page sends).
+ * - `agent-overlay`: the layer above a browser page; may only ask for control of the page below it.
  */
-export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window';
+export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window' | 'agent-overlay';
 
 /**
  * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
@@ -30,6 +32,9 @@ export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
 
 /** Exactly the channels `preload/capture.ts` invokes. Keep the two in sync. */
 export const CAPTURE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['capture:region-done', 'capture:region-cancel']);
+
+/** Exactly the channels `preload/agentOverlay.ts` invokes. Keep the two in sync. */
+export const AGENT_OVERLAY_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['agent-overlay:take-control']);
 
 /** Exactly the channels `preload/chatWindow.ts` invokes. Keep the two in sync. */
 export const CHAT_WINDOW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
@@ -68,14 +73,14 @@ export function isTrustedFlexCrewContents(contents: WebContents | null | undefin
 
 /**
  * Whether a frame's address is one of our bundled pages (`file:`) or the development server's origin.
- * The screenshot overlay is the one window whose page is built in memory: in the `capture` scope a `data:`
- * page is ours too, since that window loads only its own page and refuses every navigation and new window.
+ * The screenshot overlay and the browser's agent overlay have pages built in memory: in their scopes a `data:`
+ * page is ours too, since each loads only its own page and refuses every navigation and new window.
  */
 export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string, scope?: TrustScope | null): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
-    if (scope === 'capture' && parsed.protocol === 'data:') return true;
+    if ((scope === 'capture' || scope === 'agent-overlay') && parsed.protocol === 'data:') return true;
     return parsed.protocol === 'file:' || (!!devOrigin && parsed.origin === new URL(devOrigin).origin);
   } catch {
     return false;
@@ -87,6 +92,7 @@ export function isChannelAllowedForScope(scope: TrustScope | null, channel: stri
   if (scope === 'application') return true;
   if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
   if (scope === 'capture') return !!channel && CAPTURE_ALLOWED_CHANNELS.has(channel);
+  if (scope === 'agent-overlay') return !!channel && AGENT_OVERLAY_ALLOWED_CHANNELS.has(channel);
   if (scope === 'chat-window') return !!channel && CHAT_WINDOW_ALLOWED_CHANNELS.has(channel);
   return false;
 }
@@ -101,9 +107,11 @@ export function assertApplicationSender(event: IpcMainInvokeEvent, channel?: str
     throw new Error('IPC is available only to the application main frame.');
   }
   // The frame must still show one of our pages: a window that was navigated away is not trusted any more.
-  // The screenshot overlay is one fixed in-memory page, not a bundled file: it is trusted only while it still shows exactly that page.
+  // The screenshot overlay and the layer above the agent's browser page are each one fixed in-memory page, not a bundled file: each is trusted only while it still shows exactly its own page.
   const address = event.senderFrame?.url;
-  const addressTrusted = scope === 'capture' ? address === REGION_OVERLAY_URL : isFrameUrlTrusted(address, process.env.ELECTRON_RENDERER_URL);
+  const addressTrusted = scope === 'capture' ? address === REGION_OVERLAY_URL
+    : scope === 'agent-overlay' ? address === AGENT_OVERLAY_URL
+      : isFrameUrlTrusted(address, process.env.ELECTRON_RENDERER_URL);
   if (!addressTrusted) {
     throw new Error('IPC is available only to the application pages.');
   }

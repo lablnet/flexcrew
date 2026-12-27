@@ -119,22 +119,22 @@ export function FinanceProposalCard({
         </div>
 
         {status === 'applied' && (
-          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-micro font-medium text-emerald-300 ring-1 ring-emerald-500/20">
+          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-1xs font-medium text-emerald-300 ring-1 ring-emerald-500/20">
             <Check size={12} /> Applied to Draft
           </span>
         )}
         {status === 'saved' && (
-          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-micro font-medium text-emerald-300 ring-1 ring-emerald-500/20">
+          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-1xs font-medium text-emerald-300 ring-1 ring-emerald-500/20">
             <Save size={12} /> Saved
           </span>
         )}
         {status === 'stale' && (
-          <span className="flex items-center gap-1 rounded-full bg-amber-400/10 px-2.5 py-1 text-micro font-medium text-amber-300 ring-1 ring-amber-400/20">
+          <span className="flex items-center gap-1 rounded-full bg-amber-400/10 px-2.5 py-1 text-1xs font-medium text-amber-300 ring-1 ring-amber-400/20">
             <Clock size={12} /> Outdated
           </span>
         )}
         {status === 'rejected' && (
-          <span className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-micro font-medium text-subtle ring-1 ring-white/10">
+          <span className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-1xs font-medium text-subtle ring-1 ring-white/10">
             <X size={12} /> Rejected
           </span>
         )}
@@ -220,13 +220,13 @@ export function FinanceProposalCard({
       )}
 
       {status === 'applied' && (
-        <p className="m-0 mt-2 text-micro text-subtle border-t border-white/[0.04] pt-2">
+        <p className="m-0 mt-2 text-1xs text-subtle border-t border-white/[0.04] pt-2">
           Applied to workspace draft. Click <strong>"Save workspace"</strong> in the top header to save this revision. Discarding the draft undoes it.
         </p>
       )}
 
       {status === 'stale' && (
-        <p className="m-0 mt-2 text-micro text-subtle border-t border-white/[0.04] pt-2">
+        <p className="m-0 mt-2 text-1xs text-subtle border-t border-white/[0.04] pt-2">
           This proposal was made for a different workspace or an older saved revision. Ask Finance again for an up-to-date proposal.
         </p>
       )}

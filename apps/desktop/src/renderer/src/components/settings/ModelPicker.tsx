@@ -21,20 +21,20 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
   } = useModelPicker(model, disabled);
   const effort = useEffortPicker(`${providerId}:${modelId}`);
 
-  // Provider, model and effort wrap inside the pill when the chat is narrow (Side Chat or the dock open), never past its edge.
-  return <div className="relative flex min-w-0 max-w-full flex-wrap items-center rounded-xl bg-white/[0.04] px-0.5">
+  // Provider, model and effort stay on one line; when the chat is narrow their names are cut with an ellipsis (each has a tooltip).
+  return <div className="relative flex w-fit min-w-0 max-w-full items-center rounded-xl bg-white/[0.04] px-0.5">
     <SearchableSelect label="Provider" placeholder={settings?.providers.length ? 'Choose provider' : 'Set up provider'} value={providerId}
       disabled={blocked || !groups.length} loading={busy}
       options={groups.map(item => ({ value: item.id, label: allProviderCatalog.find(p => p.id === item.id)!.name,
         description: `${item.models.length} enabled model${item.models.length === 1 ? '' : 's'}`, disabled: !item.models.length }))}
       onSelect={value => void selectProvider(value)} />
-    <span aria-hidden="true" className="text-subtle-dim">/</span>
+    <span aria-hidden="true" className="shrink-0 text-subtle-dim">/</span>
     <SearchableSelect label="Model" placeholder="Choose model" value={modelId} disabled={blocked || !group?.models.length}
       open={modelOpen} onOpenChange={setModelOpen}
       options={group?.models.map(item => ({ value: item.id, label: item.name, description: item.id === item.name ? undefined : item.id })) ?? []}
       onSelect={value => void switchModel(providerId, value)} />
     {effort.menu && <>
-      <span aria-hidden="true" className="text-subtle-dim">/</span>
+      <span aria-hidden="true" className="shrink-0 text-subtle-dim">/</span>
       <SearchableSelect label="Effort" placeholder="Effort" value={effort.menu.value} disabled={blocked || effort.busy} loading={effort.busy}
         options={effort.menu.options} onSelect={value => void effort.choose(value)} />
     </>}

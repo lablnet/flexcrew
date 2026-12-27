@@ -46,6 +46,8 @@ export interface MainContentView {
 /** What the window has room for, and what covers the page. */
 export interface MainContentLayout {
   browserCovered?: boolean;
+  /** Opens the panel beside the chat; set while that panel is closed. */
+  onOpenPanel?: () => void;
 }
 
 /** The open chat: its transcript, the turn in progress and sending. */
@@ -312,6 +314,7 @@ export function MainContent({ state, view, layout, chat, workspace, cowork, sche
           subagents={state.subagents}
           deliverables={state.deliverables}
           remote={state.remote}
+          onOpenPanel={layout.onOpenPanel}
           permissionMode={chat.permissionMode ?? state.permissionMode}
           worktree={state.worktree}
           onSetPermissionMode={chat.onSetPermissionMode}

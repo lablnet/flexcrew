@@ -50,7 +50,7 @@ function ProviderForm({ snapshot, onSaved, onDirty, onboarding, disabled, provid
         <p className="mt-1 text-xs">{ollama.instructions}</p><p className="mt-2 break-all text-xs text-muted-foreground">{ollama.endpoint} {ollama.diagnostic && `· ${ollama.diagnostic}`}</p>
         {ollama.state === 'not-found' && <Button variant="outline" className="mt-3" onClick={() => void openOllamaDownloadGuide()}>Installation instructions</Button>}
       </div>}
-      <div className="flex items-center gap-3"><Button variant="outline" onClick={() => void loadModels()}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Checking…' : provider === 'ollama' ? 'Retry detection' : 'Test connection & refresh models'}</Button>
+      <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => void loadModels()}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Checking…' : provider === 'ollama' ? 'Retry detection' : 'Test connection & refresh models'}</Button>
         {discovery && <span className="text-xs text-muted-foreground">{discovery.models.length} models · {discovery.cached ? 'cached' : 'updated'} {new Date(discovery.fetchedAt).toLocaleTimeString()}</span>}</div>
       <ModelList models={modelOptions} enabled={enabled} defaultModel={model} disabled={busy || disabled}
         discoveredIds={discovery?.models.map(item => item.id)}
@@ -106,7 +106,7 @@ export const ProviderSettings = forwardRef<ProviderSettingsHandle, Props>(functi
     <div><h2 className="text-xl font-semibold text-white">{onboarding ? 'Or add an API provider' : 'Models & providers'}</h2>
       <p className="mt-2 text-sm text-muted-foreground">Connect as many providers as you like. Switch between them freely — your keys and model selections stay here until you save.</p></div>
     <LockedKeysNotice snapshot={snapshot} disabled={disabled || saving} onSaved={onSaved} />
-    <div className="grid grid-cols-3 gap-3">{[
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">{[
       { label: 'Saved providers', value: snapshot.providers.length, icon: KeyRound },
       { label: 'Enabled models', value: snapshot.providers.reduce((n,p) => n + (p.enabledModels?.length ?? 1), 0), icon: Cpu },
       { label: 'Credential storage', value: snapshot.secureStorage ? 'Protected' : 'Session only', icon: ShieldCheck },

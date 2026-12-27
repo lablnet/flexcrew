@@ -12,7 +12,7 @@ import { ChatListHeader } from './ChatListHeader.js';
 import { LinkPullRequestDialog } from './LinkPullRequestDialog.js';
 import { OrganizeChatDialog } from './OrganizeChatDialog.js';
 import type { AgentTab } from '../../lib/navigation.js';
-import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
+import { CHAT_LIST_WIDTH_CSS } from '../../lib/layout/sidePanels.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
@@ -21,6 +21,8 @@ interface SessionSidebarProps {
   activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
   /** Which chats are working, waiting or finished in the background (dots on their rows). */
   activity?: SessionActivity;
+  /** Drawn over the page (no room beside it) instead of beside it. */
+  overPage?: boolean;
   /** The agent is working, so the open chat can't be deleted. */
   deleteBlocked?: boolean;
   onTabChange: (tab: AgentTab) => void;
@@ -50,7 +52,7 @@ const toMenuItems = (items: ProjectMenuItem[]): ContextMenuItem[] => items.map((
  * list or date groups, forks under the chat they came from), an archive, search across titles and
  * conversation text, and per-chat actions (rename, pin, archive, delete) from a "⋯" button or right-click.
  */
-export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, openPlace, onTabChange, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: SessionSidebarProps) {
+export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, overPage = false, openPlace, onTabChange, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: SessionSidebarProps) {
   const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete });
   const { results, projects, view } = ui;
   const { list } = view;
@@ -64,7 +66,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
   const nothingToShow = list.pinned.length === 0 && list.sections.length === 0;
 
   return (
-    <aside style={{ width: CHAT_LIST_WIDTH }} className="flex h-full shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
+    <aside style={{ width: CHAT_LIST_WIDTH_CSS }} className={`flex h-full shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light ${overPage ? 'animate-pop-in absolute left-full top-0 z-40 border-0 border-r border-solid border-white/10 shadow-2xl' : ''}`}>
       <div className="flex items-center justify-between gap-2 px-3 pb-2">
         <ModeSelect options={AGENT_MODE_OPTIONS} value={activeTab} onChange={onTabChange} />
         <button type="button" aria-label={ui.searching ? 'Close search' : 'Search chats'} aria-pressed={ui.searching} onClick={ui.toggleSearch}

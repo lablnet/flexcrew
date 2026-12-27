@@ -16,6 +16,10 @@ describe('display prefs', () => {
     expect(displayStyle(DEFAULT_DISPLAY_PREFS)['--code-font-size']).toBe('12px');
     expect(displayStyle({ ...DEFAULT_DISPLAY_PREFS, interfaceSize: 'larger' })['font-size']).toBe('20px');
   });
+  it('lets only the default size follow the room in the window', () => {
+    expect(displayStyle(DEFAULT_DISPLAY_PREFS)['font-size']).toMatch(/clamp\(14px, .*100vw.*100vh.*, 16px\)/);
+    expect(displayStyle({ ...DEFAULT_DISPLAY_PREFS, interfaceSize: 'large' })['font-size']).toBe('18px');
+  });
   it('does not take a name from the object prototype as a size', () => {
     expect(sanitizeDisplayPrefs({ interfaceSize: 'toString' }).interfaceSize).toBe('default');
   });

@@ -105,6 +105,7 @@ export default defineConfig({
           crew: resolve('src/preload/crew.ts'),
           chatWindow: resolve('src/preload/chatWindow.ts'),
           capture: resolve('src/preload/capture.ts'),
+          agentOverlay: resolve('src/preload/agentOverlay.ts'),
           popout: resolve('src/preload/popout.ts'),
         },
         // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot

@@ -59,7 +59,7 @@ export function DiagramStudio({
   const hasSource = studio.draftSource.trim().length > 0;
 
   return (
-    <div className="relative flex flex-col h-full min-h-0 bg-surface-canvas">
+    <div className="diagram-studio relative flex flex-col h-full min-h-0 bg-surface-canvas">
       <DiagramToolbar
         documentName={document?.name}
         viewMode={studio.viewMode}
@@ -117,14 +117,14 @@ export function DiagramStudio({
         onDuplicatePage={studio.duplicatePage}
       />
 
-      <div className="relative z-0 flex flex-1 min-h-0 min-w-0">
+      <div className="diagram-split relative z-0 flex flex-1 min-h-0 min-w-0">
         {studio.viewMode !== 'canvas' && (
           <div
             style={studio.viewMode === 'split' ? { width: studio.codeSplit.width } : undefined}
             className={cn(
               'min-h-0',
               studio.viewMode === 'split'
-                ? 'shrink-0 min-w-[220px] max-w-[75%]'
+                ? 'diagram-split-code shrink-0 min-w-[220px] max-w-[min(75%,calc(100%_-_260px))]'
                 : 'flex-1 min-w-0',
             )}
           >

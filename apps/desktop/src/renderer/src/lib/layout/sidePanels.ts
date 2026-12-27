@@ -4,7 +4,7 @@
  * such panel, Side Chat in a column of its own. The chat keeps a readable width; the others give
  * way in this order:
  *
- * 1. The chat list closes (the rail's toggle brings it back once there is room).
+ * 1. The chat list closes (the rail's toggle then opens it over the page, `useChatListDrawer`).
  * 2. When Side Chat's own column and the panel still do not both fit, the panel steps aside while
  *    Side Chat is open (it is what the user opened last); it comes back when Side Chat closes.
  *
@@ -14,6 +14,8 @@
 
 /** The narrowest the chat column gets. */
 export const CHAT_MIN_WIDTH = 360;
+/** The narrowest a page gets that is split in two itself: Design, Diagram and DataHub (the chat and its canvas, studio or browser). */
+export const SPLIT_PAGE_MIN_WIDTH = 660;
 /** The narrowest the panel beside the chat gets. */
 export const DOCK_MIN_WIDTH = 300;
 
@@ -22,13 +24,15 @@ export const DOCK_MIN_WIDTH = 300;
 /** The icon rail, and the rail with names beside its icons. */
 export const RAIL_WIDTH = 56;
 export const RAIL_WIDE_WIDTH = 192;
-/** The chat list. */
-export const CHAT_LIST_WIDTH = 256;
+/** The chat list takes a share of a small window, within limits. */
+const CHAT_LIST = { min: 216, percent: 30, max: 256 };
+/** The chat list's width as CSS. */
+export const CHAT_LIST_WIDTH_CSS = `clamp(${CHAT_LIST.min}px, ${CHAT_LIST.percent}vw, ${CHAT_LIST.max}px)`;
 /** Side Chat takes a share of the window, within limits. */
 const SIDE_CHAT = { min: 280, percent: 29, max: 420 };
 /** Side Chat's width as CSS. */
 export const SIDE_CHAT_WIDTH_CSS = `clamp(${SIDE_CHAT.min}px, ${SIDE_CHAT.percent}vw, ${SIDE_CHAT.max}px)`;
-const sideChatWidth = (windowWidth: number) => Math.min(SIDE_CHAT.max, Math.max(SIDE_CHAT.min, Math.round((windowWidth * SIDE_CHAT.percent) / 100)));
+const share = ({ min, percent, max }: typeof SIDE_CHAT, windowWidth: number) => Math.min(max, Math.max(min, Math.round((windowWidth * percent) / 100)));
 /** Borders and the shell's own spacing. */
 const GUTTER = 16;
 
@@ -41,18 +45,22 @@ export interface SidePanelInput {
   sideChatOpen: boolean;
   /** The panel beside the chat is on screen (`dockPlacement`). */
   dockShown: boolean;
+  /** The least the page itself needs: a chat, or a page that is split in two. */
+  pageMinWidth?: number;
 }
 
 export interface SidePanelLayout {
   showChatList: boolean;
+  /** There is room for the chat list beside the page, whether or not the user wants it. */
+  chatListFits: boolean;
   /** False only while Side Chat needs the dock's room. */
   showDock: boolean;
 }
 
-export function sidePanelLayout({ windowWidth, railWide, listOpen, sideChatOpen, dockShown }: SidePanelInput): SidePanelLayout {
-  const beside = windowWidth - (railWide ? RAIL_WIDE_WIDTH : RAIL_WIDTH) - (sideChatOpen ? sideChatWidth(windowWidth) : 0) - GUTTER;
+export function sidePanelLayout({ windowWidth, railWide, listOpen, sideChatOpen, dockShown, pageMinWidth = CHAT_MIN_WIDTH }: SidePanelInput): SidePanelLayout {
+  const beside = windowWidth - (railWide ? RAIL_WIDE_WIDTH : RAIL_WIDTH) - (sideChatOpen ? share(SIDE_CHAT, windowWidth) : 0) - GUTTER;
   const showDock = dockShown && (!sideChatOpen || beside - DOCK_MIN_WIDTH >= CHAT_MIN_WIDTH);
   const room = beside - (showDock ? DOCK_MIN_WIDTH : 0);
-  const showChatList = listOpen && room - CHAT_LIST_WIDTH >= CHAT_MIN_WIDTH;
-  return { showChatList, showDock };
+  const chatListFits = room - share(CHAT_LIST, windowWidth) >= pageMinWidth;
+  return { showChatList: listOpen && chatListFits, chatListFits, showDock };
 }

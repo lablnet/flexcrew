@@ -30,7 +30,14 @@ export function backgroundBrowserChip(state: BackgroundBrowserState | null): Bac
   if (state.waitingForUser) {
     return {
       label: state.waitingForUser.kind === 'captcha' ? 'Browser needs you: verification' : 'Browser needs you: sign in',
-      detail: `${state.waitingForUser.message} Press Show to open the browser, finish it there, then press Resume.`,
+      detail: `${state.waitingForUser.message} Press Show to open the browser, finish it there, then press Continue.`,
+      needsAttention: true,
+    };
+  }
+  if (state.controller === 'user') {
+    return {
+      label: 'Agent is waiting for the browser',
+      detail: 'You took control of the page. Press Show to open it, then Give back control to let the agent continue.',
       needsAttention: true,
     };
   }

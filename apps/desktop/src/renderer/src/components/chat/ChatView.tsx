@@ -57,7 +57,7 @@ export function ChatView({
   showPrompts = true,
 }: ChatViewProps) {
   const showEmpty = messages.length === 0 && !processing && !streamText;
-  const scroll = useStickToBottom([messages, streamText, processing], processing ? messages.findLast((message) => message.role === 'user')?.id : undefined);
+  const scroll = useStickToBottom([messages, streamText, processing], processing ? messages.findLast((message) => message.role === 'user')?.id : undefined, !showEmpty);
 
   return (
     <div data-prompt-surface="chat" className="relative flex min-h-0 flex-1 flex-col">

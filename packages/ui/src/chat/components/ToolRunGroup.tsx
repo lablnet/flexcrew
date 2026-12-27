@@ -20,7 +20,7 @@ export function ToolRunGroup({ steps, compact = false }: ToolRunGroupProps) {
         onClick={toggle}
         aria-expanded={expanded}
         title={summary.text}
-        className="group flex max-w-full cursor-pointer select-none items-center gap-2 rounded-md border-0 bg-transparent px-1 py-1 text-left text-[13px] text-subtle transition hover:text-white"
+        className="group flex max-w-full cursor-pointer select-none items-center gap-2 rounded-md border-0 bg-transparent px-1 py-1 text-left text-[0.8125rem] text-subtle transition hover:text-white"
       >
         {running ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-brand-light" />

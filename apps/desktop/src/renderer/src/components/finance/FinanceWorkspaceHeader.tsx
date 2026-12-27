@@ -29,8 +29,8 @@ export function FinanceWorkspaceHeader({
   const { open: workspaceMenuOpen, setOpen: setWorkspaceMenuOpen, ref: workspaceMenuRef } = usePopoverMenu();
 
   return (
-    <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 bg-surface-sidebar">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="pane-header flex min-h-[clamp(3rem,10vh,4rem)] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 bg-surface-sidebar">
+      <div className="flex flex-[1_1_240px] items-center gap-3 min-w-0">
         <button
           type="button"
           aria-label="Toggle Finance workspaces rail"
@@ -44,30 +44,31 @@ export function FinanceWorkspaceHeader({
         >
           <PanelLeft size={17} />
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Wallet size={19} className="text-indigo-400 shrink-0" />
           <h1 className="m-0 text-sm font-semibold">Finance</h1>
-          <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] text-indigo-300">Preview</span>
+          <span className="pane-header-label rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] text-indigo-300">Preview</span>
         </div>
 
-        <span className="text-zinc-700 select-none hidden sm:inline">/</span>
+        <span className="pane-header-label text-zinc-700 select-none">/</span>
 
         {/* Compact workspace switcher popover */}
-        <div className="relative" ref={workspaceMenuRef}>
+        <div className="relative min-w-0" ref={workspaceMenuRef}>
           <button
             type="button"
             aria-label="Select finance workspace"
             aria-expanded={workspaceMenuOpen}
             aria-haspopup="true"
             onClick={() => setWorkspaceMenuOpen(!workspaceMenuOpen)}
-            className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/[0.06] hover:border-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
+            title={workspace?.name}
+            className="flex max-w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/[0.06] hover:border-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
           >
             <Database size={13} className="text-indigo-400 shrink-0" />
-            <span className="max-w-[150px] truncate font-medium">
+            <span className="min-w-0 max-w-[150px] truncate font-medium">
               {workspace?.name || 'No workspace selected'}
             </span>
             {dirty && <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" title="Unsaved changes" />}
-            <ChevronDown size={13} className={`text-zinc-400 transition-transform ${workspaceMenuOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown size={13} className={`shrink-0 text-zinc-400 transition-transform ${workspaceMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {workspaceMenuOpen && (
@@ -183,8 +184,8 @@ export function FinanceWorkspaceHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {active && <SideChatLauncher />}
-        {workspace && <button type="button" className={`${financeButton} ${dirty ? 'border-indigo-500/30 text-indigo-200 bg-indigo-500/10' : ''}`} disabled={locked || !dirty || !workspace.name.trim()} onClick={() => void store.save()}><Save size={14} />Save workspace</button>}
-        <button type="button" ref={importButton} className={financeButton} disabled={locked || dirty || importOpen} onClick={() => onImport()}><Upload size={14} />{importing ? 'Reading file…' : 'Import CSV / XLSX'}</button>
+        {workspace && <button type="button" className={`${financeButton} ${dirty ? 'border-indigo-500/30 text-indigo-200 bg-indigo-500/10' : ''}`} aria-label="Save workspace" title="Save workspace" disabled={locked || !dirty || !workspace.name.trim()} onClick={() => void store.save()}><Save size={14} /><span className="pane-header-label">Save workspace</span></button>}
+        <button type="button" ref={importButton} aria-label={importing ? 'Reading file…' : 'Import CSV / XLSX'} title="Import CSV / XLSX" className={financeButton} disabled={locked || dirty || importOpen} onClick={() => onImport()}><Upload size={14} /><span className="pane-header-label">{importing ? 'Reading file…' : 'Import CSV / XLSX'}</span></button>
         <button type="button" aria-label="Toggle Finance evidence" aria-expanded={contextOpen} onClick={() => { onToggleContext(); }} className={`rounded-lg p-2 transition ${contextOpen ? 'bg-indigo-500/15 text-indigo-300' : 'text-zinc-400 hover:text-white'}`} title="Evidence & plans"><PanelRight size={17} /></button>
       </div>
     </header>

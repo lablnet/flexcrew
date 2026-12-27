@@ -40,9 +40,18 @@ import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import { browserProfileManager } from './browserProfileManager.js';
 import { chromeBridgeServer } from './chromeBridgeServer.js';
 import { withBrowserEngine } from './browserEngine.js';
+import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
+import { classifyBrowserUrl, parseBrowserUrl, type BrowserTarget } from '@flexcrew/core/services/browser/background/urlGuard.js';
 import { BackgroundParking } from './backgroundParking.js';
 import { browserUrlAllowed } from '@flexcrew/core/services/privacy/policy.js';
+import { AgentOverlay } from './agentOverlay.js';
+import { BrowserControls, ControlTakenError, PAGE_DEPENDENT_ACTIONS, controlReturned } from './browserControl.js';
+import { ChromeControl } from './chromeBridge/chromeControl.js';
+import { cursorLabel, toOverlayPoint, type CursorPoint } from './cursorPlan.js';
 import { privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
+
+/** Actions whose result shows nothing of the page, so after them the agent still has not seen what the user changed. */
+const BLIND_ACTIONS: ReadonlySet<BrowserCommand['action']> = new Set(['console_logs', 'network_requests', 'list_tabs']);
 
 /** Owns browser lifetime; extraction never creates or closes a second browser. */
 export class DataHubBrowserService implements DataHubBrowserBridge {
@@ -57,8 +66,147 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
    * With `parking`, a chat's page keeps working when the browser pane is not showing it: the page
    * is held out of view instead of being paused, and showing the pane brings the same page back.
    * Without it (scheduled-run monitors), hiding a page pauses it as before.
+   *
+   * With `agentControl`, control is explicit: the agent holds the page for its turn, a layer above
+   * the page shows its cursor and keeps the user's input away, and the user takes control with a
+   * button. Without it (monitors have no such button), any input in the page pauses automation.
    */
-  constructor(private readonly options: { parking?: BackgroundParking } = {}) {}
+  constructor(private readonly options: { parking?: BackgroundParking; agentControl?: boolean } = {}) {
+    if (options.agentControl) this.chrome = new ChromeControl(chromeBridgeServer, (name) => this.publish(name));
+  }
+
+  private readonly controls = new BrowserControls((name) => this.controlChanged(name));
+  /** The same for the agent's tab in the user's own Chrome, used with the Connected Chrome backend. */
+  private readonly chrome?: ChromeControl;
+  /** One layer per chat, made the first time the agent works on that chat's visible page. */
+  private readonly overlays = new Map<string, AgentOverlay>();
+  private reducedMotion = false;
+
+  /** The agent's turn starts: from its first browser action it keeps control until `endTurn`. */
+  beginTurn(name: string): void {
+    if (!this.options.agentControl) return;
+    this.controls.beginTurn(name);
+    this.chrome?.beginTurn(name);
+  }
+
+  /** The turn is over, so nobody holds the page. */
+  endTurn(name: string): void {
+    if (!this.options.agentControl) return;
+    this.controls.endTurn(name);
+    this.chrome?.endTurn(name);
+  }
+
+  /** Stop was pressed: end the running action and free the page, so the next message can use it at once. */
+  interrupt(name: string): void {
+    if (!this.options.agentControl) {
+      this.pause(name, 'interrupted');
+      return;
+    }
+    const entry = this.entries.get(name);
+    if (entry) {
+      entry.run?.cancel();
+      entry.epoch++;
+      entry.interactionEpoch++;
+      entry.capture = undefined;
+      this.clearStalePause(entry);
+    }
+    this.endTurn(name);
+    this.publish(name);
+  }
+
+  /** The user takes the page. An action being sent finishes; later ones wait. A template run is cancelled. */
+  takeControl(name: string): void {
+    this.chrome?.take(name);
+    if (!this.controls.take(name)) return;
+    const entry = this.entries.get(name);
+    if (!entry) return;
+    entry.capture = undefined;
+    if (entry.state.execution?.status === 'running') entry.run?.cancel();
+  }
+
+  /** The layer's own Take control button: which chat it belongs to is decided here, never by the page. */
+  takeControlFromOverlay(contentsId: number): void {
+    for (const [name, overlay] of this.overlays) if (overlay.contentsId === contentsId) this.takeControl(name);
+  }
+
+  /** Whether the user, not the agent, is acting on the page right now. */
+  private userActs(name: string, entry: BrowserSession): boolean {
+    return this.options.agentControl ? this.controls.owner(name) !== 'agent' : entry.state.paused;
+  }
+
+  /** Page controls are the agent's while it works; the user takes control first. */
+  private assertUserMayNavigate(name: string): void {
+    if (this.controls.owner(name) === 'agent' && !this.entries.get(name)?.state.handoff) throw new Error('The agent is using this page. Press Take control first.');
+  }
+
+  /** A pause left over from an earlier turn must not make this turn's actions fail. */
+  private clearStalePause(entry: BrowserSession): void {
+    const { pauseReason, handoff, builder } = entry.state;
+    if (handoff && entry.run && !entry.run.controller.signal.aborted) return;
+    if (builder?.picking || pauseReason === 'error' || pauseReason === 'closed') return;
+    entry.state.paused = false;
+    entry.state.pauseReason = undefined;
+  }
+
+  private controlChanged(name: string): void {
+    const entry = this.entries.get(name);
+    if (entry && this.controls.owner(name) === 'agent') {
+      this.clearStalePause(entry);
+      // The user may have been typing in the page; their next keys must not go to it.
+      if (entry.view.webContents.isFocused() && this.active === name) this.window?.webContents.focus();
+    }
+    this.publish(name);
+  }
+
+  /** Show, place or remove the layer above a chat's page to match who has control and where the page is. */
+  private syncOverlay(name: string): void {
+    if (!this.options.agentControl) return;
+    const entry = this.entries.get(name);
+    const popout = entry?.detachedWindow && !entry.detachedWindow.isDestroyed() ? entry.detachedWindow : null;
+    const docked = !popout && this.active === name && !this.occluded ? this.window : null;
+    const parent = popout ?? docked;
+    // The agent's last click or drag is still being sent just after the user takes control.
+    // A sign-in needs the user on the page, whoever had control.
+    const shield = (this.controls.owner(name) === 'agent' && !entry?.state.handoff) || entry?.sending;
+    let overlay = this.overlays.get(name);
+    if (!entry || !shield || !parent || parent.isDestroyed() || !parent.contentView.children.includes(entry.view)) {
+      overlay?.detach();
+      return;
+    }
+    if (!overlay) {
+      overlay = new AgentOverlay();
+      this.overlays.set(name, overlay);
+      this.readMotionPreference();
+    }
+    overlay.attach(parent.contentView, entry.view.getBounds());
+  }
+
+  /** The motion setting lives in the app window (Settings, Accessibility), so ask it. */
+  private readMotionPreference(): void {
+    const contents = this.window?.webContents;
+    if (!contents || contents.isDestroyed()) return;
+    void contents
+      .executeJavaScript(
+        `document.documentElement.getAttribute('data-reduce-motion') ?? String(matchMedia('(prefers-reduced-motion: reduce)').matches)`
+      )
+      .then((value) => { this.reducedMotion = value === 'true'; }, () => {});
+  }
+
+  /** Move the agent's cursor to a page point and wait until it is there. No delay when nobody can see it. */
+  private async pointAt(entry: BrowserSession, point: CursorPoint, label: string, check: () => void, duration?: number): Promise<void> {
+    const overlay = this.overlays.get(entry.state.sessionName);
+    if (!overlay?.shown) return;
+    const travel = overlay.moveTo(
+      toOverlayPoint(point, entry.view.webContents.getZoomFactor(), entry.view.getBounds()),
+      label,
+      this.reducedMotion,
+      duration
+    );
+    // A drag moves the cursor along with the mouse instead of ahead of it.
+    if (duration !== undefined || !travel) return;
+    await new Promise((resolve) => setTimeout(resolve, travel));
+    check();
+  }
 
   /** Whether a chat's page exists and is being held out of view (not in the pane or a popout). */
   isBackground(name: string): boolean {
@@ -98,8 +246,9 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   attachWindow(window: BrowserWindow): void {
     this.window = window;
     window.on('closed', () => {
-      this.dispose();
+      // Let go of it first: a destroyed window throws when its pages are taken out of it.
       this.window = null;
+      this.dispose();
     });
   }
 
@@ -114,6 +263,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
         profileId: profile.id,
         profileName: profile.name,
         backendMode,
+        ...(this.chrome && { chromeController: this.chrome.owner(name) }),
       };
     }
     const wc = entry.view.webContents;
@@ -134,6 +284,8 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       : 'allow';
     return {
       ...entry.state,
+      ...(this.options.agentControl && { controller: this.controls.owner(name) }),
+      ...(this.chrome && { chromeController: this.chrome.owner(name) }),
       protocolVersion: 2,
       activeTabId: entry.tabId,
       tabs: this.tabs.metadata(name),
@@ -146,6 +298,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /** Send the current chat browser state only to the trusted application window. */
   private publish(name: string): void {
+    this.syncOverlay(name);
     const state = this.state(name);
     if (this.window && !this.window.isDestroyed())
       this.window.webContents.send('datahub:browser-state', state);
@@ -230,6 +383,13 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       pause: (reason) => {
         if (this.entries.get(name) === entry) this.pause(name, reason);
       },
+      input: () => {
+        if (this.entries.get(name) !== entry) return false;
+        if (this.options.agentControl) return this.controls.owner(name) === 'agent' && !entry.state.handoff;
+        this.pause(name);
+        return false;
+      },
+      userActs: () => this.userActs(name, entry),
       load: (url) =>
         this.entries.get(name) === entry
           ? this.load(entry, url)
@@ -247,10 +407,12 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   /** Publish an operation error without presenting a deliberate pause as a network failure. */
   private failure(name: string, error: unknown): void {
     const entry = this.entries.get(name);
+    // Stopping is not a page error; there is nothing for the user to fix.
+    if (this.options.agentControl && error instanceof DataHubOperationError && error.code === 'CANCELLED') return;
     if (entry) {
       entry.state.error =
         entry.state.paused && !(error instanceof DataHubOperationError)
-          ? 'Browser control paused. Click Resume to continue; the page remains open.'
+          ? 'Browser control paused. Press Let agent continue; the page remains open.'
           : error instanceof Error
             ? error.message
             : String(error);
@@ -261,7 +423,8 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   private drain(entry: BrowserSession): Promise<void> {
     const name = entry.state.sessionName;
     return drainBrowserRecording(entry, () => {
-      if (this.entries.get(name) === entry) this.pause(name);
+      // With explicit control the layer keeps stray input away, so input that arrives is the user's own browsing.
+      if (this.entries.get(name) === entry && !this.options.agentControl) this.pause(name);
     }, () => this.publish(name));
   }
 
@@ -301,6 +464,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       if (!this.window.contentView.children.includes(entry.view))
         this.window.contentView.addChildView(entry.view);
       entry.view.setVisible(!this.occluded);
+      this.syncOverlay(name);
       if (wasParked) this.publish(name);
       if (entry.state.paused && entry.state.pauseReason === 'hidden') {
         entry.epoch++;
@@ -325,6 +489,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     const entry = this.entries.get(name);
     if (!entry || (entry.detachedWindow && !entry.detachedWindow.isDestroyed())) return;
     if (!entry.view.webContents.isDestroyed()) entry.view.setVisible(!occluded);
+    this.syncOverlay(name);
   }
 
   /** Pop out the active browser session into an independent detached window. */
@@ -363,12 +528,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       if (win.isDestroyed()) return;
       const [w, h] = win.getContentSize();
       entry.view.setBounds({ x: 0, y: 0, width: w, height: h });
+      if (entry.detachedWindow === win) this.syncOverlay(name);
     };
     syncPopoutBounds();
     win.on('resize', syncPopoutBounds);
 
     win.on('closed', () => {
       entry.detachedWindow = null;
+      this.syncOverlay(name);
       // Re-dock view back into main window if main window exists and bounds exist
       if (this.window && !this.window.isDestroyed() && this.bounds && this.active === name) {
         this.setBounds(name, this.bounds);
@@ -378,6 +545,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
     entry.detachedWindow = win;
     entry.view.setVisible(true);
+    this.syncOverlay(name);
     win.show();
     this.publish(name);
     return this.state(name);
@@ -390,6 +558,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
       const win = entry.detachedWindow;
       entry.detachedWindow = null;
+      this.overlays.get(name)?.detach();
       if (win.contentView.children.includes(entry.view)) {
         win.contentView.removeChildView(entry.view);
       }
@@ -489,7 +658,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       entry.state.execution = {
         status: 'failed',
         message:
-          'Extraction stopped because browser control was paused. Click Resume, then retry extraction.',
+          'Extraction stopped because browser control was paused. Press Let agent continue, then retry extraction.',
       };
     if (entry.running && !entry.view.webContents.isDestroyed()) entry.view.webContents.stop();
     this.publish(name);
@@ -519,6 +688,9 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     this.pause(name, 'closed');
     const entries = this.tabs.list(name);
     this.entries.delete(name);
+    this.controls.forget(name);
+    this.overlays.get(name)?.dispose();
+    this.overlays.delete(name);
     for (const entry of entries) this.destroyTab(name, entry);
     this.closed.add(name);
     this.publish(name);
@@ -528,6 +700,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   async tabAction(name: string, input: unknown): Promise<DataHubBrowserState> {
     if (this.active !== name) throw new Error('Show the DataHub browser before changing tabs.');
     const action = BrowserTabActionSchema.parse(input);
+    this.assertUserMayNavigate(name);
     const current = this.entries.get(name);
     if (current?.running || current?.state.handoff)
       throw new Error('Finish or cancel the current run or sign-in before changing tabs.');
@@ -587,11 +760,15 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   async open(name: string, url: string): Promise<DataHubBrowserState> {
     url = resolveBrowserAddress(url, this.entries.get(name)?.view.webContents.getURL());
     if (this.active !== name) throw new Error('Open the DataHub browser pane first.');
+    this.assertUserMayNavigate(name);
     this.closed.delete(name);
     const entry = this.entries.get(name) || this.create(name);
     await entry.builder?.stop();
-    this.pause(name);
-    if (!entry.state.handoff) await entry.queue.catch(() => {});
+    if (this.options.agentControl) entry.capture = undefined;
+    else {
+      this.pause(name);
+      if (!entry.state.handoff) await entry.queue.catch(() => {});
+    }
     await this.load(entry, url);
     return this.state(name);
   }
@@ -602,7 +779,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       this.close(name);
       return this.state(name);
     }
+    if (action === 'take-control') {
+      this.takeControl(name);
+      return this.state(name);
+    }
+    if (['back', 'forward', 'reload', 'stop', 'record'].includes(action)) this.assertUserMayNavigate(name);
     let entry = this.entries.get(name);
+    // Give back control of the Chrome tab too. With no page open in the app's own browser, that is all there is to do.
+    if (action === 'resume' && this.chrome?.giveBack(name) && !entry) return this.state(name);
     if (!entry && action === 'resume' && this.active === name) {
       // An explicit user Run may reopen a closed/blank browser; navigation stays inside the supervised run.
       this.closed.delete(name);
@@ -631,6 +815,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       entry.state.error = undefined;
       if (entry.view.webContents.getURL())
         await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() });
+      this.controls.giveBack(name);
     } else if (action === 'record') {
       await this.drain(entry);
       entry.steps = [];
@@ -646,9 +831,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     } else if (action === 'dock') {
       return this.dock(name);
     } else {
-      this.pause(name);
-      entry.view.webContents.stop();
-      await entry.queue.catch(() => {});
+      if (this.options.agentControl) {
+        entry.capture = undefined;
+        entry.view.webContents.stop();
+      } else {
+        this.pause(name);
+        entry.view.webContents.stop();
+        await entry.queue.catch(() => {});
+      }
       const wc = entry.view.webContents;
       if (action === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
       if (action === 'forward' && wc.navigationHistory.canGoForward())
@@ -664,6 +854,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     if (this.active !== name) throw new Error('Show the DataHub browser before selecting fields.');
     const entry = this.entries.get(name);
     if (!entry) throw new Error('Open a page before building a template.');
+    this.assertUserMayNavigate(name);
     await applyBuilderAction(entry, input, {
       pause: () => this.pause(name),
       resume: () => this.control(name, 'resume'),
@@ -711,12 +902,23 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     this.publish(entry.state.sessionName);
   }
 
-  /** Serialize one chat operation and reject stale ownership, manual takeover, or aborted turns. */
+  /** Run one agent operation once the agent has control, waiting while the user has it. */
   private async enqueue<T>(
     name: string,
     signal: AbortSignal | undefined,
     operation: (entry: BrowserSession, check: () => void) => Promise<T>,
     background = false
+  ): Promise<T> {
+    const run = () => this.runQueued(name, signal, operation, background);
+    return this.options.agentControl ? this.controls.run(name, signal, run) : run();
+  }
+
+  /** Serialize one chat operation and reject stale ownership, manual takeover, or aborted turns. */
+  private async runQueued<T>(
+    name: string,
+    signal: AbortSignal | undefined,
+    operation: (entry: BrowserSession, check: () => void) => Promise<T>,
+    background: boolean
   ): Promise<T> {
     const parking = background ? this.options.parking : undefined;
     if (this.active !== name && !parking) {
@@ -733,6 +935,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     const entry = this.entries.get(name) || this.create(name);
     const detached = !!entry.detachedWindow && !entry.detachedWindow.isDestroyed();
     if (parking && this.active !== name && !detached && !this.isParked(entry)) parking.park(entry.view, name);
+    this.syncOverlay(name);
     // A parked page is only painted while its window is exposed, so each command runs inside that window.
     const run: typeof operation = (current, check) =>
       parking && this.isParked(current) ? parking.run(() => operation(current, check)) : operation(current, check);
@@ -740,9 +943,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       isCurrent: () => this.entries.get(name) === entry,
       isActive: () => this.active === name || this.isParked(entry),
       drain: () => this.drain(entry),
-      pause: (reason) => this.pause(name, reason),
+      mayStart: () => {
+        if (this.controls.owner(name) === 'user') throw new ControlTakenError();
+      },
+      pause: (reason) => (reason === 'interrupted' ? this.interrupt(name) : this.pause(name, reason)),
       publish: () => this.publish(name),
-      failure: (error) => this.failure(name, error),
+      failure: (error) => {
+        if (!(error instanceof ControlTakenError)) this.failure(name, error);
+      },
     });
   }
 
@@ -754,6 +962,8 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       load: (url, guard) => this.load(entry, url, guard),
       record: (step) => recordBrowserStep(entry, step),
       publish: () => this.publish(entry.state.sessionName),
+      pointAt: (point, action) => this.pointAt(entry, point, cursorLabel(action), check),
+      cursorShown: () => this.overlays.get(entry.state.sessionName)?.shown === true,
     });
   }
 
@@ -808,7 +1018,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       );
     }
     if (evalResult.policy === 'ask') {
-      this.pause(name, 'manual');
+      if (!this.options.agentControl) this.pause(name, 'manual');
       throw new Error(
         `Site "${evalResult.matchedPattern ?? url}" requires explicit approval before agent actions. Change its policy to Allow in Settings → Browser & network or handle it manually.`
       );
@@ -819,17 +1029,39 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   async command(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
     command = BrowserCommandSchema.parse(command);
 
-    if (browserProfileManager.store.getBackendMode() === 'chrome-extension') {
-      // The bridge checks the URL of the Chrome tab each action actually runs in.
-      // Forwarding the turn's signal lets Stop reject an in-flight bridge call at once.
-      return withBrowserEngine(await chromeBridgeServer.executeCommand(
-        command,
-        (url) => this.assertAgentMayAct(name, url),
-        signal
-      ), 'chrome');
-    }
+    if (this.usesChrome()) return this.chromeCommand(name, command, signal, (url) => this.assertAgentMayAct(name, url));
 
     return withBrowserEngine(await this.runCommand(name, command, signal, false), 'built-in');
+  }
+
+  /** The user chose their own Chrome for the agent. Private mode keeps the agent in the built-in browser. */
+  usesChrome(): boolean {
+    return browserProfileManager.store.getBackendMode() === 'chrome-extension' && !privacyConfiguration().privateMode;
+  }
+
+  /** The chat has used the agent's tab in Chrome during the turn that is running. */
+  isUsingChromeTab(name: string): boolean {
+    return !!this.chrome && this.chrome.owner(name) !== 'none';
+  }
+
+  /**
+   * Run a command in the agent's tab in the user's Chrome. The bridge calls `assertAllowed` with the URL of
+   * the tab each action actually runs in; the turn's signal lets Stop reject an in-flight call at once.
+   */
+  private async chromeCommand(
+    name: string,
+    command: BrowserCommand,
+    signal: AbortSignal | undefined,
+    assertAllowed: (url: string) => void
+  ): Promise<unknown> {
+    const execute = (next: BrowserCommand) => chromeBridgeServer.executeCommand(next, assertAllowed, signal);
+    return withBrowserEngine(await (this.chrome ? this.chrome.run(name, signal, command, execute) : execute(command)), 'chrome');
+  }
+
+  /** With the pane closed, the agent's Chrome tab may show a local address only when the user approved it for this chat. */
+  private assertLocalApproved(name: string, { host, local }: BrowserTarget): void {
+    if (local && !getBrowserAccessPolicy().isLocalHostAllowed(name, host, 'chrome'))
+      throw new Error(`"${host}" is on this computer or the local network and was not approved for this chat. Use web_browser with action "open" to ask the user.`);
   }
 
   /** True while the browser pane is showing this chat's page. */
@@ -839,10 +1071,20 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /**
    * Run a command on the chat's page without needing the browser pane: if the pane is not showing
-   * this chat, the page is used out of view. Always the in-app browser, never the user's Chrome.
+   * this chat, the page is used out of view. With Connected Chrome chosen it runs there, as `command` does.
    */
   async backgroundCommand(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
     command = BrowserCommandSchema.parse(command);
+    if (this.usesChrome()) {
+      if (command.action === 'navigate' && command.url) {
+        // A public-looking name can point at this computer too; the check on the tab's own URL sees only the name.
+        this.assertLocalApproved(name, await classifyBrowserUrl(command.url));
+      }
+      return this.chromeCommand(name, command, signal, (url) => {
+        this.assertAgentMayAct(name, url);
+        if (/^https?:/.test(url)) this.assertLocalApproved(name, parseBrowserUrl(url));
+      });
+    }
     // An approved agent `open` may bring back a browser the user closed earlier.
     if (command.action === 'navigate') this.closed.delete(name);
     return withBrowserEngine(await this.runCommand(name, command, signal, true), 'built-in');
@@ -862,105 +1104,132 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     );
 
     return this.enqueue(name, signal, async (entry, check) => {
-      if (command.action === 'console_logs') {
-        return { entries: [...entry.consoleLogs] };
+      const overlay = this.overlays.get(name);
+      overlay?.label(cursorLabel(command.action));
+      try {
+        if (this.controls.changedByUser(name) && PAGE_DEPENDENT_ACTIONS.has(command.action) && entry.view.webContents.getURL()) {
+          this.assertAgentMayAct(name, entry.view.webContents.getURL());
+          const snapshot = await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() });
+          this.controls.pageSeen(name);
+          return controlReturned(command.action, snapshot);
+        }
+        const result = await this.perform(name, entry, command, check);
+        if (!BLIND_ACTIONS.has(command.action)) this.controls.pageSeen(name);
+        return result;
+      } finally {
+        this.overlays.get(name)?.label('');
       }
-      if (command.action === 'list_tabs') {
-        return { tabs: this.tabs.metadata(name) };
-      }
-      if (command.action === 'network_requests') {
+    }, background);
+  }
+
+  /** Carry out one command on the page the agent controls. */
+  private async perform(name: string, entry: BrowserSession, command: BrowserCommand, check: () => void): Promise<unknown> {
+    if (command.action === 'console_logs') {
+      return { entries: [...entry.consoleLogs] };
+    }
+    if (command.action === 'list_tabs') {
+      return { tabs: this.tabs.metadata(name) };
+    }
+    if (command.action === 'network_requests') {
+      return {
+        entries: [],
+        note: 'Detailed network inspection is available when using the Connected Chrome backend.',
+      };
+    }
+    if (command.action === 'screenshot') {
+      return captureBrowserInput(entry, check, this.page(entry, check).wait);
+    }
+    const page = this.page(entry, check);
+    if (entry.view.webContents.getURL() && command.action !== 'navigate')
+      await entry.handoff!.inspect();
+    const locator = command.ref
+      ? { ref: command.ref, snapshot_id: command.snapshot_id }
+      : { type: 'css', value: command.selector };
+    if (!command.action.startsWith('mouse_') && command.action !== 'snapshot')
+      entry.capture = undefined;
+    switch (command.action) {
+      case 'mouse_move':
+      case 'mouse_click':
+      case 'mouse_drag':
+      case 'mouse_scroll':
+      case 'press_key':
+      case 'type_text':
+        // Electron native mouse delivery requires its owning window and page to have focus.
+        // A page out of view must never pull focus to the application.
+        // With explicit control the user may be typing in the chat, so focus stays where it is.
+        if (!this.isParked(entry) && !this.options.agentControl) this.window?.focus();
+        await page.wait(50);
+        await executeBrowserInput(entry, command, check, page.wait, {
+          keepFocus: this.options.agentControl,
+          pointAt: (point, duration) => this.pointAt(entry, point, cursorLabel(command.action), check, duration),
+          sending: (sending) => {
+            entry.sending = sending;
+            if (!sending) this.syncOverlay(name);
+          },
+        });
+        await entry.handoff!.inspect();
+        // Return fresh visual evidence automatically; a successful dispatch is not task success.
         return {
-          entries: [],
-          note: 'Detailed network inspection is available when using the Connected Chrome backend.',
+          kind: 'visual_result',
+          snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+          screenshot: await captureBrowserInput(entry, check, page.wait),
+        };
+      case 'resize': {
+        const device = command.device || 'desktop';
+        this.setDevice(name, device, command.width, command.height);
+        await page.wait(150);
+        return {
+          kind: 'visual_result',
+          snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+          screenshot: await captureBrowserInput(entry, check, page.wait),
         };
       }
-      if (command.action === 'screenshot') {
-        return captureBrowserInput(entry, check, this.page(entry, check).wait);
-      }
-      const page = this.page(entry, check);
-      if (entry.view.webContents.getURL() && command.action !== 'navigate')
-        await entry.handoff!.inspect();
-      const locator = command.ref
-        ? { ref: command.ref, snapshot_id: command.snapshot_id }
-        : { type: 'css', value: command.selector };
-      if (!command.action.startsWith('mouse_') && command.action !== 'snapshot')
-        entry.capture = undefined;
-      switch (command.action) {
-        case 'mouse_move':
-        case 'mouse_click':
-        case 'mouse_drag':
-        case 'mouse_scroll':
-        case 'press_key':
-        case 'type_text':
-          // Electron native mouse delivery requires its owning window and page to have focus.
-          // A page out of view must never pull focus to the application.
-          if (!this.isParked(entry)) this.window?.focus();
-          await page.wait(50);
-          await executeBrowserInput(entry, command, check, page.wait);
-          await entry.handoff!.inspect();
-          // Return fresh visual evidence automatically; a successful dispatch is not task success.
-          return {
-            kind: 'visual_result',
-            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
-            screenshot: await captureBrowserInput(entry, check, page.wait),
-          };
-        case 'resize': {
-          const device = command.device || 'desktop';
-          this.setDevice(name, device, command.width, command.height);
-          await page.wait(150);
-          return {
-            kind: 'visual_result',
-            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
-            screenshot: await captureBrowserInput(entry, check, page.wait),
-          };
+      case 'popout': {
+        if (command.poppedOut === false) {
+          this.dock(name);
+        } else {
+          this.popout(name);
         }
-        case 'popout': {
-          if (command.poppedOut === false) {
-            this.dock(name);
-          } else {
-            this.popout(name);
-          }
-          await page.wait(150);
-          return {
-            kind: 'visual_result',
-            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
-            screenshot: await captureBrowserInput(entry, check, page.wait),
-          };
-        }
-        case 'navigate':
-          await page.navigate(command.url || '');
-          break;
-        case 'click':
-        case 'fill':
-          await page.interact(command.action, locator, command.value || '', 300);
-          break;
-        case 'scroll':
-          await page.scroll(command.pixels ?? 700);
-          await page.wait(200);
-          return {
-            kind: 'visual_result',
-            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
-            screenshot: await captureBrowserInput(entry, check, page.wait),
-          };
-        case 'wait':
-          await page.wait(command.milliseconds ?? 500);
-          break;
-        case 'back':
-          if (entry.view.webContents.navigationHistory.canGoBack())
-            entry.view.webContents.navigationHistory.goBack();
-          await page.wait(300);
-          break;
+        await page.wait(150);
+        return {
+          kind: 'visual_result',
+          snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+          screenshot: await captureBrowserInput(entry, check, page.wait),
+        };
       }
+      case 'navigate':
+        await page.navigate(command.url || '');
+        break;
+      case 'click':
+      case 'fill':
+        await page.interact(command.action, locator, command.value || '', 300);
+        break;
+      case 'scroll':
+        await page.scroll(command.pixels ?? 700);
+        await page.wait(200);
+        return {
+          kind: 'visual_result',
+          snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+          screenshot: await captureBrowserInput(entry, check, page.wait),
+        };
+      case 'wait':
+        await page.wait(command.milliseconds ?? 500);
+        break;
+      case 'back':
+        if (entry.view.webContents.navigationHistory.canGoBack())
+          entry.view.webContents.navigationHistory.goBack();
+        await page.wait(300);
+        break;
+    }
 
-      // navigate (redirects), click and back can all land on another site; never hand
-      // the agent content from a site its Site Permissions refuse.
-      this.assertAgentMayAct(name, entry.view.webContents.getURL());
-      check();
-      return {
-        ...(await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() })),
-        recorded_steps: [...entry.steps],
-      };
-    }, background);
+    // navigate (redirects), click and back can all land on another site; never hand
+    // the agent content from a site its Site Permissions refuse.
+    this.assertAgentMayAct(name, entry.view.webContents.getURL());
+    check();
+    return {
+      ...(await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() })),
+      recorded_steps: [...entry.steps],
+    };
   }
 
   /** A saved template run for a chat whose pane is not showing: the same page, worked out of view. */
@@ -1017,4 +1286,4 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 }
 
 /** The application's in-app browser. Its pages keep working out of view when the pane is closed. */
-export const dataHubBrowser = new DataHubBrowserService({ parking: new BackgroundParking() });
+export const dataHubBrowser = new DataHubBrowserService({ parking: new BackgroundParking(), agentControl: true });

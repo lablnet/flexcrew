@@ -49,7 +49,6 @@ import { useRace } from './hooks/useRace.js';
 import { useTimeline } from './hooks/useTimeline.js';
 import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
-import { PanelRail } from './components/dock/PanelRail.js';
 import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
 import { PopoutHost } from './components/dock/PopoutHost.js';
 import { PANE_TITLES } from './lib/layout/paneLayout.js';
@@ -275,7 +274,7 @@ export function App() {
     timelineDocked,
     worktreeFolder: state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined,
     showSettings: settings.show,
-    toggleChats: () => { if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar(); },
+    toggleChats: () => panels.toggleChatList(),
     openPalette: overlays.open.palette,
     toggleCrew: crewWindow.toggle,
     openDockPane: dock.open,
@@ -351,7 +350,14 @@ export function App() {
   });
 
   // What fits beside the chat at this width (`lib/layout/sidePanels.ts`): the chat list and the right sidebar give way.
-  const panels = useSidePanels({ listOpen: navigation.sessionSidebarOpen, sideChatOpen: !sideChatInPanel && sideChat.open, dockShown });
+  const panels = useSidePanels({
+    listOpen: navigation.sessionSidebarOpen,
+    setListOpen: open => (open ? navigation.expandSessionSidebar() : navigation.collapseSessionSidebar()),
+    sideChatOpen: !sideChatInPanel && sideChat.open,
+    closeSideChat: sideChat.close,
+    dockShown,
+    splitPage: navigation.isDesignPage || navigation.isDiagramPage || navigation.isDatahubPage,
+  });
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   // Approvals and questions show inside the conversation that asked; a dialog only when it is not on screen.
   const prompts = usePendingPrompts({
@@ -441,13 +447,13 @@ export function App() {
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
         sidebar={
-          <div className="flex h-full">
+          <div ref={panels.drawer.ref} className="relative flex h-full">
             <ShellRail
               mainView={navigation.mainView}
-              panelOpen={panels.showChatList}
+              panelOpen={panels.showChatList || panels.drawer.open}
               deliverables={agent.state.deliverables}
               schedulesCount={(agent.state.schedules?.length ?? 0) + dataHub.schedules.length}
-              onTogglePanel={panels.listCrowdedOut && sideChat.open ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
+              onTogglePanel={panels.toggleChatList}
               onShowChats={() => navigation.changeTab(navigation.agentTab)}
               onOpenDesign={navigation.openDesign}
               onOpenDiagram={navigation.openDiagram}
@@ -464,15 +470,16 @@ export function App() {
               waitingCount={activity.waiting.length}
               onOpenInbox={overlays.open.inbox}
             />
-            {panels.showChatList && (
+            {(panels.showChatList || panels.drawer.open) && (
               <SessionSidebar
+                overPage={panels.drawer.open}
                 sessions={agent.sessions}
                 activeSession={agent.state.sessionName}
                 coworkProjects={agent.state.coworkProjects}
                 activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}
                 onTabChange={navigation.changeTab}
-                onSelect={navigation.selectSession}
-                onNew={navigation.createSession}
+                onSelect={name => { panels.drawer.close(); navigation.selectSession(name); }}
+                onNew={options => { panels.drawer.close(); navigation.createSession(options); }}
                 openPlace={openChatPlace(navigation.mainView === 'finance' ? 'finance' : navigation.activeTab, agent.state)}
                 onManageProjects={() => navigateToPage('projects')}
                 activity={activity}
@@ -495,7 +502,7 @@ export function App() {
             isDatahubPage: navigation.isDatahubPage,
             dedicatedPage: navigation.dedicatedPage,
           }}
-          layout={{ browserCovered: appCovers }}
+          layout={{ browserCovered: appCovers, onOpenPanel: dockAvailable && !(dockShown && panels.showDock) ? () => dock.setPanelOpen(true) : undefined }}
           chat={{
             displayMessages: agent.displayMessages,
             streamText: agent.streamText,
@@ -552,7 +559,6 @@ export function App() {
           }}
         />
         {dockMounted && <WorkspaceDock hidden={!dockShown || !panels.showDock} kind={isCodeChat ? 'code' : 'cowork'} layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} onOpenPane={showPane} onClosePanel={() => dock.setPanelOpen(false)} renderPane={renderDockPane} />}
-        {dockAvailable && !(dockShown && panels.showDock) && <PanelRail onOpen={() => dock.setPanelOpen(true)} />}
         {mode && !sideChatInPanel && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''}

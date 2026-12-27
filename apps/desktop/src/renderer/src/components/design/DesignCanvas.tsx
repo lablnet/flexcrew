@@ -302,12 +302,6 @@ function ArtboardView({
       onPointerLeave={handlePointerUp}
     >
       {sorted.filter((el) => !el.parentId).map((el) => renderElement(el, sorted))}
-      {sorted.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-subtle">
-          <Sparkles className="h-8 w-8 text-brand-light" />
-          <p className="m-0 text-sm">Describe your design in chat to get started</p>
-        </div>
-      )}
     </div>
   );
 }
@@ -352,7 +346,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
     <div className="flex flex-col h-full min-h-0 bg-surface-canvas">
       {motion.css && <style>{motion.css}</style>}
       {prototype.open && prototype.html && <DesignPrototypePlayer html={prototype.html} frameRef={prototype.frameRef} onClose={prototype.close} />}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
+      <div className="pane-header shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
         <div className="flex flex-[1_1_220px] items-center gap-2 min-w-0 overflow-hidden">
           <div className="flex shrink-0 items-center gap-1.5 text-brand-light">
             <Layers className="h-4 w-4" />
@@ -384,7 +378,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           )}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {!fullscreen && <SideChatLauncher />}
           {processing && (
             <span className="text-2xs text-brand-light animate-pulse mr-2">Designing…</span>
@@ -417,7 +411,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           >
             <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="text-2xs text-muted-foreground tabular-nums w-10 text-center">
+          <span className="pane-header-label text-2xs text-muted-foreground tabular-nums w-10 text-center">
             {Math.round(scale * 100)}%
           </span>
           <button
@@ -441,19 +435,21 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           )}
 
           {codeIt && (
-            <div className="ml-2">
+            <div className="ml-1">
               <CodeItButton busy={codeIt.busy} disabledReason={codeIt.disabledReason} onClick={codeIt.onClick} />
             </div>
           )}
 
-          <div className="relative ml-2">
+          <div className="relative ml-1">
             <button
               type="button"
               onClick={() => setExportOpen((o) => !o)}
+              aria-label="Export"
+              title="Export"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-brand-on text-xs font-medium border-0 cursor-pointer transition"
             >
               <Download className="h-3.5 w-3.5" />
-              Export
+              <span className="pane-header-label">Export</span>
               <ChevronDown className="h-3 w-3 opacity-70" />
             </button>
             {exportOpen && (
@@ -496,6 +492,14 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           />
         )}
 
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+        {/* Over the canvas, not in the artboard: that can be wider than the canvas, and the hint would scroll out of view. */}
+        {activeArtboard?.elements.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-4 text-center text-subtle">
+            <Sparkles className="h-8 w-8 text-brand-light" />
+            <p className="m-0 text-sm">Describe your design in chat to get started</p>
+          </div>
+        )}
         <div
           className="flex-1 overflow-auto min-h-0 min-w-0"
           style={{
@@ -519,6 +523,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
               </div>
             )}
           </div>
+        </div>
         </div>
 
         <DesignInspector

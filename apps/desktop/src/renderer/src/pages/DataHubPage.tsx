@@ -100,29 +100,29 @@ export function DataHubPage({
       {/* Left Chat Area (Specialized in web research and data extraction) */}
       <div className="flex flex-1 min-w-0 flex-col bg-surface-sidebar">
         {/* Header */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5 bg-surface-sidebar">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center ring-1 ring-indigo-500/20 shadow-sm">
+        <div className="pane-header shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5 bg-surface-sidebar">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-indigo-500/10 flex items-center justify-center ring-1 ring-indigo-500/20 shadow-sm">
               <Database className="h-4 w-4 text-indigo-400" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold text-white m-0">DataHub Studio</h1>
+                <h1 className="truncate text-sm font-semibold text-white m-0">DataHub Studio</h1>
               </div>
-              <p className="text-2xs text-subtle m-0">
+              <p className="pane-header-label truncate text-2xs text-subtle m-0">
                 Web research · Reusable templates · Excel & CSV exports
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-subtle">
+          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-subtle">
             <SideChatLauncher />
             <button type="button" onClick={() => setAlertsOpen(true)} className="text-indigo-300">
               Alerts ({schedules.unreadCount})
             </button>
             <span className="tabular-nums">{Math.round(contextUsage.percent)}% tokens</span>
-            <span className="text-subtle-dim">|</span>
-            <span className="truncate max-w-[150px]">{model}</span>
+            <span className="pane-header-label text-subtle-dim">|</span>
+            <span title={model} className="pane-header-label truncate max-w-[150px]">{model}</span>
           </div>
         </div>
 

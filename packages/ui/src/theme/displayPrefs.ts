@@ -10,6 +10,16 @@ export interface DisplayPrefs {
 
 export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = { interfaceSize: 'default', codeFont: 'mono', codeSize: 12 };
 
+/**
+ * The default size in a small window. A window can be small, or have few CSS pixels because the page is
+ * zoomed in; either way the default gets denser, in proportion to the room that is left, from 16px at the
+ * smallest window the app allows (900×600) down to 14px at 720×450. It changes gradually, so zooming in
+ * always makes things larger. A size the user picked is never changed. A window that is small by design
+ * (a chat in its own window) sets `FIXED_DEFAULT_SIZE` and keeps 16px.
+ */
+const DEFAULT_SIZE_CSS = 'var(--fixed-default-size, clamp(14px, min(14px + (100vw - 720px) / 90, 14px + (100vh - 450px) / 75), 16px))';
+export const FIXED_DEFAULT_SIZE = ['--fixed-default-size', '16px'] as const;
+
 /** Root font size per interface size. All rem-based spacing and text scales with it. */
 export const INTERFACE_SIZE_PX: Record<InterfaceSize, number> = { compact: 14, default: 16, large: 18, larger: 20 };
 
@@ -42,7 +52,7 @@ export function sanitizeDisplayPrefs(raw: unknown): DisplayPrefs {
 /** CSS variables/properties for the document root. */
 export function displayStyle(prefs: DisplayPrefs): Record<string, string> {
   return {
-    'font-size': `${INTERFACE_SIZE_PX[prefs.interfaceSize]}px`,
+    'font-size': prefs.interfaceSize === 'default' ? DEFAULT_SIZE_CSS : `${INTERFACE_SIZE_PX[prefs.interfaceSize]}px`,
     '--code-font': FONT_STACKS[prefs.codeFont],
     '--code-font-size': `${prefs.codeSize}px`,
   };

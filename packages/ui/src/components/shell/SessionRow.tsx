@@ -71,7 +71,7 @@ export function SessionRow({ title, active, pinned, hidePinIcon, archived, snipp
         onChange={(e) => onDraftChange(e.target.value)}
         onBlur={onCommitEdit}
         onKeyDown={(e) => { if (e.key === 'Enter') onCommitEdit(); else if (e.key === 'Escape') onCancelEdit(); }}
-        className="w-full rounded-lg border border-brand/50 bg-surface-input px-2.5 py-1.5 text-[13px] text-white outline-none"
+        className="w-full rounded-lg border border-brand/50 bg-surface-input px-2.5 py-1.5 text-[0.8125rem] text-white outline-none"
       />
     );
   }
@@ -98,7 +98,7 @@ export function SessionRow({ title, active, pinned, hidePinIcon, archived, snipp
               <GitBranch className="h-3.5 w-3.5" />
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate text-[13px]">{title}</span>
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{title}</span>
           {archived && <span className="shrink-0 text-3xs uppercase tracking-wide text-subtle-dim">Archived</span>}
         </span>
         {snippet && <span className="mt-0.5 line-clamp-2 break-words text-2xs leading-snug text-subtle">{snippet}</span>}

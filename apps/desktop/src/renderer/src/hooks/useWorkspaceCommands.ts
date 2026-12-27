@@ -3,6 +3,7 @@ import type { SectionId } from '../components/settings/SettingsPage.js';
 import type { PaneId } from '../lib/layout/paneLayout.js';
 import { writeChatViewChoice } from '../lib/layout/chatViewStore.js';
 import { useAppCommands } from './useAppCommands.js';
+import { setSideChatQuestion } from '../lib/sideChat.js';
 
 /** Everything the command router needs from the app shell; each is a small action or a fact, so the router holds no state of its own. */
 export interface WorkspaceCommandContext {
@@ -25,6 +26,8 @@ export interface WorkspaceCommandContext {
   chooseChatBeside(chat: string): void;
   /** Open a chat by name; the shell ignores names that belong to no saved chat. */
   openChat(chat: string): void;
+  /** Show Side Chat (its tab in the panel, or its column) without closing it when it is open. */
+  openSideChat(): void;
   startTask(command: Extract<AppCommand, { type: 'start-task' }>): void;
   open: { changes(): void; timeline(): void; skillRecorder(): void; remote(): void; race(): void; issues(): void; memory(): void; housekeeping(): void; logWatches(): void };
 }
@@ -52,6 +55,10 @@ export function useWorkspaceCommands(context: WorkspaceCommandContext): void {
         context.showPane('chat');
         return;
       case 'open-chat': context.openChat(command.chat); return;
+      case 'ask-in-side-chat':
+        setSideChatQuestion(command.text);
+        context.openSideChat();
+        return;
       case 'toggle-panel': if (context.dockAvailable) context.togglePanel(); return;
       // The agent opened the browser (or the user asked to see it): it is a tab of the panel.
       case 'open-browser': if (context.dockAvailable) context.showPane('browser'); return;

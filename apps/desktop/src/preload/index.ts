@@ -264,6 +264,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
   switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
     ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
+  forkChat: (sessionName: string, beforeMessageId?: string): Promise<{ ok: true; sessionName: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('chat:fork', sessionName, beforeMessageId),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),

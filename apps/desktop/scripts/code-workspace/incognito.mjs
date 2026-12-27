@@ -66,6 +66,10 @@ export default async function incognito(t) {
   assert.ok(await evaluate(`[...document.querySelectorAll('header.chat-header span')].some(s => s.textContent.trim() === 'Incognito')`), 'A started incognito chat must say it is incognito');
   assert.equal((await api('listSessions')).some(item => item.name === name), false, 'The incognito chat is listed');
   assert.equal(await evaluate(`[...document.querySelectorAll('aside *')].some(e => e.textContent.includes(${JSON.stringify(secret)}))`), false, 'The incognito chat shows in the chat list');
+  // A fork would be a saved copy, so the reply offers none and the host refuses one.
+  assert.ok(await evaluate(`!!document.querySelector('button[aria-label="Ask in side chat"]')`), 'The reply has no actions');
+  assert.equal(await evaluate(`document.querySelector('button[aria-label="Fork from this reply"]') === null`), true, 'An incognito reply offers Fork');
+  assert.equal((await api('forkChat', name)).ok, false, 'An incognito chat was forked');
   await shot('incognito-answered');
   step('incognito: it answers, is not listed, and gets no memory tools or tools that write to other chats');
 

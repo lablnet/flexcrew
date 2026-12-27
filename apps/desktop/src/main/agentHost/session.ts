@@ -118,6 +118,8 @@ interface SessionDependencies {
   incognito?: { has(sessionName: string): boolean; add(sessionName: string): void };
   /** The incognito chat this host showed was left: the host forgets everything it kept for it. */
   leftIncognito?(sessionName: string): void;
+  /** Whether the user turned Research on for this chat (core `services/research/researchMode.ts`). */
+  isResearchOn?(sessionName: string): boolean;
   /**
    * This host shows a chat beside the open one. Loading it must not touch what belongs to the open
    * chat: the Side Chat, the browser pane, the schedules, the "last chat" memory.
@@ -332,6 +334,7 @@ export function createDesktopSession(deps: SessionDependencies) {
       state.config.persistHistory = false;
       state.config.incognito = true;
     }
+    state.config.research = deps.isResearchOn?.(state.config.sessionName) === true;
     // A chat with its own model (a race candidate) boots with it instead of the default.
     // (Only the model fields change; the object is updated in place so later code sees one config.)
     Object.assign(state.config, deps.withChatModel?.(state.config) ?? {});

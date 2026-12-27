@@ -73,6 +73,7 @@ import { replyCount } from './lib/accessibility/turnAnnouncements.js';
 import { useAccessibilityPrefs } from './hooks/useAccessibilityPrefs.js';
 import { LiveAnnouncer } from './components/shell/LiveAnnouncer.js';
 import { useIncognitoChat } from './hooks/useIncognitoChat.js';
+import { useResearchMode } from './hooks/useResearchMode.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
@@ -119,6 +120,7 @@ export function App() {
     sessionName: agent.state?.sessionName ?? null, mode: agent.state?.agentMode ?? 'build', incognito: agent.state?.incognito === true,
     empty: (agent.state?.messages.length ?? 0) === 0, processing: agent.processing, remote: !!agent.state?.remote,
   }, agent.newSession);
+  const research = useResearchMode({ sessionName: agent.state?.sessionName, agentMode: agent.state?.agentMode, research: agent.state?.research, viewingScheduleRun: !!agent.state?.viewingScheduleRun });
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -432,6 +434,7 @@ export function App() {
       branching={messageBranching}
       queue={messageQueue}
       incognito={incognito}
+      research={research}
     >
       <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell

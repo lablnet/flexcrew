@@ -52,6 +52,12 @@ describe('createChatForker', () => {
     expect(await setup(null).forker.fork('code-1')).toMatchObject({ ok: false });
   });
 
+  it('never copies an incognito chat into a saved one', async () => {
+    const { forker, calls } = setup({ incognito: true });
+    expect(await forker.fork('code-1', 'h2')).toEqual({ ok: false, error: 'An incognito chat cannot be forked: the new chat would be saved.' });
+    expect(calls).toEqual([]);
+  });
+
   it('creates nothing when the cut leaves nothing to copy', async () => {
     const { forker, calls } = setup();
     expect(await forker.fork('code-1', 'h1')).toEqual({ ok: false, error: 'There is nothing to fork yet.' });

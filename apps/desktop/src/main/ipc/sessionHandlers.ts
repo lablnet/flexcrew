@@ -34,6 +34,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
+  setResearch,
   resumeBudget, startNestedSessionFromCard, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
   sweepIdleWorktrees,
   getSessionActivity,
@@ -145,8 +146,9 @@ export function registerSessionIpcHandlers(
 
   handle('agent:new-session', async (_e, mode?: AgentMode, options?: unknown) => {
     // A follow-up chat (suggested task, issue) stays in the folder the current chat uses.
-    const keepWorkspace = !!options && typeof options === 'object' && (options as { keepWorkspace?: unknown }).keepWorkspace === true;
-    return createSession(mode, undefined, { keepWorkspace });
+    const flags = (options && typeof options === 'object' ? options : {}) as { keepWorkspace?: unknown; incognito?: unknown };
+    // Only an explicit true counts; the session module refuses kinds of chat that cannot be incognito.
+    return createSession(mode, undefined, { keepWorkspace: flags.keepWorkspace === true, incognito: flags.incognito === true });
   });
 
   handle(
@@ -250,6 +252,9 @@ export function registerSessionIpcHandlers(
     event.sender.send('settings:changed');
     return state;
   });
+
+  // Research acts on the open chat, which the caller names, like the permission mode.
+  handle('agent:set-research', (_e, chat: unknown, on: unknown) => { assertOpenChat(chat); return setResearch(on); });
 
   handle('agent:set-permission-mode', async (_e, mode: PermissionMode, chat?: unknown) => {
     assertOpenChat(chat);

@@ -82,6 +82,10 @@ describe.runIf(hasGit)('worktree host', () => {
     await expect(host.enable()).rejects.toThrow(/not a Git repository/);
     open('chat-1', { mode: 'chat' });
     await expect(host.enable()).rejects.toThrow(/Code chats/);
+    // An incognito chat is not offered the toggle, and a direct request is refused.
+    open('code-1', { incognito: true });
+    expect(host.state().available).toBe(false);
+    await expect(host.enable()).rejects.toThrow(/incognito/);
     expect(reopened).toEqual([]);
     expect(fs.existsSync(path.join(repo, '.flexcrew'))).toBe(false);
   });

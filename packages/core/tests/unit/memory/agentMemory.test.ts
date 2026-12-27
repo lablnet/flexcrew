@@ -191,6 +191,8 @@ describe('which agents have a memory', () => {
     expect(hasAgentMemory(agent({ role: 'chat', agentMode: 'chat' }))).toBe(true);
     expect(hasAgentMemory(agent({ role: 'coding', config: { isSubagent: true } }))).toBe(false);
     expect(hasAgentMemory(agent({ role: 'coding', config: { agentMemory: false } }))).toBe(false);
+    // An incognito chat neither reads nor writes notes.
+    expect(hasAgentMemory(agent({ role: 'coding', config: { incognito: true } }))).toBe(false);
     for (const role of ['finance', 'datahub', 'design', 'diagram', 'explore']) expect(hasAgentMemory(agent({ role, agentMode: role }))).toBe(false);
   });
 

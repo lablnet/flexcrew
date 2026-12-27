@@ -88,10 +88,22 @@ Every chat transcript (desktop chats in all modes, Side Chat tabs and the web ap
 - A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
 - Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
 
+## Research
+
+Research makes a chat answer like a careful researcher, the way Claude's Research toggle does. It works in Chat, Code and Cowork chats.
+
+- Turn it on from the composer's **+** menu (**Research**). A **Research** chip appears beside the +; its cross turns it off. It belongs to the chat: it stays on for that chat until you turn it off, a new chat starts without it, and it is forgotten when the app quits.
+- While it is on, every turn of that chat is answered as a research task. The agent asks one clarifying question if the request is too vague, starts with a short plan, searches the web broadly and then narrowly, reads the best pages in full, checks important claims against a second source, and writes a report: a direct answer first, sections, a table when comparing, what is uncertain, numbered citations and a **Sources** list. It cites only pages it found or opened in that turn.
+- In Code and Cowork the agent sends `research` specialists for independent parts at the same time (two to four is usual). Chat has no specialists and works through the parts itself.
+- Nothing else changes: the same tools, approvals and spending limits apply, and the instructions are sent for each turn only, never saved into the conversation. A research turn can take a few minutes and uses more of your model's quota.
+- With an installed CLI agent (Claude Code, Codex and others) the instructions are sent with the turn as well (they are the per-turn context, which now reaches CLI agents too), but the CLI writes in its own style; Claude Code, for example, ends with a Sources list without numbered markers.
+
+Rules: core `services/research/researchMode.ts` (`canResearch`, `researchNoteFor`: only the chat's own agent, only with `web_search`) and the text in `prompts/research/researchMode.ts`, added to the turn's context in `invoke.ts`. `AgentConfig.research` is set by the host (`setResearch` and `researchChats` in `main/agentHost.ts`, IPC `agent:set-research` for the open chat only). The window side is `lib/research.ts`, `useResearchMode`, `ResearchContext`, the item in `AddAttachmentMenu` and `ResearchChip`. Real-app group: `research`.
+
 ## Fork, Ask in side chat and Rewind on a reply
 
 The toolbar under a reply in the main chat (every mode) offers, besides Copy, Read aloud and Retry:
-- **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works and for chats on another machine). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
+- **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works, for chats on another machine and for incognito chats, whose copy would be saved). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
 - **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it.
 - **Rewind.** On an earlier reply, it opens your next message for editing. Sending it continues the chat from that reply, and what came after is kept as another version ("‹ 1 / 2 ›"), as with any edit. The reply that ends the chat has no Rewind. Which message follows each reply is `userMessageAfterReplies` in `packages/ui/src/chat/lib/messageEditing.ts`.
 

@@ -32,6 +32,7 @@ import { WEB_BROWSER_TOOL_NAME } from '../../tools/webBrowser/index.js';
 import { READ_TERMINAL_TOOL_NAME } from '../../tools/terminal/index.js';
 import { PRESENT_PLAN_TOOL_NAME } from '../../tools/orchestration/presentPlan.js';
 import { SESSION_TOOL_NAMES } from '../../tools/sessions/sessionTools.js';
+import { INCOGNITO_BLOCKED_TOOLS } from '../../services/session/incognito.js';
 import { COMPARE_TO_DESIGN_TOOL_NAME } from '../../tools/design/compareToDesign.js';
 import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
 import { PULL_REQUEST_TOOL_NAMES } from '../../tools/pullRequests/index.js';
@@ -408,6 +409,7 @@ function toolsForRole(agent: AgentRuntime) {
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME, ...WAKE_TOOL_NAMES, ...PULL_REQUEST_TOOL_NAMES);
   // Memory: a chat's own Code, Cowork or Chat agent, while the user has left it on (`chatMemoryAccess.ts`).
   if (!hasAgentMemory(agent)) effectiveDisallowed.push(...AGENT_MEMORY_TOOL_NAMES);
+  if (agent.config.incognito) effectiveDisallowed.push(...INCOGNITO_BLOCKED_TOOLS);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.
   if (agent.agentMode !== 'build') effectiveDisallowed.push(COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =

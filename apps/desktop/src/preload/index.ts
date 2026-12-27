@@ -272,7 +272,7 @@ const agentApi = {
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,
@@ -427,6 +427,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
+  setResearch: (sessionName: string, on: boolean): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-research', sessionName, on),
   setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>

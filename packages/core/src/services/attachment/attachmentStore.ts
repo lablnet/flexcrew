@@ -32,6 +32,11 @@ export function getAttachmentsRoot(sessionStoreRoot: string, sessionName: string
   return dir;
 }
 
+/** Deletes every file staged for a chat (used when an incognito chat ends). Missing folders are fine. */
+export function removeStagedAttachments(sessionStoreRoot: string, sessionName: string): void {
+  fs.rmSync(getAttachmentsRoot(sessionStoreRoot, sessionName), { recursive: true, force: true });
+}
+
 function attachmentId(): string {
   return `att-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 }

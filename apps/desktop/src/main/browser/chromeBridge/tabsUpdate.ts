@@ -1,4 +1,5 @@
 import type { ChromeBridgeTab } from '@flexcrew/core/types/browserProfiles.js';
+import type { ChromeControlRequest } from './chromeControl.js';
 
 /** Upper bound on tabs accepted from one `tabs_update` frame. */
 export const MAX_BRIDGE_TABS = 500;
@@ -59,4 +60,11 @@ export function parseBridgeTabs(raw: unknown): ChromeBridgeTab[] | undefined {
 /** True when a decoded frame claims to be an unsolicited `tabs_update` push. */
 export function isTabsUpdateFrame(frame: unknown): frame is { type: 'tabs_update'; tabs?: unknown } {
   return Boolean(frame) && typeof frame === 'object' && (frame as { type?: unknown }).type === 'tabs_update';
+}
+
+/** Read an unsolicited `control_request` push (a button in the agent's Chrome tab); anything else is undefined. */
+export function parseControlRequest(frame: unknown): ChromeControlRequest | undefined {
+  if (!frame || typeof frame !== 'object') return undefined;
+  const { type, request } = frame as { type?: unknown; request?: unknown };
+  return type === 'control_request' && (request === 'take' || request === 'give-back') ? request : undefined;
 }

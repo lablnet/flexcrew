@@ -28,6 +28,45 @@
 }
 
 /*
+ * The composer's controls answer to its own width too. They sit in one row, or in two when the folder and
+ * mode leave no room for the model. In a narrow composer the model gets a line of its own, so its name is
+ * readable and Send stays beside the other buttons.
+ */
+.composer {
+  container-type: inline-size;
+}
+@container (max-width: 440px) {
+  .composer-end {
+    display: contents;
+  }
+  .composer-model {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .composer-actions {
+    margin-left: auto;
+  }
+}
+
+/* Diagram Studio beside a chat in a small window: the source above the drawing instead of beside it. */
+.diagram-studio {
+  container: diagram-studio / inline-size;
+}
+@container diagram-studio (max-width: 560px) {
+  .diagram-split {
+    flex-direction: column;
+  }
+  .diagram-split > .diagram-split-code {
+    width: 100% !important;
+    max-width: none;
+    height: 38%;
+  }
+  .diagram-split > [role='separator'] {
+    display: none;
+  }
+}
+
+/*
  * Window dragging. The macOS window has a hidden title bar, so the app must declare where it can be
  * dragged: a strip along the top edge plus any element marked .app-drag (e.g. page headers).
  * Interactive elements opt out so they stay clickable inside drag regions.

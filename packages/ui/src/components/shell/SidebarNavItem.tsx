@@ -18,7 +18,7 @@ export function SidebarNavItem({ icon: Icon, label, active, trailing, onClick }:
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group flex w-full items-center gap-2.5 rounded-lg border-0 px-2.5 py-1.5 text-left text-[13px] transition cursor-pointer',
+        'group flex w-full items-center gap-2.5 rounded-lg border-0 px-2.5 py-1.5 text-left text-[0.8125rem] transition cursor-pointer',
         active ? 'bg-white/[0.08] text-white' : 'bg-transparent text-subtle-light hover:bg-white/[0.05] hover:text-white',
       )}
     >

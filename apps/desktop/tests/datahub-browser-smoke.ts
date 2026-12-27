@@ -208,6 +208,7 @@ async function main() {
       await view.webContents.executeJavaScript('typeof require + ":" + typeof window.agentApi'),
       'undefined:undefined'
     );
+    const appFrame = { url: 'file:///app/index.html' };
     assert.throws(
       () =>
         assertApplicationSender({
@@ -217,9 +218,10 @@ async function main() {
       /application main frame/
     );
     assert.doesNotThrow(() =>
+      // The test window shows about:blank here; the guard also requires one of the app's own pages.
       assertApplicationSender({
-        sender: window.webContents,
-        senderFrame: window.webContents.mainFrame,
+        sender: { id: window.webContents.id, mainFrame: appFrame },
+        senderFrame: appFrame,
       } as any)
     );
     const reveal = first.nodes.find((node: any) => node.selector === '#reveal');
@@ -382,7 +384,8 @@ async function main() {
       await view.webContents.executeJavaScript('document.querySelector("#search").value'),
       'recorded'
     );
-    assert.deepEqual(view.getBounds(), { x: 400, y: 80, width: 600, height: 650 });
+    // A small screen makes the window shorter than asked, and the page is kept inside it.
+    assert.deepEqual(view.getBounds(), { x: 400, y: 80, width: 600, height: Math.min(650, window.getContentSize()[1] - 80) });
     // Agent navigation clicks must stay visible and must not trigger manual takeover.
     await browser.command('chat-a', { action: 'click', selector: '#link' });
     assert(browser.state('chat-a').url.endsWith('/second'));

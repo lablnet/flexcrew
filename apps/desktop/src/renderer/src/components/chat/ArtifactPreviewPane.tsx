@@ -125,7 +125,7 @@ export function ArtifactPreviewPane({
                     >
                       {getFileIcon(itemKind)}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] text-white">
+                        <span className="block truncate text-[0.8125rem] text-white">
                           {item.name}{item.purpose === 'preview' ? ' · QA preview' : ''}
                         </span>
                         <span className="block truncate text-2xs text-subtle-dim">{item.path}</span>

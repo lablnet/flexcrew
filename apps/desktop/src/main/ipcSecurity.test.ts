@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, FLEX_PILOT_BAR_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, isSenderPageTrusted } = await import('./ipcSecurity.js');
+const { AGENT_OVERLAY_ALLOWED_CHANNELS, CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, FLEX_PILOT_BAR_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted, isSenderPageTrusted } = await import('./ipcSecurity.js');
 const { REGION_OVERLAY_URL } = await import('./capture/regionOverlayPage.js');
+const { AGENT_OVERLAY_URL } = await import('./browser/agentOverlayPage.js');
 
 /** Channels a preload file invokes, read from its source. */
 function invokedChannels(file: string): string[] {
@@ -22,8 +23,16 @@ describe('IPC trust scopes', () => {
     expect(isChannelAllowedForScope('capture', undefined)).toBe(false);
   });
 
+  it('the layer above the browser page may only ask for control', () => {
+    expect([...AGENT_OVERLAY_ALLOWED_CHANNELS]).toEqual(['agent-overlay:take-control']);
+    for (const channel of ['datahub:browser-control', 'datahub:browser-open', 'agent:send-message', 'agent:approve', undefined]) {
+      expect(isChannelAllowedForScope('agent-overlay', channel)).toBe(false);
+    }
+  });
+
   it('the overlay and Crew preloads invoke exactly their allowlists', () => {
     expect(invokedChannels('capture.ts')).toEqual([...CAPTURE_ALLOWED_CHANNELS].sort());
+    expect(invokedChannels('agentOverlay.ts')).toEqual([...AGENT_OVERLAY_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('crew.ts')).toEqual([...CREW_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('chatWindow.ts')).toEqual([...CHAT_WINDOW_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('flexPilotBar.ts')).toEqual([...FLEX_PILOT_BAR_ALLOWED_CHANNELS].sort());
@@ -63,7 +72,8 @@ describe('isFrameUrlTrusted', () => {
     expect(isFrameUrlTrusted('file:///app/out/renderer/index.html')).toBe(true);
     expect(isFrameUrlTrusted('http://localhost:5173/', 'http://localhost:5173')).toBe(true);
     for (const url of [undefined, '', 'https://evil.example/', 'about:blank', 'http://localhost:5173/']) expect(isFrameUrlTrusted(url)).toBe(false);
-    // Only the screenshot overlay's own window may show a page built in memory.
+    // Only the two overlays may show a page built in memory.
+    expect(isFrameUrlTrusted('data:text/html,<p>overlay</p>', undefined, 'agent-overlay')).toBe(true);
     expect(isFrameUrlTrusted('data:text/html,<p>overlay</p>', undefined, 'capture')).toBe(true);
     for (const scope of ['application', 'crew', 'chat-window', null] as const) expect(isFrameUrlTrusted('data:text/html,<p>x</p>', undefined, scope)).toBe(false);
     expect(isFrameUrlTrusted('https://evil.example/', undefined, 'capture')).toBe(false);
@@ -80,6 +90,15 @@ describe('isSenderPageTrusted', () => {
     for (const url of [undefined, '', otherData, `${REGION_OVERLAY_URL}x`, REGION_OVERLAY_URL.slice(0, -1), 'about:blank', 'file:///app/out/renderer/index.html', `${dev}/`, 'https://evil.example/']) {
       expect(isSenderPageTrusted('capture', url, dev)).toBe(false);
     }
+  });
+
+  it('trusts the layer above the browser page only on its own fixed page', () => {
+    expect(isSenderPageTrusted('agent-overlay', AGENT_OVERLAY_URL)).toBe(true);
+    expect(isSenderPageTrusted('agent-overlay', AGENT_OVERLAY_URL, dev)).toBe(true);
+    for (const url of [undefined, '', REGION_OVERLAY_URL, `${AGENT_OVERLAY_URL}x`, 'data:text/html,hi', 'file:///app/out/renderer/index.html', `${dev}/`, 'https://evil.example/']) {
+      expect(isSenderPageTrusted('agent-overlay', url, dev)).toBe(false);
+    }
+    expect(isSenderPageTrusted('capture', AGENT_OVERLAY_URL, dev)).toBe(false);
   });
 
   it('never trusts a data: page in any other scope, not even the overlay page', () => {

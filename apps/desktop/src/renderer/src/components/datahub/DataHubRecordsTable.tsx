@@ -108,7 +108,7 @@ export function DataHubRecordsTable({
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-subtle-muted text-micro shrink-0">
+          <div className="flex items-center gap-2 text-subtle-muted text-1xs shrink-0">
             <span>
               Showing {filteredRows.length} of {totalCount ?? rows.length} rows
             </span>

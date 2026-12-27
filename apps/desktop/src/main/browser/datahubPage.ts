@@ -16,6 +16,9 @@ interface PageHooks {
   load(url: string, check: () => void): Promise<void>;
   record(step: Omit<StepWrightStep, 'id'>): void;
   publish(): void;
+  /** Show the agent's cursor at a page point before it acts there. */
+  pointAt?(point: { x: number; y: number }, action: 'click' | 'fill'): Promise<void>;
+  cursorShown?(): boolean;
 }
 export interface BrowserPage extends TemplatePage {
   interact(
@@ -73,6 +76,10 @@ export function createBrowserPage(
     entry.driving = true;
     let result: any;
     try {
+      if (hooks.pointAt && hooks.cursorShown?.() && (action === 'click' || action === 'fill')) {
+        await hooks.pointAt(await runBrowserDom(entry.view.webContents, 'locate', { locator }), action);
+        check();
+      }
       result = await runBrowserDom(entry.view.webContents, action, { locator, value });
       await settle(milliseconds);
       await hooks.handoff();

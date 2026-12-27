@@ -68,7 +68,7 @@ export function DataHubTemplateBuilder({
             key={tab}
             onClick={() => editor.setTab(tab)}
             className={
-              'border-0 border-b-2 bg-transparent px-0 py-2 text-micro cursor-pointer ' +
+              'border-0 border-b-2 bg-transparent px-0 py-2 text-1xs cursor-pointer ' +
               (editor.tab === tab
                 ? 'border-indigo-400 text-indigo-300'
                 : 'border-transparent text-subtle-muted hover:text-white')
@@ -82,7 +82,7 @@ export function DataHubTemplateBuilder({
         {(editor.error || draft?.error) && (
           <p
             role="alert"
-            className="m-0 rounded-lg bg-red-400/10 px-2.5 py-2 text-micro text-red-300"
+            className="m-0 rounded-lg bg-red-400/10 px-2.5 py-2 text-1xs text-red-300"
           >
             {editor.error || draft?.error}
           </p>
@@ -104,7 +104,7 @@ export function DataHubTemplateBuilder({
                   {parent ? 'Detail page' : 'Source page'}
                 </p>
                 <p
-                  className="m-0 mt-1 truncate text-micro text-subtle-light"
+                  className="m-0 mt-1 truncate text-1xs text-subtle-light"
                   title={draft?.detail?.url ?? draft?.sourceUrl}
                 >
                   {parent ? `Source → ${parent.name}` : 'Select the columns you need'}
@@ -132,7 +132,7 @@ export function DataHubTemplateBuilder({
             {draft?.picking && (
               <p
                 role="status"
-                className="m-0 rounded-xl border border-dashed border-indigo-400/30 p-3 text-micro text-indigo-200"
+                className="m-0 rounded-xl border border-dashed border-indigo-400/30 p-3 text-1xs text-indigo-200"
               >
                 Click page content below to select it. Links won’t open. Press Escape to cancel.
               </p>
@@ -140,7 +140,7 @@ export function DataHubTemplateBuilder({
             {!visible.length && !draft?.selection && !draft?.picking && (
               <div className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center">
                 <Layers size={18} className="mx-auto mb-2 text-subtle-dim" />
-                <p className="m-0 text-micro text-subtle-muted">
+                <p className="m-0 text-1xs text-subtle-muted">
                   {parent
                     ? 'Pick fields on this detail page. They’ll be extracted from each linked record.'
                     : 'Pick a name, website, image, or any page text to create your first column.'}
@@ -174,7 +174,7 @@ export function DataHubTemplateBuilder({
           <>
             <span
               role="status"
-              className="inline-flex items-center gap-2 text-micro text-subtle-muted"
+              className="inline-flex items-center gap-2 text-1xs text-subtle-muted"
             >
               <Loader2 size={13} className="animate-spin" />
               Working…

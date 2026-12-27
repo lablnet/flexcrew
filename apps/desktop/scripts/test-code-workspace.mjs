@@ -42,6 +42,7 @@ import newChatGroup from './code-workspace/new-chat.mjs';
 import raceGroup from './code-workspace/race.mjs';
 import timelineGroup from './code-workspace/timeline.mjs';
 import dockGroup from './code-workspace/dock.mjs';
+import browserControlGroup from './code-workspace/browser-control.mjs';
 import tasksGroup from './code-workspace/tasks.mjs';
 import designCompareGroup from './code-workspace/design-compare.mjs';
 import remoteGroup from './code-workspace/remote.mjs';
@@ -64,6 +65,7 @@ import layoutGroup from './code-workspace/layout.mjs';
 import projectPaneGroup from './code-workspace/project-pane.mjs';
 import sidePanelGroup from './code-workspace/side-panel.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
+import smallWindowGroup from './code-workspace/small-window.mjs';
 import accessibilityGroup from './code-workspace/accessibility.mjs';
 import incognitoGroup from './code-workspace/incognito.mjs';
 import researchGroup from './code-workspace/research.mjs';
@@ -83,7 +85,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'flex-pilot', 'crew', 'voice-tasks', 'voice-settings', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'accessibility', 'incognito', 'research', 'project-pane', 'side-panel', 'marketing-captures'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'server', 'skill-recorder', 'flex-pilot', 'crew', 'voice-tasks', 'voice-settings', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'small-window', 'accessibility', 'incognito', 'research', 'project-pane', 'side-panel', 'browser-control', 'marketing-captures'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -303,7 +305,8 @@ const shot = async name => {
 };
 
 try {
-  await import(pathToFileURL(resolve(desktop, 'out/main/index.js')).href);
+  // FLEXCREW_TEST_OUT names another build folder, so a check need not replace the `out/` a running dev app uses.
+  await import(pathToFileURL(resolve(desktop, process.env.FLEXCREW_TEST_OUT ?? 'out', 'main/index.js')).href);
   // (shared state lives on S)
   await waitFor(async () => {
     const found = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().includes('index.html'));
@@ -530,12 +533,14 @@ try {
   group('layout', ['deep-links'], () => layoutGroup(t));
 
   group('text-fit', ['deep-links'], () => textFitGroup(t));
+  group('small-window', ['deep-links'], () => smallWindowGroup(t));
   group('accessibility', ['deep-links'], () => accessibilityGroup(t));
   group('incognito', ['deep-links'], () => incognitoGroup(t));
   group('research', ['deep-links'], () => researchGroup(t));
 
   group('project-pane', ['deep-links'], () => projectPaneGroup(t));
   group('side-panel', ['deep-links'], () => sidePanelGroup(t));
+  group('browser-control', ['deep-links'], () => browserControlGroup(t));
 
   /** What a group file gets: the shared state and the harness helpers above (`code-workspace/<name>.mjs`). */
   const t = {

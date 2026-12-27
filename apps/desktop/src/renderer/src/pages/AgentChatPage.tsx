@@ -46,6 +46,8 @@ interface AgentChatPageProps {
   deliverables?: DeliverableFile[];
   /** The machine this chat works on, when its folder is on another computer. */
   remote?: { machine: string; folder: string };
+  /** Opens the panel beside the chat; set while that panel is closed. */
+  onOpenPanel?: () => void;
   permissionMode?: PermissionMode;
   /** The Worktree toggle of the open chat. */
   worktree?: import('../../../shared/types/worktree.js').WorktreeState;
@@ -101,6 +103,7 @@ export function AgentChatPage({
   pickingWorkspace,
   deliverables = [],
   remote,
+  onOpenPanel,
 }: AgentChatPageProps) {
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
@@ -124,6 +127,7 @@ export function AgentChatPage({
         onTogglePreview={togglePreview}
         deliverablesCount={deliverables.length}
         remote={remote}
+        onOpenPanel={onOpenPanel}
       />
 
       {viewingScheduleRun && (

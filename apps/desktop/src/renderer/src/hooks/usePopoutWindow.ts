@@ -25,6 +25,9 @@ function mirrorAppearance(popup: Window): () => void {
       if (value === null) target.documentElement.removeAttribute(name);
       else target.documentElement.setAttribute(name, value);
     }
+    // The default text size follows the room in a window, and a pop-out is small by design: a pane keeps
+    // the size it has in the app instead of shrinking when it moves out.
+    target.documentElement.style.fontSize = getComputedStyle(source.documentElement).fontSize;
     target.body.className = source.body.className;
     target.body.setAttribute('style', source.body.getAttribute('style') ?? '');
   };
@@ -33,6 +36,8 @@ function mirrorAppearance(popup: Window): () => void {
   const observer = new MutationObserver(copyRootAttributes);
   observer.observe(source.documentElement, { attributes: true, attributeFilter: [...MIRRORED_ROOT_ATTRIBUTES] });
   observer.observe(source.body, { attributes: true });
+  // The size also changes with the main window's size, which changes no attribute.
+  window.addEventListener('resize', copyRootAttributes);
   const styles = new MutationObserver(records => {
     const changed = new Set<HTMLElement>();
     for (const record of records) {
@@ -55,7 +60,7 @@ function mirrorAppearance(popup: Window): () => void {
     }
   });
   styles.observe(source.head, { childList: true, subtree: true, characterData: true });
-  return () => { observer.disconnect(); styles.disconnect(); };
+  return () => { observer.disconnect(); styles.disconnect(); window.removeEventListener('resize', copyRootAttributes); };
 }
 
 /** Whether the new window already shows our bundled page (it starts as a blank page and then navigates). */

@@ -201,6 +201,10 @@ export function createDomActions(
     if (!selectors.visible(element) || disabled(element))
       throw new Error('Target is hidden or disabled.');
     element.scrollIntoView({ block: 'center' });
+    if (action === 'locate') {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
     if (action === 'click') {
       const target = selectors.selector(element);
       if (!(element instanceof HTMLElement)) throw new Error('Target does not support clicks.');

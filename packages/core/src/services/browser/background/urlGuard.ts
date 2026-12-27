@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import type { BrowserEngine } from '../../../types/backgroundBrowser.js';
 
 /** A URL the background browser may be asked to load. */
 export interface BrowserTarget {
@@ -100,10 +101,16 @@ export async function classifyBrowserUrl(raw: string, resolve: Resolve = systemR
 }
 
 /** Approval text: the user sees exactly where the background browser is about to go. */
-export function describeBrowserOpen(target: BrowserTarget, reason: 'first-open' | 'local-address'): string {
+export function describeBrowserOpen(
+  target: BrowserTarget,
+  reason: 'first-open' | 'local-address',
+  engine: BrowserEngine = 'built-in'
+): string {
   return [
     reason === 'local-address'
-      ? 'Let the agent open an address on this computer or your local network in the in-app browser.'
+      ? `Let the agent open an address on this computer or your local network in ${engine === 'chrome' ? 'your own Chrome' : 'the in-app browser'}.`
+      : engine === 'chrome'
+      ? 'Let the agent use your own Chrome for this chat, in a tab of the FlexCrew group. Sites where you are signed in open with your account. Choose the Embedded Browser in Settings → Browser & network to keep the agent out of your Chrome.'
       : "Let the agent use FlexCrew's in-app browser in the background for this chat. Nothing opens on screen; open the Browser pane at any time to see the page. It is not your own Chrome.",
     `Address: ${target.url}`,
     `Site: ${target.host}`,

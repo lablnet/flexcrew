@@ -104,7 +104,13 @@ export const BrowserBoundsSchema = z
     height: z.number().min(0).max(20000),
   })
   .nullable();
+/**
+ * Who controls a chat's browser page: nobody (the user browses freely), the agent (from its first
+ * action until its turn ends), or the user after taking control during a turn.
+ */
+export type BrowserController = 'none' | 'agent' | 'user';
 export const BrowserControlSchema = z.enum([
+  'take-control',
   'cancel-run',
   'back',
   'forward',
@@ -120,6 +126,7 @@ export const BrowserControlSchema = z.enum([
 ]);
 export type BrowserBounds = { x: number; y: number; width: number; height: number };
 export type BrowserControl =
+  | 'take-control'
   | 'cancel-run'
   | 'back'
   | 'forward'
@@ -155,6 +162,10 @@ export interface DataHubBrowserState {
   url: string;
   title: string;
   loading: boolean;
+  /** Absent where control is not managed (scheduled-run monitors). */
+  controller?: BrowserController;
+  /** Who controls the agent's tab in the user's own Chrome (Connected Chrome). */
+  chromeController?: BrowserController;
   paused: boolean;
   pauseReason?: 'manual' | 'hidden' | 'interrupted' | 'closed' | 'error' | 'handoff';
   handoff?: DataHubAccessGate & { startedAt: number };

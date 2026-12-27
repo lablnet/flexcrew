@@ -4,6 +4,8 @@
  * injected functions cannot reference anything from this module.
  */
 
+import { withoutLayer } from './control.js';
+
 /** Build the element selector for click/fill; snapshot refs look like `e12`. */
 export function refSelector(req) {
   if (req.ref) {
@@ -15,7 +17,7 @@ export function refSelector(req) {
 
 export async function screenshot(tab) {
   await chrome.tabs.update(tab.id, { active: true });
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+  const dataUrl = await withoutLayer(tab.id, () => chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' }));
   return {
     kind: 'screenshot',
     screenshot_id: `chrome_${Date.now()}`,

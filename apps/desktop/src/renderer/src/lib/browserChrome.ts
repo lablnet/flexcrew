@@ -32,19 +32,24 @@ export type SiteIndicator = 'none' | 'secure' | 'insecure' | 'ask' | 'blocked';
 
 /** Infobar under the toolbar describing who controls the page. */
 export interface AgentBarModel {
-  tone: 'ready' | 'manual' | 'waiting' | 'recording';
+  tone: 'idle' | 'agent' | 'manual' | 'waiting' | 'recording';
   message: string;
   actionLabel?: string;
   onAction?: () => void;
 }
 
+/** The agent is working on the page, so the page and its controls wait for Take control. */
+export function agentHasControl(state: DataHubBrowserState | null): boolean {
+  return state?.controller === 'agent' && !state.handoff;
+}
+
 /**
- * True while the user must not change tabs, profiles or start new work: a local
- * action is in flight, a human handoff is pending, or a run is active/waiting.
+ * True while the user must not change tabs, profiles or start new work: a local action is in
+ * flight, the agent has control, a human handoff is pending, or a run is active/waiting.
  */
 export function isBrowserLocked(state: DataHubBrowserState | null, busy: boolean): boolean {
   const status = state?.execution?.status;
-  return busy || !!state?.handoff || status === 'running' || status === 'waiting';
+  return busy || agentHasControl(state) || !!state?.handoff || status === 'running' || status === 'waiting';
 }
 
 /** Describe the page's address for the omnibox icon (site rule first, then the scheme). */
@@ -55,12 +60,18 @@ export function siteIndicator(state: DataHubBrowserState | null): SiteIndicator 
   return state.url.startsWith('https://') ? 'secure' : 'insecure';
 }
 
-/** Build the infobar text and its one action from the browser's control state. */
+/**
+ * Build the infobar text and its one action from the browser's control state. There is a bar whenever
+ * a page is open, also when nobody is working: a bar that comes and goes would resize the page, and
+ * the agent's screenshot coordinates would no longer match it.
+ */
 export function buildAgentBar(
   state: DataHubBrowserState | null,
   control: (action: BrowserControl) => void
 ): AgentBarModel | null {
-  if (!state?.open) return null;
+  // The agent's tab is in the user's own Chrome, so this shows also while no page is open here.
+  const chromeBar = state && buildChromeBar(state, control);
+  if (!state?.open) return chromeBar;
   if (state.handoff) {
     return {
       tone: 'waiting',
@@ -69,6 +80,23 @@ export function buildAgentBar(
       onAction: () => control('resume'),
     };
   }
+  if (agentHasControl(state)) {
+    return {
+      tone: 'agent',
+      message: 'The agent is using this page.',
+      actionLabel: 'Take control',
+      onAction: () => control('take-control'),
+    };
+  }
+  if (state.controller === 'user') {
+    return {
+      tone: 'manual',
+      message: 'You have control. The agent is waiting.',
+      actionLabel: 'Give back control',
+      onAction: () => control('resume'),
+    };
+  }
+  if (chromeBar) return chromeBar;
   if (state.recording) {
     return {
       tone: 'recording',
@@ -86,12 +114,26 @@ export function buildAgentBar(
           : 'You have control. The agent is paused.';
     return { tone: 'manual', message, actionLabel: 'Let agent continue', onAction: () => control('resume') };
   }
-  return {
-    tone: 'ready',
-    message: 'The agent can use this page. Clicking in the page pauses it.',
-    actionLabel: 'Pause agent',
-    onAction: () => control('pause'),
-  };
+  return { tone: 'idle', message: 'You are browsing. The agent is not using this page.' };
+}
+
+/** The same bar for the agent's tab in the user's own Chrome; null while the agent is not using it. */
+function buildChromeBar(state: DataHubBrowserState, control: (action: BrowserControl) => void): AgentBarModel | null {
+  if (state.chromeController === 'agent')
+    return {
+      tone: 'agent',
+      message: 'The agent is using a tab in your Chrome.',
+      actionLabel: 'Take control',
+      onAction: () => control('take-control'),
+    };
+  if (state.chromeController === 'user')
+    return {
+      tone: 'manual',
+      message: 'You have control of the Chrome tab. The agent is waiting.',
+      actionLabel: 'Give back control',
+      onAction: () => control('resume'),
+    };
+  return null;
 }
 
 /** Everything the "⋮" browser menu shows and the callbacks its entries trigger. */
@@ -143,7 +185,7 @@ export function buildBrowserMenu({
       id: 'record',
       label: state?.recording ? 'Stop recording' : 'Record my actions',
       icon: Circle,
-      disabled: !open,
+      disabled: !open || (agentHasControl(state) && !state?.recording),
       separatorBefore: true,
       onSelect: () => actions.control(state?.recording ? 'stop-recording' : 'record'),
     },

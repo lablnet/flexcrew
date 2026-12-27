@@ -92,7 +92,7 @@ export function DataHubCatalog({
             <div className="text-center py-10 px-4 text-xs text-subtle">
               <Layers className="h-8 w-8 mx-auto mb-2 text-subtle-dim opacity-50" />
               <p className="font-medium text-white mb-1">No datasets yet</p>
-              <p className="text-micro leading-relaxed">
+              <p className="text-1xs leading-relaxed">
                 Start an extraction prompt in chat to populate structured datasets.
               </p>
             </div>
@@ -113,7 +113,7 @@ export function DataHubCatalog({
           <div className="text-center py-10 px-4 text-xs text-subtle">
             <Code className="h-8 w-8 mx-auto mb-2 text-subtle-dim opacity-50" />
             <p className="font-medium text-white mb-1">No templates yet</p>
-            <p className="text-micro leading-relaxed">
+            <p className="text-1xs leading-relaxed">
               Ask the agent to validate and save a template for reusable runs.
             </p>
           </div>

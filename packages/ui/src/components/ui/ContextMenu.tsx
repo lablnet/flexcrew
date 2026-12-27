@@ -53,14 +53,14 @@ export function ContextMenu({ x, y, items, onClose, label = 'Actions' }: Context
             title={title}
             onClick={() => { onClose(); onSelect(); }}
             className={cn(
-              'flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[13px] transition',
+              'flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[0.8125rem] transition',
               'hover:bg-white/[0.07] focus-visible:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
               danger ? 'text-red-400' : 'text-white',
             )}
           >
             {Icon && <Icon className="h-4 w-4 shrink-0" />}
             <span className="min-w-0 flex-1 truncate">{text}</span>
-            {hint && <span className="shrink-0 text-micro text-subtle-dim">{hint}</span>}
+            {hint && <span className="shrink-0 text-1xs text-subtle-dim">{hint}</span>}
             {checked !== undefined && (
               <Check className={cn('h-3.5 w-3.5 shrink-0 text-brand-light', !checked && 'invisible')} />
             )}

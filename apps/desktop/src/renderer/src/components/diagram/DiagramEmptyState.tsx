@@ -17,7 +17,7 @@ export function DiagramEmptyState({
   onSendPrompt,
 }: DiagramEmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-5 py-7 text-center">
+    <div className="flex flex-col items-center justify-center w-full max-w-3xl m-auto px-5 py-[clamp(0.75rem,4vh,1.75rem)] text-center">
       <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10">
         <GitBranch className="h-6 w-6 text-indigo-300" />
       </div>

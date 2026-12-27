@@ -7,6 +7,7 @@ import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js'
 import { useVmBadge } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
+import { PanelRail } from '../dock/PanelRail.js';
 import { IncognitoButton } from './IncognitoButton.js';
 import { useIncognito } from '../../contexts/IncognitoContext.js';
 import { INCOGNITO_COPY } from '../../lib/incognito.js';
@@ -32,6 +33,8 @@ interface ChatHeaderProps {
   onTogglePreview?: () => void;
   deliverablesCount?: number;
   remote?: { machine: string; folder: string };
+  /** Opens the panel beside the chat; set while that panel is closed. */
+  onOpenPanel?: () => void;
 }
 
 /** Small circular gauge for context usage; color comes from the surrounding text color. */
@@ -74,6 +77,7 @@ export function ChatHeader({
   onTogglePreview,
   deliverablesCount = 0,
   remote,
+  onOpenPanel,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
@@ -124,7 +128,7 @@ export function ChatHeader({
                 type="button"
                 onClick={title.start}
                 title="Click to rename"
-                className="-mx-2 max-w-full cursor-text truncate rounded-md border-0 bg-transparent px-2 py-1 text-left text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                className="-mx-2 max-w-[calc(100%+1rem)] cursor-text truncate rounded-md border-0 bg-transparent px-2 py-1 text-left text-sm font-semibold text-white transition hover:bg-white/[0.06]"
               >
                 {titleFor(sessionName, fallbackTitle)}
               </button>
@@ -175,6 +179,7 @@ export function ChatHeader({
               <UsageRing percent={percent} className={usageColor(percent)} />
             </button>
           )}
+          {onOpenPanel && <PanelRail onOpen={onOpenPanel} />}
         </div>
     </header>
   );

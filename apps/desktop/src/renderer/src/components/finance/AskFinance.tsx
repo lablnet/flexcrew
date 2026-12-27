@@ -81,11 +81,11 @@ export function AskFinance(props: FinanceConversationProps) {
       </div>
 
       {empty ? (
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-8 flex flex-col">
-          <div className="m-auto w-full max-w-xl py-6">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/15 ring-1 ring-indigo-400/20"><Wallet size={26} className="text-indigo-300" /></div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-[clamp(0.75rem,4vh,2rem)] flex flex-col">
+          <div className="m-auto w-full max-w-xl py-[clamp(0rem,3vh,1.5rem)]">
+            <div className="mx-auto mb-[clamp(0.625rem,2.5vh,1.25rem)] flex h-[clamp(2.5rem,8vh,3.5rem)] w-[clamp(2.5rem,8vh,3.5rem)] items-center justify-center rounded-2xl bg-indigo-500/15 ring-1 ring-indigo-400/20"><Wallet size={26} className="text-indigo-300" /></div>
             <p className="m-0 text-center text-[10px] uppercase tracking-widest font-medium text-indigo-300">Your Finance agent</p>
-            <h3 className="mt-3 mb-3 text-center text-2xl font-semibold text-white">Let’s make sense of your numbers</h3>
+            <h3 className="my-[clamp(0.375rem,1.5vh,0.75rem)] text-center text-2xl font-semibold text-white">Let’s make sense of your numbers</h3>
             <p className="mx-auto max-w-md text-center text-sm leading-relaxed text-zinc-400">Ask what changed, check your budget, or explore your next business decision. I’ll show the calculations and the records behind the answer.</p>
             <div className="mt-7 grid gap-2">
               {suggestions.map(({ title, text, icon: Icon }) => (

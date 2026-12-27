@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EditSnapshot } from '../../../src/services/agent/editSnapshotStore.js';
 import { buildTimeline, filesAfterTurn, historyThroughTurn, turnChanges, type TimelineMessage } from '../../../src/services/timeline/timeline.js';
-import { ForkError, createForkWorktree, uncommittedPaths } from '../../../src/services/timeline/fork.js';
+import { ForkError, createForkWorktree, safeRelative, uncommittedPaths } from '../../../src/services/timeline/fork.js';
 
 const human = (id: string, text: string, at?: string): TimelineMessage => ({ getType: () => 'human', id, content: text, additional_kwargs: at ? { timestamp: at } : {} });
 const ai = (text: string): TimelineMessage => ({ getType: () => 'ai', content: text });
@@ -126,6 +126,17 @@ describe('createForkWorktree', () => {
     const plain = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-plain-')));
     expect(() => createForkWorktree({ sourceFolder: plain, sessionName: 'x', filesAfterTurn: new Map() })).toThrow(ForkError);
     fs.rmSync(plain, { recursive: true, force: true });
+  });
+});
+
+describe('safeRelative', () => {
+  it('keeps .git and .flexcrew out however the path is written, and answers with forward slashes', () => {
+    // Windows writes these with backslashes; the guard must see the same folders either way.
+    for (const file of ['.git/config', '.git\\config', '.flexcrew/x', '.flexcrew\\x', 'src\\..\\.git\\HEAD', '..\\escape.txt', 'C:\\Windows\\x', '/etc/passwd']) {
+      expect(safeRelative(file)).toBeNull();
+    }
+    expect(safeRelative('sub\\deep.txt')).toBe('sub/deep.txt');
+    expect(safeRelative('./sub/../a.txt')).toBe('a.txt');
   });
 });
 

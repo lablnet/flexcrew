@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import * as path from 'node:path';
 import { pickEnvironment } from '../../utils/environment.js';
 
 const GIT_ENV_ALLOWLIST = [
@@ -38,9 +39,13 @@ export function gitBytes(cwd: string, args: readonly string[]): Buffer | null {
   return result.status === 0 && Buffer.isBuffer(result.stdout) ? result.stdout : null;
 }
 
-/** The top folder of the repository that contains `folder`, or null when it is not in one. */
+/**
+ * The top folder of the repository that contains `folder`, or null when it is not in one. In this
+ * system's own form: Git prints `C:/Users/...` on Windows, which would never equal a folder written
+ * `C:\Users\...` by everything else.
+ */
 export function repositoryRoot(folder: string): string | null {
   const result = git(folder, ['rev-parse', '--show-toplevel']);
   const root = result.stdout.trim();
-  return result.ok && root ? root : null;
+  return result.ok && root ? path.resolve(root) : null;
 }

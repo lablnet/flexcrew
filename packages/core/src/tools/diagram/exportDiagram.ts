@@ -43,7 +43,8 @@ export class ExportDiagramTool extends CoreTool<typeof schema> {
         background,
         scale,
       });
-      const rel = path.relative(this.workspace.root, outPath);
+      // Workspace paths are shown with forward slashes on every system, like everywhere else the agent reads them.
+      const rel = path.relative(this.workspace.root, outPath).split(path.sep).join('/');
       return `[OK] Exported ${format.toUpperCase()} diagram ("${page.name}") to ${rel}`;
     } catch (error) {
       return `[Error] ${(error as Error).message}`;

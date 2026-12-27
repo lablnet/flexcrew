@@ -58,7 +58,7 @@ export function restoreFilesAfterTurn(options: RestoreOptions): RestoreResult {
   const result: RestoreResult = { restored: [], removed: [], skipped: [], backup: null };
 
   for (const [file, wanted] of options.filesAfterTurn) {
-    const relative = safeRelative(file, access);
+    const relative = safeRelative(file);
     const target = relative ? inside(root, relative, access) : null;
     if (!relative || !target) { result.skipped.push(file); continue; }
     const kind = access.kindOf(target);

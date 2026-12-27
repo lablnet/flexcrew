@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { commandIsSandboxed, protectedCommand } from '../../../src/execution/protectedCommand.js';
-import { protectSkillRoot } from '../../../src/services/skills/SkillProtection.js';
 import { buildSeatbeltProfile } from '../../../src/execution/seatbeltProfile.js';
-import { protectedGuestCommand } from '../../../src/execution/protectedGuestCommand.js';
+import * as path from 'node:path';
+import { guestMaskPaths, protectedGuestCommand } from '../../../src/execution/protectedGuestCommand.js';
 
 describe('OS protection for general commands', () => {
   const command = 'python3 -c "read_a_constructed_path_and_encode_it()"';
@@ -56,10 +56,14 @@ describe('OS protection for general commands', () => {
     expect(() => protectedCommand(command, { platform: 'darwin', roots: ['/private/skills'], exists: file => file !== '/usr/bin/sandbox-exec' })).toThrow('sandbox-exec');
   });
   it('masks private subtrees in a guest before dropping mount privileges', () => {
-    protectSkillRoot('/workspace/.flexcrew/skills');
-    const launch = protectedGuestCommand(command, '/workspace');
+    const launch = protectedGuestCommand(command, ['/workspace/.flexcrew/skills']);
     expect(launch).toContain('unshare --mount --pid');
     expect(launch).toContain('/workspace/.flexcrew/skills');
     expect(launch).toContain('setpriv --bounding-set=-all');
+  });
+  it('finds the protected folders inside the guest for a Unix host and for a Windows host', () => {
+    expect(guestMaskPaths(['/p/.flexcrew/skills', '/elsewhere/skills', '/p'], '/p', '/p', path.posix)).toEqual(['/p/.flexcrew/skills']);
+    // A Windows host shares H:\p as /mnt/flexcrew/workspace: its roots must land there, with forward slashes.
+    expect(guestMaskPaths(['H:\\p\\.flexcrew\\skills', 'H:\\other\\skills', 'C:\\p\\skills'], 'H:\\p', '/mnt/flexcrew/workspace', path.win32)).toEqual(['/mnt/flexcrew/workspace/.flexcrew/skills']);
   });
 });

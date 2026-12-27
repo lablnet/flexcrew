@@ -34,6 +34,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
+  setResearch,
   resumeBudget, startNestedSessionFromCard, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
   sweepIdleWorktrees,
   getSessionActivity,
@@ -242,6 +243,9 @@ export function registerSessionIpcHandlers(
     event.sender.send('settings:changed');
     return state;
   });
+
+  // Research acts on the open chat, which the caller names, like the permission mode.
+  handle('agent:set-research', (_e, chat: unknown, on: unknown) => { assertOpenChat(chat); return setResearch(on); });
 
   handle('agent:set-permission-mode', async (_e, mode: PermissionMode, chat?: unknown) => {
     assertOpenChat(chat);

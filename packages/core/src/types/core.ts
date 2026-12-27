@@ -31,6 +31,8 @@ export interface AgentConfig {
    * false), it has no memory, and it cannot pass its words to another chat. Set only by the host.
    */
   incognito?: boolean;
+  /** Research is on for this chat: each turn gets research instructions (`services/research/researchMode.ts`). Set by the host. */
+  research?: boolean;
   headless: boolean;
   theme: string;
   mcpConfigPath?: string;

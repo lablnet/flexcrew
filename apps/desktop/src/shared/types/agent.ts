@@ -53,6 +53,8 @@ export interface DesktopAgentState {
   worktree?: import('./worktree.js').WorktreeState;
   /** An incognito chat: nothing of it is saved, it has no memory and it ends when it is left. */
   incognito?: boolean;
+  /** Research is on for this chat: each turn is answered as a research task with cited sources. */
+  research?: boolean;
   /** The chat works in a folder on another machine (name of the machine and the folder there). */
   remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */

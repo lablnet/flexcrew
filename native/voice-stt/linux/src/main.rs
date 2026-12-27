@@ -293,7 +293,7 @@ fn main() {
             text: String::new(),
             on_device: false,
             error: Some(last_error.unwrap_or_else(|| {
-                "No Linux offline speech engine available. Download Whisper Tiny in FlexCrew Settings -> Voice & Crews.".to_string()
+                "No Linux offline speech engine available. Download Whisper Tiny in FlexCrew Settings -> Voice.".to_string()
             })),
         },
         4,

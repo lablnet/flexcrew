@@ -27,6 +27,13 @@ function decodeBinary(data: string): Uint8Array {
  */
 export class FileCheckpointSaver extends MemorySaver {
   private stateFile?: string;
+  /**
+   * Chats whose checkpoints must not reach the disk: a chat opened with history off, or incognito.
+   * One store is shared by every chat of a project, so this is decided per chat (thread), never for
+   * the whole store. Each maps to what that chat had saved before (empty for a new chat), which keeps
+   * being written so a chat that turns history off keeps its earlier checkpoints, as its transcript does.
+   */
+  private readonly memoryOnly = new Map<string, Pick<PersistedState, 'storage' | 'writes'>>();
 
   constructor(private readonly projectRoot: string, persistToDisk = true) {
     super();
@@ -43,6 +50,26 @@ export class FileCheckpointSaver extends MemorySaver {
   preparePersistence(enabled: boolean): () => void {
     const stateFile = enabled ? path.join(getLanggraphDir(this.projectRoot), 'checkpoints.json') : undefined;
     return () => { this.stateFile = stateFile; };
+  }
+
+  /**
+   * From now on, keep `threadId`'s new checkpoints in memory only. What it already saved stays on disk
+   * as it is. Lasts for the life of this store; `deleteThread` removes the chat altogether.
+   */
+  keepInMemory(threadId: string): void {
+    if (this.memoryOnly.has(threadId)) return;
+    const saved = this.encode(id => id === threadId);
+    this.memoryOnly.set(threadId, saved);
+  }
+
+  /** The thread a pending-writes key belongs to. LangGraph keys them by `JSON.stringify([thread, ns, id])`. */
+  private static threadOfWriteKey(key: string): string | undefined {
+    try {
+      const parsed: unknown = JSON.parse(key);
+      return Array.isArray(parsed) && typeof parsed[0] === 'string' ? parsed[0] : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private hydrate(): void {
@@ -80,8 +107,24 @@ export class FileCheckpointSaver extends MemorySaver {
 
   private persist(): void {
     if (!this.stateFile) return;
+    const { storage, writes } = this.encode(threadId => !this.memoryOnly.has(threadId));
+    // Memory-only chats are written as they were when they became memory-only.
+    for (const saved of this.memoryOnly.values()) {
+      Object.assign(storage, saved.storage);
+      Object.assign(writes, saved.writes);
+    }
+    fs.writeFileSync(
+      this.stateFile,
+      JSON.stringify({ storage, writes }, null, 2),
+      { encoding: 'utf-8' }
+    );
+  }
+
+  /** The persisted form of the threads `include` accepts. */
+  private encode(include: (threadId: string) => boolean): Pick<PersistedState, 'storage' | 'writes'> {
     const storage: PersistedState['storage'] = {};
     for (const [threadId, nsMap] of Object.entries(this.storage)) {
+      if (!include(threadId)) continue;
       storage[threadId] = {};
       for (const [ns, cpMap] of Object.entries(nsMap)) {
         storage[threadId][ns] = {};
@@ -98,18 +141,15 @@ export class FileCheckpointSaver extends MemorySaver {
 
     const writes: PersistedState['writes'] = {};
     for (const [key, writeMap] of Object.entries(this.writes)) {
+      const thread = FileCheckpointSaver.threadOfWriteKey(key);
+      if (thread !== undefined && !include(thread)) continue;
       writes[key] = {};
       for (const [taskKey, tuple] of Object.entries(writeMap)) {
         const [taskId, channel, value] = tuple;
         writes[key][taskKey] = [taskId, channel, encodeBinary(value)];
       }
     }
-
-    fs.writeFileSync(
-      this.stateFile,
-      JSON.stringify({ storage, writes }, null, 2),
-      { encoding: 'utf-8' }
-    );
+    return { storage, writes };
   }
 
   override async put(
@@ -133,6 +173,8 @@ export class FileCheckpointSaver extends MemorySaver {
 
   override async deleteThread(threadId: string): Promise<void> {
     await super.deleteThread(threadId);
+    // A deleted chat leaves nothing, including what it saved before history was turned off.
+    this.memoryOnly.delete(threadId);
     this.persist();
   }
 

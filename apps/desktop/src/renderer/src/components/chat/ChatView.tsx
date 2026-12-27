@@ -7,6 +7,7 @@ import { ChatTranscript, type ToolOutputItem } from '@flexcrew/ui';
 import { ChatEmptyState } from './ChatEmptyState.js';
 import { InlinePrompts } from './InlinePrompts.js';
 import { AutoFixOfferCard } from './AutoFixOfferCard.js';
+import { WithReplyActions } from './ReplyActions.js';
 import { chatTimerKey } from '../../lib/turnTimerKeys.js';
 
 interface ChatViewProps {
@@ -64,6 +65,7 @@ export function ChatView({
         {showEmpty ? (
           <ChatEmptyState activeTab={activeTab} error={error} />
         ) : (
+          <WithReplyActions>
           <ChatTranscript
             model={model}
             messages={messages}
@@ -81,6 +83,7 @@ export function ChatView({
               </>
             ) : undefined}
           />
+          </WithReplyActions>
         )}
       </div>
       {scroll.showJump && !showEmpty && (

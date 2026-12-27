@@ -11,6 +11,7 @@ import { readScriptDependencies } from '../../../../src/services/skills/SkillDep
 import { readSkillResource } from '../../../../src/services/skills/SkillResources.js';
 import { defaultBuiltinSkillsDir, SkillRegistry } from '../../../../src/services/skills/SkillRegistry.js';
 import type { SkillMeta } from '../../../../src/types/skill.js';
+import { linkOrSkip } from '../../support/links.js';
 
 describe('skill execution and desktop discovery contract', () => {
   let root: string;
@@ -62,9 +63,9 @@ describe('skill execution and desktop discovery contract', () => {
     expect(execute.mock.calls[0]).toBeDefined();
   });
 
-  it('rejects symlinked files and ambiguous resource shorthand', () => {
+  it('rejects symlinked files and ambiguous resource shorthand', (context) => {
     fs.mkdirSync(path.join(root, 'outputs'));
-    fs.symlinkSync(skill.path, path.join(root, 'outputs', 'leak.md'));
+    linkOrSkip(context, skill.path, path.join(root, 'outputs', 'leak.md'));
     expect(listWorkspaceArtifacts(root)).toEqual([]);
     for (const dir of ['references', 'tasks']) {
       fs.mkdirSync(path.join(root, 'demo', dir));

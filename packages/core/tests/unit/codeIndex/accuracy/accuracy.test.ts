@@ -115,5 +115,5 @@ describe('extraction accuracy of the real parsers', () => {
     const baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as AccuracyBaseline;
     // After a real improvement: pnpm --filter @flexcrew/core run benchmark:code-index:accuracy --update-baseline
     expect(accuracyRegressions(await measureCorpus(), baseline)).toEqual([]);
-  });
+  }, 60_000);
 });

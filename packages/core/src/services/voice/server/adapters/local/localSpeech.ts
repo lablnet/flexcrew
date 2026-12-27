@@ -224,7 +224,7 @@ export function getLocalSttStatus(preferredOnnx?: 'whisper-tiny' | 'whisper-base
     available: false,
     engine: 'none',
     label: 'Not downloaded',
-    detail: 'Download Whisper Tiny (~75 MB) below in Settings → Voice & Crews for free offline speech-to-text on macOS, Windows, and Linux.',
+    detail: 'Download Whisper Tiny (~75 MB) in Settings → Voice for free offline speech-to-text on macOS, Windows, and Linux.',
   };
 }
 
@@ -304,7 +304,7 @@ export async function transcribeLocally(
         // recognizer (`--allow-server`) — there is no user opt-in for sending audio off-device.
         if ((error as { exitCode?: number }).exitCode === 7) {
           throw new Error(
-            `On-device speech recognition is not available for ${tag ?? 'this language'}. Download an offline Whisper model in Settings → Voice & Crews or choose another dictation language.`
+            `On-device speech recognition is not available for ${tag ?? 'this language'}. Download an offline Whisper model in Settings → Voice or choose another dictation language.`
           );
         }
         throw error;

@@ -260,12 +260,14 @@ export function createDesktopSession(deps: SessionDependencies) {
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
     if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before switching conversations.');
-    if (isLocalToolTurn())
-      throw new Error(
-        'Wait for the current CLI turn to finish before switching workspaces or chats.'
-      );
+    // Opening another chat parks a working CLI chat like any other (routeInit). Only changing the
+    // working chat itself in place (its folder or mode) must wait for its CLI turn.
     const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
     if (routed) return routed;
+    if (isLocalToolTurn())
+      throw new Error(
+        'Wait for the current CLI turn to finish before changing this chat’s folder or mode.'
+      );
     if (!deps.isBeside?.()) deps.clearSideChat();
     initializations++;
     try {

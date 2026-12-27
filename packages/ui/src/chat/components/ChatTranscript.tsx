@@ -8,6 +8,8 @@ import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../utils/groupToolMessages.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
+import { ToolRunGroup } from './ToolRunGroup.js';
+import { foldToolRuns, isToolRunItem } from '../lib/toolRuns.js';
 import { TurnStatus } from './TurnStatusLine.js';
 
 interface ChatTranscriptProps {
@@ -31,9 +33,10 @@ interface ChatTranscriptProps {
 export function ChatTranscript({
   model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, timerKey, footer,
 }: ChatTranscriptProps) {
+  // Steps a host draws as cards stay on their own; runs of plain steps fold into one line.
   const displayItems = useMemo(
-    () => groupToolMessages(messages, { processing }),
-    [messages, processing],
+    () => foldToolRuns(groupToolMessages(messages, { processing }), (item) => renderToolOutput?.(item) != null),
+    [messages, processing, renderToolOutput],
   );
 
   // Retry applies to the last assistant reply; it runs as a new version of the prompt when possible.
@@ -47,6 +50,7 @@ export function ChatTranscript({
     <div className="flex-1 flex flex-col">
       <div className={`mx-auto w-full ${CHAT_COLUMN_WIDTH} flex-1 px-4 ${compact ? 'space-y-2' : ''}`}>
         {displayItems.map((item) => {
+          if (isToolRunItem(item)) return <ToolRunGroup key={item.id} steps={item.steps} compact={compact} />;
           if (isToolOutputItem(item)) {
             const custom = renderToolOutput?.(item);
             if (custom) return <Fragment key={item.id}>{custom}</Fragment>;

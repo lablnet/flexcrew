@@ -8,7 +8,7 @@ import { ChatMemory } from './agentMemory.js';
 export interface MemoryAgent {
   role?: string;
   agentMode?: string;
-  config: { isSubagent?: boolean; agentMemory?: boolean; projectRoot?: string };
+  config: { isSubagent?: boolean; agentMemory?: boolean; projectRoot?: string; incognito?: boolean };
 }
 
 /** Chat mode has no project: it talks about anything, from the app's own folder. */
@@ -22,10 +22,11 @@ function worksInProject(agent: MemoryAgent): boolean {
 
 /**
  * Whether an agent keeps notes between chats: a chat's own Code, Cowork or Chat agent, while the
- * user has left memory on. Never a subagent, and never the Finance, DataHub, Design or Diagram agents.
+ * user has left memory on. Never a subagent, an incognito chat (it neither reads nor writes notes), or the
+ * Finance, DataHub, Design or Diagram agents.
  */
 export function hasAgentMemory(agent: MemoryAgent): boolean {
-  if (agent.config.isSubagent || agent.config.agentMemory === false) return false;
+  if (agent.config.isSubagent || agent.config.incognito || agent.config.agentMemory === false) return false;
   return isPlainChat(agent) || worksInProject(agent);
 }
 

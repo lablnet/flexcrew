@@ -7,6 +7,9 @@ import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js'
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
+import { IncognitoButton } from './IncognitoButton.js';
+import { useIncognito } from '../../contexts/IncognitoContext.js';
+import { INCOGNITO_COPY } from '../../lib/incognito.js';
 import { CONTEXT_COMMAND } from '../../lib/slashCommands.js';
 import { useShowContext } from '../../hooks/useShowContext.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
@@ -76,6 +79,8 @@ export function ChatHeader({
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
   const vm = useVmStatus(vmStatus);
   const contextCard = useShowContext();
+  // An incognito chat has no saved entry to rename (renaming would save one).
+  const incognito = useIncognito();
   /** The chat has a panel beside it that holds its tools. */
   const hasPanel = agentMode === 'build' || agentMode === 'cowork';
   const windowSource = contextUsage.contextWindowSource;
@@ -96,7 +101,9 @@ export function ChatHeader({
       <div className="min-w-[6rem] flex-1">
         <div className="flex min-w-0 items-center gap-4">
           <div className="min-w-0">
-            {coworkProjectName ? (
+            {incognito.active ? (
+              <h2 className="m-0 truncate text-sm font-semibold text-white">{INCOGNITO_COPY.title}</h2>
+            ) : coworkProjectName ? (
               <h2 className="text-sm font-semibold text-white">{coworkProjectName}</h2>
             ) : title.editing ? (
               <input
@@ -120,13 +127,14 @@ export function ChatHeader({
                 {titleFor(sessionName, fallbackTitle)}
               </button>
             )}
-            {coworkProjectName && (
+            {coworkProjectName && !incognito.active && (
               <p className="text-2xs text-subtle">Cowork project · separate chat</p>
             )}
           </div>
         </div>
       </div>
         <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+          <IncognitoButton />
           {/* Code and Cowork chats keep these in the panel beside the chat; the header holds only the status. */}
           {!hasPanel && remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           {!hasPanel && <BackgroundBrowserChip sessionName={sessionName} />}

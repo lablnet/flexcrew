@@ -1,4 +1,6 @@
-import { CircleDot } from 'lucide-react';
+import { CircleDot, Ghost } from 'lucide-react';
+import { useIncognito } from '../../contexts/IncognitoContext.js';
+import { INCOGNITO_COPY } from '../../lib/incognito.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { useNewChatIssues } from '../../hooks/useNewChatIssues.js';
 
@@ -48,10 +50,12 @@ const FALLBACK = CONTENT.chat!;
 export function ChatEmptyState({ activeTab, error }: { activeTab: string; error?: string | null }) {
   const content = CONTENT[activeTab] ?? FALLBACK;
   const issues = useNewChatIssues(activeTab === 'code');
+  const incognito = useIncognito();
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-      <h1 className="m-0 text-2xl font-semibold text-white">{content.title}</h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-subtle">{content.subtitle}</p>
+      {incognito.active && <Ghost className="mb-3 h-8 w-8 text-subtle-light" aria-hidden="true" />}
+      <h1 className="m-0 text-2xl font-semibold text-white">{incognito.active ? INCOGNITO_COPY.title : content.title}</h1>
+      <p className="mt-3 max-w-md text-sm leading-relaxed text-subtle">{incognito.active ? INCOGNITO_COPY.notice : content.subtitle}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {content.suggestions.map(text => (
           <button key={text} type="button" onClick={() => dispatchAppCommand({ type: 'prefill-composer', text })}

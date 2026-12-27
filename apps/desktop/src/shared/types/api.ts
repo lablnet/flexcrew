@@ -75,7 +75,9 @@ export interface AgentApi {
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
+    refresh?: boolean,
+    /** Anthropic only: the workspace ID typed on the card, sent with the model list request. */
+    workspaceId?: string
   ): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
   detectLocalAgents(): Promise<import('./settings.js').LocalAgentDetection>;
   connectLocalAgent(

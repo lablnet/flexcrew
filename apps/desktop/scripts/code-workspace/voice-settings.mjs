@@ -24,10 +24,10 @@ export default async function voiceSettingsGroup(t) {
   // A Whisper server on this computer: only a loopback address is accepted.
   await choose('whisper-server');
   await waitFor(async () => evaluate(`!!document.getElementById('setting-voiceWhisperServerUrl')`), 'The address field shows for the speech server');
-  assert.equal(await saveDisabled(), true, 'Save waits for an address');
+  await waitFor(async () => (await saveDisabled()) === true, 'Save waits for an address');
   await type('setting-voiceWhisperServerUrl', 'http://localhost:8080/v1');
   await waitFor(async () => evaluate(`document.body.innerText.includes('must listen on 127.0.0.1')`), 'A name such as localhost is refused');
-  assert.equal(await saveDisabled(), true, 'Save waits for an address on this computer');
+  await waitFor(async () => (await saveDisabled()) === true, 'Save waits for an address on this computer');
   await type('setting-voiceWhisperServerUrl', 'http://127.0.0.1:8080/v1');
   await waitFor(async () => (await saveDisabled()) === false, 'Save is offered for a loopback address');
   // The host refuses an address off this computer however it is sent.
@@ -37,7 +37,7 @@ export default async function voiceSettingsGroup(t) {
   // Groq: a key, kept by the host, never shown back.
   await choose('groq');
   await waitFor(async () => evaluate(`!!document.getElementById('setting-groqSpeechKey')`), 'The key field shows for Groq');
-  assert.equal(await saveDisabled(), true, 'Save waits for a Groq key');
+  await waitFor(async () => (await saveDisabled()) === true, 'Save waits for a Groq key');
   await type('setting-groqSpeechKey', 'gsk_realapp_secret');
   await waitFor(async () => (await saveDisabled()) === false, 'Save is offered with a key');
   await evaluate(`${saveButton}.click()`);

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { IntegrationSnapshot, McpSettingsInput } from '../../../shared/types/settings.js';
 import type { ConnectorPreset, ConnectorTestResult } from '@flexcrew/core/types/connectors.js';
+import { smoothScroll } from '../lib/accessibility/accessibilityController.js';
 type Server = IntegrationSnapshot['servers'][number];
 
 export function useConnectorSetup({
@@ -20,7 +21,7 @@ export function useConnectorSetup({
 
   useEffect(() => {
     requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      formRef.current?.scrollIntoView({ behavior: smoothScroll(), block: 'start' });
     });
   }, [preset?.id, server?.name]);
 

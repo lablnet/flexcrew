@@ -343,7 +343,7 @@ export interface AgentApi {
   /** `keepWorkspace` opens the new chat in the folder the current one uses (follow-up tasks, issues). */
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,
@@ -472,6 +472,8 @@ export interface AgentApi {
   updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
   deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
   importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
+  /** Turn Research on or off for the open chat, named so a stale window cannot change another chat. */
+  setResearch: (sessionName: string, on: boolean) => Promise<DesktopAgentState>;
   setPermissionMode: (mode: PermissionMode, sessionName?: string) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;

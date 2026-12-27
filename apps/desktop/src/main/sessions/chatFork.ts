@@ -17,6 +17,8 @@ export interface ForkSource {
   processing: boolean;
   /** A chat on another machine: forking it is not offered yet. */
   remote?: boolean;
+  /** An incognito chat: a fork would be a saved copy of it, so it cannot be forked. */
+  incognito?: boolean;
   messages: readonly BaseMessage[];
 }
 
@@ -58,6 +60,7 @@ export function createChatForker(deps: ChatForkDeps) {
       if (!source || source.sessionName !== sessionName) return { ok: false, error: 'Open the chat you want to fork first.' };
       if (source.processing) return { ok: false, error: 'Wait for the reply to finish, then fork.' };
       if (source.remote) return { ok: false, error: 'Forking a chat on another machine isn’t available yet.' };
+      if (source.incognito) return { ok: false, error: 'An incognito chat cannot be forked: the new chat would be saved.' };
       const conversation = conversationUpTo(source.messages, beforeMessageId);
       if (!conversation) return { ok: false, error: 'That reply is no longer in this chat.' };
       if (!conversation.length) return { ok: false, error: 'There is nothing to fork yet.' };

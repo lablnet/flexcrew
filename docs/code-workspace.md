@@ -247,7 +247,10 @@ The chat list shows your chats under the folder (project) they work in.
   newest chat. Choose **All folders** to see everything again. The number beside a folder is how
   many chats it has.
 - **+** starts a chat in the folder of the chat you are in. **New chat in another folder** (in the
-  same menu) starts one without a folder; pick the folder in the message box.
+  same menu) starts one without a folder; pick the folder in the message box, or name it in your
+  first message ("review H:\code\my-app"). When that message names exactly one existing folder,
+  the chat works in it and says so, with no access dialog. Two folders, a drive or your home
+  folder are not taken; the agent then asks as before.
 - The filter button changes the order: **Newest first**, **Group by date** (date headings instead
   of folder headings) or **Name (A to Z)**, and **Show archived chats**.
 - A branch icon marks a chat that works in its own worktree. A dot at the end of a row means the

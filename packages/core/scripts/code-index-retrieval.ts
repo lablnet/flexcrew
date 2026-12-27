@@ -16,7 +16,7 @@ import { CodeIndexService } from '../src/services/codeIndex/indexing/CodeIndexSe
 import { ParserWorker } from '../src/services/codeIndex/parsing/parserWorker.js';
 import { SqliteCodeIndexStore } from '../src/services/codeIndex/store/sqliteStore.js';
 import { collectDeclarations, sample, selectTargets } from '../src/services/codeIndex/benchmark/retrievalTargets.js';
-import { measureSearcher, type RetrievalTarget } from '../src/services/codeIndex/benchmark/retrievalRun.js';
+import { measureSearcher, type PathSearcher } from '../src/services/codeIndex/benchmark/retrievalRun.js';
 import { retrievalFailures, retrievalMarkdown } from '../src/services/codeIndex/benchmark/retrievalReport.js';
 
 const argument = commandLine().value;
@@ -39,11 +39,14 @@ try {
   await service.refresh();
   service.watch();
   console.log(`indexed ${service.status().files} files in ${((Date.now() - started) / 1000).toFixed(1)} s`);
-  const index = await measureSearcher(indexTargets, ambiguousSample, async query => { service.watch(); return (await service.search(query, 10)).map(symbol => symbol.path); }, 30);
+  const searchIndex: PathSearcher = async query => { service.watch(); return (await service.search(query, 10)).map(symbol => symbol.path); };
+  const index = await measureSearcher(indexTargets, ambiguousSample, searchIndex, 30);
+  // Relative ranking gates need the same queries on both sides; the larger sample still gates index coverage.
+  const pairedIndex = await measureSearcher(baselineTargets, ambiguousSample.slice(0, 6), searchIndex, 8);
   console.log('measured the index; now the regex search, which reads the project on every query');
   const adapter = new SymbolSearchAdapter();
   const baseline = await measureSearcher(baselineTargets, ambiguousSample.slice(0, 6), async query => (await adapter.search(query, root, '*', 100, false, workspace)).map(result => result.path), 8);
-  const comparison = { repository: relative(resolve(root, '..'), root) || root, targets: indexTargets.length, baselineTargets: baselineTargets.length, ambiguousNames: ambiguousSample.length, index, baseline };
+  const comparison = { repository: relative(resolve(root, '..'), root) || root, targets: indexTargets.length, baselineTargets: baselineTargets.length, ambiguousNames: ambiguousSample.length, index, pairedIndex, baseline };
   const markdown = retrievalMarkdown(comparison);
   console.log('\n' + markdown);
   if (out) {

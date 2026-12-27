@@ -88,9 +88,19 @@ export function registerSettingsHandlers(
       return result;
     }
   );
-  handle('settings:save-provider', (event, input: ProviderInput) => {
+  handle('settings:save-provider', async (event, input: ProviderInput) => {
+    assertSettingsIdle();
+    // A key the provider refuses is not saved; the card shows why (`checkCredentials`).
+    await desktopSettings.checkCredentials(input);
     assertSettingsIdle();
     const result = desktopSettings.save(input, prepareProviderSettings);
+    publishSettingsState();
+    event.sender.send('settings:changed');
+    return result;
+  });
+  handle('settings:start-fresh-credentials', (event) => {
+    assertSettingsIdle();
+    const result = desktopSettings.startFreshCredentials();
     publishSettingsState();
     event.sender.send('settings:changed');
     return result;
@@ -130,8 +140,10 @@ export function registerSettingsHandlers(
   });
   handle(
     'settings:models',
-    (_e, id: ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean) =>
-      desktopSettings.models(id, endpoint, apiKey, refresh)
+    (_e, id: ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean, workspaceId?: unknown) => {
+      if (workspaceId !== undefined && (typeof workspaceId !== 'string' || workspaceId.length > 128)) throw new Error('Invalid workspace ID.');
+      return desktopSettings.models(id, endpoint, apiKey, refresh, workspaceId);
+    }
   );
   handle('settings:ollama', (_e, endpoint?: string) => detectOllama(endpoint));
   handle('settings:integrations', () => integrations.snapshot());

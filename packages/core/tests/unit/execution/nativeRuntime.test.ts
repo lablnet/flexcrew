@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NativeRuntimeInstaller, type NativeInstallerDependencies } from '../../../src/execution/hypermachine/NativeRuntimeInstaller.js';
 import { NativeRuntimeStore, runtimeFiles, verifyRuntimeFiles } from '../../../src/execution/hypermachine/NativeRuntimeStore.js';
+import { linkOrSkip } from '../support/links.js';
 
 let root: string;
 let source: string;
@@ -40,7 +41,8 @@ describe('verified native runtime installation', () => {
     await verifyRuntimeFiles(runtime);
     expect(await fs.realpath(vi.mocked(dependencies.verifySignature).mock.calls[0][0])).toBe(runtime.runner);
     expect(vi.mocked(dependencies.verifySignature).mock.calls[0][1]).toBe(true);
-    expect(await fs.stat(runtime.runner).then(stat => stat.mode & 0o777)).toBe(0o700);
+    // Windows has no Unix file modes; this installer ships for Apple Silicon.
+    if (process.platform !== 'win32') expect(await fs.stat(runtime.runner).then(stat => stat.mode & 0o777)).toBe(0o700);
   });
 
   it('retains the prior version when a hash or signature check fails', async () => {
@@ -66,7 +68,7 @@ describe('verified native runtime installation', () => {
     await expect(verifyRuntimeFiles(runtime)).rejects.toThrow('checksum');
   });
 
-  it('rejects path traversal, duplicate assets, symlink sources and a concurrent install', async () => {
+  it('rejects path traversal, duplicate assets, symlink sources and a concurrent install', async (context) => {
     const installer = new NativeRuntimeInstaller(store, dependencies);
     const filename = path.join(source, 'runtime-manifest.json');
     const manifest = JSON.parse(await fs.readFile(filename, 'utf8'));
@@ -75,7 +77,7 @@ describe('verified native runtime installation', () => {
     await expect(installer.install({ localDirectory: source })).rejects.toThrow();
     await writeFixture('first');
     await fs.unlink(path.join(source, 'vz-runner'));
-    await fs.symlink(path.join(source, 'vmlinux-aarch64'), path.join(source, 'vz-runner'));
+    linkOrSkip(context, path.join(source, 'vmlinux-aarch64'), path.join(source, 'vz-runner'));
     await expect(installer.install({ localDirectory: source })).rejects.toThrow('Invalid local runtime asset');
     await fs.mkdir(path.join(store.root, 'install.lock'));
     await expect(installer.install({ localDirectory: source })).rejects.toThrow('already in progress');

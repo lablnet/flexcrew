@@ -247,7 +247,10 @@ The chat list shows your chats under the folder (project) they work in.
   newest chat. Choose **All folders** to see everything again. The number beside a folder is how
   many chats it has.
 - **+** starts a chat in the folder of the chat you are in. **New chat in another folder** (in the
-  same menu) starts one without a folder; pick the folder in the message box.
+  same menu) starts one without a folder; pick the folder in the message box, or name it in your
+  first message ("review H:\code\my-app"). When that message names exactly one existing folder,
+  the chat works in it and says so, with no access dialog. Two folders, a drive or your home
+  folder are not taken; the agent then asks as before.
 - The filter button changes the order: **Newest first**, **Group by date** (date headings instead
   of folder headings) or **Name (A to Z)**, and **Show archived chats**.
 - A branch icon marks a chat that works in its own worktree. A dot at the end of a row means the
@@ -267,6 +270,32 @@ The chat list shows your chats under the folder (project) they work in.
 What a project is: the folder for Code, Design and Diagram chats; the Cowork project for Cowork
 chats (a chat outside a project is listed under its folder); the workspace in Finance. Chat and
 DataHub chats do not belong to a folder, so their list has no folder headings.
+
+## Incognito chats
+
+An incognito chat is a chat that leaves no trace. It works in Code, Cowork and Chat.
+
+- On a new, empty chat, click the ghost at the top right. The chat becomes **Incognito chat** and
+  says what that means. Click the ghost again (before the first message) to go back to a normal chat.
+- It is not saved: not in the chat list, not in search, no title, no rewind checkpoints on disk.
+- FlexCrew does not remember it. Its agent has no memory notes (it cannot read or save them), and it
+  cannot send a note to another chat or start a nested chat with its conversation. It can still read
+  your other chats and suggest a task, which only you can start.
+- It ends when you leave it: open another chat, start a new one, switch kinds of chat or quit, and
+  its conversation, the files you attached and everything FlexCrew kept beside it are gone. A turn
+  that is still running is stopped. It never works in the background, beside another chat or in its
+  own window.
+- It cannot get a worktree or be forked (from a reply or the Timeline), because both would outlive it.
+- Files the agent edits are real edits in your project, as in any chat.
+- Claude Code and Codex are started without saving a session. Cursor, Antigravity and Grok's CLIs
+  may keep their own history outside FlexCrew.
+
+Rules: core `services/session/incognito.ts` (which kinds of chat, which tools are left out) and
+`hasAgentMemory`; the host keeps which chats are incognito in memory only (`incognitoChats` in
+`main/agentHost.ts`, `AgentConfig.incognito`), and forgets one when it is left with the same cleanup as
+deleting a chat (`forgetChatEverywhere`, `releaseChat`) plus its staged files. The window side is
+`lib/incognito.ts`, `useIncognitoChat` and `IncognitoButton`. The real-app group `incognito` checks that
+nothing of it is anywhere under the FlexCrew home once it is left.
 
 ## A worktree per chat
 

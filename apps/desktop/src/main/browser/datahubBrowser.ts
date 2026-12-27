@@ -39,6 +39,7 @@ import type { BrowserSession } from './datahubBrowserSession.js';
 import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import { browserProfileManager } from './browserProfileManager.js';
 import { chromeBridgeServer } from './chromeBridgeServer.js';
+import { withBrowserEngine } from './browserEngine.js';
 import { BackgroundParking } from './backgroundParking.js';
 import { browserUrlAllowed } from '@flexcrew/core/services/privacy/policy.js';
 import { privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
@@ -821,14 +822,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     if (browserProfileManager.store.getBackendMode() === 'chrome-extension') {
       // The bridge checks the URL of the Chrome tab each action actually runs in.
       // Forwarding the turn's signal lets Stop reject an in-flight bridge call at once.
-      return chromeBridgeServer.executeCommand(
+      return withBrowserEngine(await chromeBridgeServer.executeCommand(
         command,
         (url) => this.assertAgentMayAct(name, url),
         signal
-      );
+      ), 'chrome');
     }
 
-    return this.runCommand(name, command, signal, false);
+    return withBrowserEngine(await this.runCommand(name, command, signal, false), 'built-in');
   }
 
   /** True while the browser pane is showing this chat's page. */
@@ -844,7 +845,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     command = BrowserCommandSchema.parse(command);
     // An approved agent `open` may bring back a browser the user closed earlier.
     if (command.action === 'navigate') this.closed.delete(name);
-    return this.runCommand(name, command, signal, true);
+    return withBrowserEngine(await this.runCommand(name, command, signal, true), 'built-in');
   }
 
   private async runCommand(

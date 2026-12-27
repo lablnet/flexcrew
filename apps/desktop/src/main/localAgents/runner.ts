@@ -16,7 +16,7 @@ import { cliInvocation, parseCliLine, type ImageInput } from './protocol.js';
 import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import { stopProcessTree } from '@flexcrew/core/utils/processTree.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
-import { CLI_TOOL_TIMEOUT_MS, startCliDeadline } from './deadline.js';
+import { CLI_TOOL_TIMEOUT_MS, deadlineMessage, startCliDeadline } from './deadline.js';
 import { transientPngAttachment } from '../transientAttachment.js';
 
 const MAX_OUTPUT = 8 * 1024 * 1024;
@@ -25,6 +25,8 @@ export const localAgentToolEndpoint = new AsyncLocalStorage<{
   url?: string;
   transient?: boolean;
   watchInteractions?(listener: (waiting: boolean) => void): () => void;
+  /** Whether a FlexCrew tool the CLI called is running; the idle timer pauses meanwhile. */
+  watchToolCalls?(listener: (busy: boolean) => void): () => void;
 }>();
 
 export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
@@ -152,7 +154,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
     const separator = request.model.indexOf(':');
     const selectedModel = separator === -1 ? undefined : request.model.slice(separator + 1);
-    const invocation = cliInvocation(id, prompt, images, toolUrl, selectedModel);
+    const invocation = cliInvocation(id, prompt, images, toolUrl, selectedModel, request.effort);
     const env = { ...process.env };
     for (const key of [
       'OPENAI_API_KEY',
@@ -204,13 +206,11 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     let timeoutMessage: string | undefined;
     const deadline = startCliDeadline((reason) => {
       if (closed) return;
-      timeoutMessage =
-        reason === 'waiting'
-          ? 'The turn ended after waiting ten minutes for your response.'
-          : `${agent.name} did not finish within three minutes of active work.`;
+      timeoutMessage = deadlineMessage(agent.name, reason);
       abort();
     });
     const unwatch = toolEndpoint?.watchInteractions?.(deadline.setWaiting);
+    const unwatchTools = toolEndpoint?.watchToolCalls?.(deadline.setBusy);
     try {
       let total = 0;
       let buffer = '';
@@ -228,6 +228,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
         return event.delta;
       };
       for await (const chunk of child.stdout.setEncoding('utf8')) {
+        deadline.touch();
         total += Buffer.byteLength(chunk);
         if (total > MAX_OUTPUT) throw new Error('The local CLI returned too much output.');
         buffer += chunk;
@@ -253,12 +254,10 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
           `${agent.name} did not return a successful reply. Check its sign-in and version in a terminal.`
         );
       }
-      if (final && final.startsWith(streamed)) {
-        const tail = final.slice(streamed.length);
-        if (tail) yield { text: tail };
-      } else if (final && !streamed.includes(final)) {
-        yield { text: '\n\n' + final };
-      }
+      // The reply is the CLI's final answer. Text it wrote between tool calls was streamed live
+      // and is kept by the host as working notes, so it is not repeated at the top of the answer.
+      const answer = final?.trim() ? final : streamed;
+      if (answer.trim()) yield { answer };
       let hasImage = false;
       try {
         for await (const image of generatedImages(
@@ -276,6 +275,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
         throw new Error(`${agent.name} returned no reply.`);
     } finally {
       unwatch?.();
+      unwatchTools?.();
       deadline.dispose();
       request.signal?.removeEventListener('abort', abort);
       abort();

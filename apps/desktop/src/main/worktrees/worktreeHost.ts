@@ -25,6 +25,8 @@ export interface WorktreeChat {
   started: boolean;
   /** The chat works in a folder on another machine (`codeFolder` is that folder). */
   remote?: boolean;
+  /** An incognito chat: a worktree (a branch and a folder) would outlive it, so it gets none. */
+  incognito?: boolean;
 }
 
 export interface WorktreeHostDeps {
@@ -74,7 +76,7 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
   /** What the Worktree toggle shows for the open chat. */
   function state(): WorktreeState {
     const chat = deps.current();
-    if (!chat || chat.mode !== 'build') return OFF;
+    if (!chat || chat.mode !== 'build' || chat.incognito) return OFF;
     // A chat on a machine is shown from the link alone: asking the machine on every state read would stall the app.
     const link = chat.remote ? deps.index.get(chat.sessionName) : null;
     if (link) return { available: true, enabled: true, branch: link.branch ?? null, path: link.path };
@@ -100,6 +102,7 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
   async function enable(options: { branchSlug?: string } = {}): Promise<WorktreeState> {
     const chat = deps.current();
     if (!chat || chat.mode !== 'build') throw new Error('Worktrees are for Code chats.');
+    if (chat.incognito) throw new Error('An incognito chat cannot have a worktree: its branch and folder would outlive the chat.');
     if (chat.processing) throw new Error('Wait for the current task to finish, then turn the worktree on.');
     if (chat.remote ? deps.index.get(chat.sessionName) : linked(chat.sessionName)) return state();
     // Work already done in the project folder would not be in a fresh worktree.

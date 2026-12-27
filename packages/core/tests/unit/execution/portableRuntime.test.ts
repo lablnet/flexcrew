@@ -7,6 +7,7 @@ import { PortableRuntimeStore, type PortableRuntime } from '../../../src/executi
 import { linuxQemuArguments } from '../../../src/execution/hypermachine/QemuLaunch.js';
 import { validateNativeShares } from '../../../src/execution/hypermachine/NativeSharePolicy.js';
 import { PortableRuntimeInstaller } from '../../../src/execution/hypermachine/PortableRuntimeInstaller.js';
+import { linkOrSkip } from '../support/links.js';
 
 const roots: string[] = [];
 const temporary = () => { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-portable-')); roots.push(root); return root; };
@@ -63,7 +64,7 @@ describe('portable native runtime installation', () => {
     expect(provisioner.remove).toHaveBeenCalledOnce();
   });
 
-  it('rejects host mismatches, modified manifests, and symlink assets', async () => {
+  it('rejects host mismatches, modified manifests, and symlink assets', async (context) => {
     const source = packageFixture();
     await expect(new PortableRuntimeInstaller(new PortableRuntimeStore('win32', process.arch, temporary())).install(source)).rejects.toThrow('platform/architecture');
     const store = new PortableRuntimeStore('linux', process.arch, temporary());
@@ -71,7 +72,7 @@ describe('portable native runtime installation', () => {
     fs.appendFileSync(path.join(store.read()!.directory, 'runtime-manifest.json'), ' ');
     expect(() => store.read()).toThrow('modified');
     fs.renameSync(path.join(source, 'kernel'), path.join(source, 'original'));
-    fs.symlinkSync(path.join(source, 'original'), path.join(source, 'kernel'));
+    linkOrSkip(context, path.join(source, 'original'), path.join(source, 'kernel'));
     await expect(new PortableRuntimeInstaller(new PortableRuntimeStore('linux', process.arch, temporary())).install(source)).rejects.toThrow('Invalid local runtime asset');
   });
 });

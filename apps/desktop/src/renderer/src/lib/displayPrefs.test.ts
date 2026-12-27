@@ -14,5 +14,9 @@ describe('display prefs', () => {
   it('maps interface size to root font size', () => {
     expect(displayStyle({ ...DEFAULT_DISPLAY_PREFS, interfaceSize: 'compact' })['font-size']).toBe('14px');
     expect(displayStyle(DEFAULT_DISPLAY_PREFS)['--code-font-size']).toBe('12px');
+    expect(displayStyle({ ...DEFAULT_DISPLAY_PREFS, interfaceSize: 'larger' })['font-size']).toBe('20px');
+  });
+  it('does not take a name from the object prototype as a size', () => {
+    expect(sanitizeDisplayPrefs({ interfaceSize: 'toString' }).interfaceSize).toBe('default');
   });
 });

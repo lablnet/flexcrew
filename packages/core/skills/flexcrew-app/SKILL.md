@@ -27,6 +27,7 @@ Open Settings from the gear in the left rail or with Ctrl+, (⌘, on a Mac).
 - **General**: the mode FlexCrew starts in, automatic chat titles, the screenshot shortcut, letting the agent remember things between chats, whether a message sent while the agent works joins its task, checking the work before finishing, and suggesting the next message.
 - **Privacy**: private mode, which limits what may leave the computer and which websites may be reached.
 - **Appearance**: themes, custom colours, display size, code font.
+- **Accessibility**: an easier-to-read font (Atkinson Hyperlegible Next or OpenDyslexic), text size, wider text spacing, underlined links, less motion, more contrast, a stronger focus outline, and announcing replies to screen readers.
 - **Voice**: dictation and read-aloud engines, the offline Whisper and Kokoro downloads, reply voice, speaking speed, a microphone test.
 - **Desktop Crew**: the small always-on-top character that shows what chats are doing and can answer simple approvals.
 - **Chat history**: every chat across modes, with bulk archive, restore and delete, and import of ChatGPT or Claude exports.
@@ -62,11 +63,13 @@ The panel at the right edge holds tabs, opened with its **+**: **Files**, **Plan
 - Under a reply: Copy, Read aloud, Retry, and more actions where the host offers them.
 - Editing a sent message keeps the old version; arrows on the message switch between versions.
 - The message box takes files, images and screenshots of a window or a region, dictation, and a model picker. **Add to this turn** hands a message to the agent while it works.
+- **Research**, in the message box's **+** menu (Chat, Code and Cowork), makes the agent search the web widely and answer with a cited report. It stays on for that chat until it is turned off.
 - Ctrl+K (⌘K) opens the command palette: every pane, dialog and action by name.
 
 ## Chats
 
 - The chat list groups chats by project folder. A chat can be pinned, archived, renamed, opened beside the current one or in its own window.
+- **Incognito**: the ghost at the top right of a new, empty Chat, Code or Cowork chat. The chat is not saved, has no agent memory, cannot be forked, and is gone once the user leaves it.
 - Several chats can work at the same time, up to the limit in Agent & generation.
 - An agent can start a task in a new chat of its own, listed under the chat that started it (asks first). It exists only when the tool result names the new chat.
 

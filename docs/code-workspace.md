@@ -275,7 +275,7 @@ An incognito chat is a chat that leaves no trace. It works in Code, Cowork and C
   its conversation, the files you attached and everything FlexCrew kept beside it are gone. A turn
   that is still running is stopped. It never works in the background, beside another chat or in its
   own window.
-- It cannot get a worktree or be forked from the Timeline, because both would outlive it.
+- It cannot get a worktree or be forked (from a reply or the Timeline), because both would outlive it.
 - Files the agent edits are real edits in your project, as in any chat.
 - Claude Code and Codex are started without saving a session. Cursor, Antigravity and Grok's CLIs
   may keep their own history outside FlexCrew.

@@ -4,7 +4,7 @@ import { Split } from 'lucide-react';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
-import { useVmStatus } from '../../hooks/useVmStatus.js';
+import { useVmBadge } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
 import { IncognitoButton } from './IncognitoButton.js';
@@ -24,6 +24,8 @@ interface ChatHeaderProps {
   connectedDirs: string[];
   coworkProjectName?: string;
   vmStatus: { ready: boolean; message: string; backend?: string };
+  /** Something in this chat already needed the VM and was turned away (`useChatNeededVm`). */
+  vmNeeded?: boolean;
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
   previewOpen?: boolean;
@@ -66,6 +68,7 @@ export function ChatHeader({
   connectedDirs,
   coworkProjectName,
   vmStatus,
+  vmNeeded = false,
   onConnectFolders,
   previewOpen = false,
   onTogglePreview,
@@ -77,7 +80,7 @@ export function ChatHeader({
   const { titleFor, rename } = useChatTitles();
   const fallbackTitle = sessionName.replace(/-/g, ' ');
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
-  const vm = useVmStatus(vmStatus);
+  const vmOffline = useVmBadge(vmStatus, agentMode, vmNeeded);
   const contextCard = useShowContext();
   // An incognito chat has no saved entry to rename (renaming would save one).
   const incognito = useIncognito();
@@ -92,7 +95,6 @@ export function ChatHeader({
   // Reference variables to satisfy TypeScript check
   void projectRoot;
   void connectedDirs;
-  void vmStatus;
   void onConnectFolders;
   void folderLabel;
 
@@ -149,16 +151,16 @@ export function ChatHeader({
               )}
             </button>
           )}
-          {!vm.ready && (
+          {vmOffline && (
             <button
               type="button"
               onClick={() => dispatchAppCommand({ type: 'open-settings', section: 'virtual-machines' })}
               aria-label="VM offline. Open virtual machine settings"
-              title={`${vm.message}\nOpen virtual machine settings`}
+              title={vmOffline.title}
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
             >
               <span className="h-2 w-2 rounded-full bg-red-400" />
-              <span className="chat-header-wide whitespace-nowrap">VM offline</span>
+              <span className="chat-header-wide whitespace-nowrap">{vmOffline.label}</span>
             </button>
           )}
           {showTokenUsage && (

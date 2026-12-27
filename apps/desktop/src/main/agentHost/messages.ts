@@ -246,7 +246,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
         });
       }
     } else if (type === 'system') {
-      const content = String(m.content).trim();
+      const content = extractTextContent(m.content).trim();
       if (content) {
         out.push({
           id: `hist-${index++}`,

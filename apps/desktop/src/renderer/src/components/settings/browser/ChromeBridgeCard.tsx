@@ -1,4 +1,4 @@
-import { Chrome, ExternalLink, Plug, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Chrome, ExternalLink, Plug, RefreshCw, Trash2 } from 'lucide-react';
 import {
   CHROME_BRIDGE_STORE_URL,
   type BrowserBackendMode,
@@ -14,6 +14,35 @@ interface ChromeBridgeCardProps {
   onUninstallHost: () => void;
   onRefreshTabs: () => void;
   onFocusTab: (tabId: number) => void;
+}
+
+/** One choice of browser engine. The selected one has a solid accent border, a check mark and the word Selected. */
+function EngineOption({ selected, disabled, onSelect, title, description }: {
+  selected: boolean; disabled: boolean; onSelect: () => void; title: string; description: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled}
+      aria-pressed={selected}
+      className={`cursor-pointer rounded-lg p-3 text-left transition ${
+        selected
+          ? 'border-2 border-brand bg-brand/15 text-white'
+          : 'border-2 border-white/10 bg-surface-input text-subtle-light hover:border-white/20'
+      }`}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="min-w-0 truncate text-xs font-semibold text-white" title={title}>{title}</div>
+        {selected && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-2xs font-semibold text-brand-on">
+            <CheckCircle2 className="h-3 w-3" />Selected
+          </span>
+        )}
+      </div>
+      <div className="mt-0.5 text-xs text-subtle">{description}</div>
+    </button>
+  );
 }
 
 /** Presentational card for switching Embedded vs. Connected Chrome and managing the Native Messaging bridge. */
@@ -53,38 +82,21 @@ export function ChromeBridgeCard({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => onSelectBackend('embedded')}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Browser the agent uses">
+        <EngineOption
+          selected={backendMode === 'embedded'}
           disabled={busyAction !== null}
-          className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-            backendMode === 'embedded'
-              ? 'border-brand/60 bg-brand/15 text-white'
-              : 'border-white/10 bg-surface-input text-subtle-light hover:border-white/20'
-          }`}
-        >
-          <div className="text-xs font-semibold text-white">Embedded Browser</div>
-          <div className="mt-0.5 text-xs text-subtle">
-            Built-in split-pane browser with persistent profiles, bookmarks, and template recording.
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectBackend('chrome-extension')}
+          onSelect={() => onSelectBackend('embedded')}
+          title="Embedded Browser"
+          description="Built-in split-pane browser with persistent profiles, bookmarks, and template recording."
+        />
+        <EngineOption
+          selected={backendMode === 'chrome-extension'}
           disabled={busyAction !== null}
-          className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-            backendMode === 'chrome-extension'
-              ? 'border-brand/60 bg-brand/15 text-white'
-              : 'border-white/10 bg-surface-input text-subtle-light hover:border-white/20'
-          }`}
-        >
-          <div className="text-xs font-semibold text-white">Connected Chrome (Extension)</div>
-          <div className="mt-0.5 text-xs text-subtle">
-            Runs actions inside your real Chromium tabs via Native Messaging — inherits SSO & passkeys without copying cookies.
-          </div>
-        </button>
+          onSelect={() => onSelectBackend('chrome-extension')}
+          title="Connected Chrome (Extension)"
+          description="Runs actions inside your real Chromium tabs via Native Messaging — inherits SSO & passkeys without copying cookies."
+        />
       </div>
 
       <div className="rounded-lg border border-white/[0.08] bg-surface-input p-3.5 space-y-3">

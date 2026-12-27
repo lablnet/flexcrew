@@ -28,7 +28,8 @@ describe('remote chats', () => {
     expect(resolved.remote).toEqual({ connection, folder: '/home/me/app' });
     expect(resolved.projectRoot).toBe(remoteDataFolder(home, { connection, folder: '/home/me/app' }));
     expect(statSync(resolved.projectRoot).isDirectory()).toBe(true);
-    expect(statSync(file).mode & 0o077).toBe(0);
+    // Unix file modes only; on Windows the file is private by living in the user's own profile.
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0);
     chats.set('code-2', { connection, folder: '/srv/other' });
     expect(chats.resolve('code-2')!.projectRoot).not.toBe(resolved.projectRoot);
     chats.delete('code-1');

@@ -4,15 +4,23 @@
  * corrections from `filesAfterTurn`. The source folder is only read. Everything goes through a
  * `RepoAccess`, so a chat on another machine forks on that machine.
  */
+import { posix } from 'node:path';
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { createSessionWorktree, type SessionWorktree } from '../worktree/sessionWorktrees.js';
 
 export class ForkError extends Error {}
 
-/** A repository-relative path that stays inside the folder and outside FlexCrew's and Git's own data. */
-export function safeRelative(file: string, access: RepoAccess): string | null {
+/**
+ * A repository-relative path that stays inside the folder and outside FlexCrew's and Git's own data.
+ * Returned with forward slashes, the way Git names paths, on every system.
+ *
+ * Normalized with POSIX rules on purpose: the platform's own `normalize` turns `/` into `\` on
+ * Windows, after which the `.git` and `.flexcrew` checks below would see one long segment and let
+ * those folders through.
+ */
+export function safeRelative(file: string): string | null {
   if (!file || file.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file) || file.includes('\0')) return null;
-  const normal = access.path.normalize(file.replace(/\\/g, '/'));
+  const normal = posix.normalize(file.replace(/\\/g, '/'));
   const parts = normal.split('/');
   if (normal.startsWith('..') || parts.some(part => part === '..' || part === '.git')) return null;
   if (parts[0] === '.flexcrew') return null;
@@ -21,7 +29,7 @@ export function safeRelative(file: string, access: RepoAccess): string | null {
 
 /** Resolve `file` inside `root`, refusing a path whose existing parents leave it through a symlink. */
 export function inside(root: string, file: string, access: RepoAccess): string | null {
-  const relative = safeRelative(file, access);
+  const relative = safeRelative(file);
   if (!relative) return null;
   const target = access.path.join(root, relative);
   let parent = access.path.dirname(target);
@@ -77,7 +85,7 @@ export function createForkWorktree(options: ForkOptions): SessionWorktree {
 
   // 1. The source's uncommitted work, byte for byte.
   for (const file of changed) {
-    const relative = safeRelative(file.replace(/\/$/, ''), access);
+    const relative = safeRelative(file.replace(/\/$/, ''));
     const target = relative ? inside(root, relative, access) : null;
     if (!relative || !target) continue;
     const from = access.path.join(source, relative);

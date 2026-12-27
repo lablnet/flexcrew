@@ -65,8 +65,9 @@ export default async function screenshots(t) {
   const overlayWindow = () => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'FlexCrew screenshot' && !window.isDestroyed());
   let regionResult = evaluate('window.agentApi.captureRegion()');
   await waitFor(() => !!overlayWindow() && !overlayWindow().webContents.isLoading(), 'The region overlay did not open');
-  // The application window cannot answer for the overlay.
-  await evaluate(`window.electron.ipcRenderer.invoke('capture:region-done', { x: 0, y: 0, width: 500, height: 500 }).catch(() => null)`);
+  // The application window cannot answer for the overlay: it has no raw IPC and no call that reports a region
+  // (the host also accepts the region only from the overlay that is open, see captureHost).
+  assert.equal(await evaluate(`typeof window.electron === 'undefined' && typeof window.require === 'undefined' && !Object.keys(window.agentApi).some(key => /region(Done|Cancel)/i.test(key))`), true, 'The application window must have no way to report a region');
   await sleep(150);
   assert.ok(overlayWindow(), 'Only the overlay may report a region');
   assert.equal(await overlayWindow().webContents.executeJavaScript(`typeof window.captureOverlay.done === 'function' && typeof window.require === 'undefined' && typeof window.agentApi === 'undefined'`), true, 'The overlay must expose only its two messages');

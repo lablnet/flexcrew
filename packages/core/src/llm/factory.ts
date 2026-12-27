@@ -12,6 +12,7 @@ import type { AgentConfig } from '../types/core.js';
 import { wrapModelRequests } from './modelRequests.js';
 import { resolveModelIdentifier } from './modelIdentifier.js';
 import { assertPrivateModel, privacyConfiguration } from '../services/privacy/runtime.js';
+import { anthropicEffortOptions, openAIEffortOptions } from '../services/llm/effort.js';
 
 /**
  * Whether an Anthropic model accepts a custom `temperature`.
@@ -71,6 +72,39 @@ export function anthropicMaxTokens(name: string, configured: number | undefined,
 }
 
 /**
+ * Builds the setup hint added to a "could not start the model" error. The CLI reads keys from the
+ * environment, so its hint names the variables; a host with its own settings screen (the desktop
+ * never reads `.env`) replaces it through `setModelSetupHint`.
+ */
+type ModelSetupHint = (modelName: string, modelShortName: string) => string;
+
+const environmentSetupHint: ModelSetupHint = (modelName, name) => `
+To use model '${modelName}', make sure your API key is correctly configured in your .env:
+  - For OpenAI: OPENAI_API_KEY (or FLEXCREW_OPENAI_API_KEY)
+  - For Anthropic: ANTHROPIC_API_KEY
+  - For Gemini: GOOGLE_API_KEY
+
+For OpenAI-compatible servers (vLLM, LM Studio, local proxies, etc.):
+  FLEXCREW_MODEL=openai:your-model   (or bare name if OPENAI_BASE_URL set)
+  OPENAI_API_KEY=dummy-or-your-key     # or FLEXCREW_OPENAI_API_KEY
+  OPENAI_BASE_URL=http://host:port/v1  # or FLEXCREW_OPENAI_BASE_URL
+
+For local Ollama:
+  - Make sure 'ollama serve' is running
+  - Run 'ollama pull ${name}' to download the model
+`;
+
+let modelSetupHint: ModelSetupHint = environmentSetupHint;
+
+/**
+ * Replace the setup hint shown when a model cannot be created (the desktop points to its Settings).
+ * Host configuration, set once at startup like the credential resolver.
+ */
+export function setModelSetupHint(hint: ModelSetupHint): void {
+  modelSetupHint = hint;
+}
+
+/**
  * Create a chat model for the given configuration.
  * 
  * @param config Agent configuration
@@ -117,12 +151,16 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
         const rawOpenAIKey = credentials ? credentials.apiKey : process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
         const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
+        // Reasoning models only (services/llm/effort.ts); other models get nothing.
+        const reasoning = provider === 'openai' ? openAIEffortOptions(name, config.effort) : {};
         model = new ChatOpenAI({
           model: name,
+          ...reasoning,
           ...(openAIApiKey ? { apiKey: openAIApiKey } : {}),
           // Gateways (OpenRouter, proxies) forward Claude models such as `anthropic/claude-fable-5`
           // and relay Anthropic's 400 for a custom temperature, so apply the same rule as above.
-          ...(anthropicSupportsTemperature(name) ? commonParams : { ...commonParams, temperature: undefined }),
+          // Reasoning models reject a custom temperature too.
+          ...(anthropicSupportsTemperature(name) && !reasoning.reasoning ? commonParams : { ...commonParams, temperature: undefined }),
           ...(openAIBaseURL ? { configuration: { baseURL: openAIBaseURL } } : {}),
         });
         break;
@@ -137,11 +175,14 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         }
         if (credentials?.baseURL) clientOptions.baseURL = credentials.baseURL.replace(/\/v1\/?$/, '');
         const { temperature: _temperature, ...anthropicParams } = commonParams;
+        const effort = anthropicEffortOptions(name, config.effort);
         model = new ChatAnthropic({
           model: name,
           apiKey: anthropicApiKey,
           anthropicApiKey: anthropicApiKey,
-          ...(anthropicSupportsTemperature(name) ? commonParams : anthropicParams),
+          // A model that thinks takes no custom temperature, so thinking turned on by effort drops it.
+          ...(anthropicSupportsTemperature(name) && !effort.thinking ? commonParams : anthropicParams),
+          ...effort,
           maxTokens: anthropicMaxTokens(name, config.maxTokens, config.stream !== false),
           ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });
@@ -188,23 +229,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey), effectiveBaseURL);
     return model;
   } catch (e: unknown) {
-    // Provide hints for debugging
-    const hint = `
-To use model '${modelName}', make sure your API key is correctly configured in your .env:
-  - For OpenAI: OPENAI_API_KEY (or FLEXCREW_OPENAI_API_KEY)
-  - For Anthropic: ANTHROPIC_API_KEY
-  - For Gemini: GOOGLE_API_KEY
-
-For OpenAI-compatible servers (vLLM, LM Studio, local proxies, etc.):
-  FLEXCREW_MODEL=openai:your-model   (or bare name if OPENAI_BASE_URL set)
-  OPENAI_API_KEY=dummy-or-your-key     # or FLEXCREW_OPENAI_API_KEY
-  OPENAI_BASE_URL=http://host:port/v1  # or FLEXCREW_OPENAI_BASE_URL
-
-For local Ollama:
-  - Make sure 'ollama serve' is running
-  - Run 'ollama pull ${name}' to download the model
-`;
-    throw new Error(`Failed to initialize model '${modelName}': ${e instanceof Error ? e.message : String(e)}\n${hint}`);
+    throw new Error(`Failed to initialize model '${modelName}': ${e instanceof Error ? e.message : String(e)}\n${modelSetupHint(modelName, name)}`);
   }
 }
 

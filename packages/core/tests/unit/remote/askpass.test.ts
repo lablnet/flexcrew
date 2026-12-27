@@ -112,6 +112,7 @@ describe('askpass folder for Windows', () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'askpass-win-'));
     const script = ensureAskpassScript(null, 'win32', base);
     expect(script).toBe(path.join(base, 'FlexCrew', 'ssh', 'askpass.cmd'));
-    expect(ensureAskpassScript(null, 'win32', undefined)).toBeNull();
+    // No LOCALAPPDATA ('' and not undefined: undefined would fall back to this computer's own).
+    expect(ensureAskpassScript(null, 'win32', '')).toBeNull();
   });
 });

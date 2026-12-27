@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { MAX_EDIT_LENGTH, canEditMessage, canSendEdit, neighborVersion, validateEditedText, versionLabel } from './messageEditing.js';
+import { MAX_EDIT_LENGTH, canEditMessage, canSendEdit, neighborVersion, userMessageAfterReplies, validateEditedText, versionLabel } from './messageEditing.js';
 
 const on = { available: true, busy: false };
 
@@ -74,5 +74,24 @@ describe('retry', () => {
     await runRetry({ reply: 'a', prompt: 'q', sourceId: 'h' }, { edit: vi.fn().mockResolvedValue('boom'), resend });
     await runRetry({ reply: 'a', prompt: 'q', sourceId: 'h' }, { resend });
     expect(resend).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('userMessageAfterReplies', () => {
+  const msg = (id: string, role: 'user' | 'assistant' | 'system', sourceId?: string) =>
+    ({ id, role, content: id, kind: 'markdown', timestamp: '2026-12-16T10:00:00.000Z', ...(sourceId ? { sourceId } : {}) }) as never;
+
+  it('maps each reply to your next message, and leaves out the reply that ends the chat', () => {
+    const after = userMessageAfterReplies([
+      msg('u1', 'user', 'h1'), msg('a1', 'assistant'), msg('note', 'assistant'),
+      msg('wake', 'system'), msg('u2', 'user', 'h2'), msg('a2', 'assistant'),
+    ]);
+    expect([...after.entries()]).toEqual([['note', 'h2'], ['a1', 'h2']]);
+  });
+
+  it('skips your messages that cannot be named (no id), using the next one that can', () => {
+    const after = userMessageAfterReplies([msg('a1', 'assistant'), msg('u-cmd', 'user'), msg('a2', 'assistant'), msg('u2', 'user', 'h2')]);
+    expect(after.get('a1')).toBe('h2');
+    expect(after.get('a2')).toBe('h2');
   });
 });

@@ -333,6 +333,8 @@ export interface AgentApi {
   editMessage: (messageId: string, text: string, sessionName?: string) => Promise<boolean>;
   /** Shows another version of an edited message and the conversation that followed it. */
   switchMessageVersion: (forkId: string, index: number, sessionName?: string) => Promise<boolean>;
+  /** A new chat with the open chat's conversation up to your message `beforeMessageId` (or all of it), opened. */
+  forkChat: (sessionName: string, beforeMessageId?: string) => Promise<{ ok: true; sessionName: string } | { ok: false; error: string }>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;

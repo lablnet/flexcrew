@@ -59,6 +59,22 @@ export function findRetryTarget(messages: ChatMessage[]): RetryTarget | null {
 }
 
 /**
+ * For each assistant reply, the id of the first of your messages after it: a fork copies the chat
+ * up to (not including) that message, and "Rewind to here" edits it. A reply with no message of
+ * yours after it is left out, because it is already where the chat ends.
+ */
+export function userMessageAfterReplies(messages: ChatMessage[]): Map<string, string> {
+  const after = new Map<string, string>();
+  let next: string | undefined;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.role === 'user' && message.sourceId) next = message.sourceId;
+    else if (message.role === 'assistant' && next) after.set(message.id, next);
+  }
+  return after;
+}
+
+/**
  * Retry re-asks the same prompt. Where the prompt can be versioned it becomes a new version of that
  * message (so the chat isn't cluttered with a duplicate question); otherwise, or if that fails, it is re-sent.
  */

@@ -6,6 +6,8 @@ export type AppCommand =
   | { type: 'toggle-chats' }
   | { type: 'open-palette' }
   | { type: 'prefill-composer'; text: string }
+  /** Open Side Chat with `text` in its box (a quoted reply); nothing is sent. */
+  | { type: 'ask-in-side-chat'; text: string }
   | { type: 'start-voice-call' }
   | { type: 'toggle-crew' }
   /** Open a new chat of the current kind with this prompt in the composer (not sent). */

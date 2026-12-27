@@ -88,6 +88,15 @@ Every chat transcript (desktop chats in all modes, Side Chat tabs and the web ap
 - A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
 - Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
 
+## Fork, Ask in side chat and Rewind on a reply
+
+The toolbar under a reply in the main chat (every mode) offers, besides Copy, Read aloud and Retry:
+- **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works and for chats on another machine). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
+- **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it.
+- **Rewind.** On an earlier reply, it opens your next message for editing. Sending it continues the chat from that reply, and what came after is kept as another version ("‹ 1 / 2 ›"), as with any edit. The reply that ends the chat has no Rewind. Which message follows each reply is `userMessageAfterReplies` in `packages/ui/src/chat/lib/messageEditing.ts`.
+
+The buttons are added only around the main chat's transcript (`WithReplyActions` in `ChatView`), because they act on the open chat. Side Chat and chats beside the open one keep their own buttons.
+
 ## Tool steps folded into one line
 
 Two or more tool steps in a row (with no text between them) show as one line, for example "Read 6 files, searched 3 times, ran 1 command", with an arrow that opens the full list. While the turn works, the line shows a spinner and the step running now. A step that failed makes the line say "1 failed" and opens it. A lone step, a step with attachments (a screenshot), and a step the host draws as a card (specialists, review findings, test results, nested chats) stay on their own. The rules are pure in `packages/ui/src/chat/lib/toolRuns.ts` (`foldToolRuns`, `toolRunSummary`), and failure detection is one shared function (`lib/toolOutput.ts`). The markup is `ToolRunGroup` with `useToolRunGroup`. `ChatTranscript` applies it, so every desktop mode, Side Chat, chats beside the open one, chat windows and the web app get it.

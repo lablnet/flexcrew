@@ -1,6 +1,7 @@
 import type { AgentMode, AgentRole, ExecutionTier, PermissionMode } from './agent.js';
 
-export type EffortLevel = 'low' | 'medium' | 'high';
+/** How much effort a model puts into an answer; see services/llm/effort.ts for what each provider gets. */
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type ContextWindowSource = 'provider' | 'model-default' | 'fallback' | 'override';
 
 export interface ContextUsage {

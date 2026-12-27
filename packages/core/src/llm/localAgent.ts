@@ -14,6 +14,8 @@ export interface LocalAgentRequest {
   prompt: string;
   images: string[];
   sessionName?: string;
+  /** How much effort the CLI should put in, for CLIs that accept it (`cliEffortArgs`). */
+  effort?: AgentConfig['effort'];
 }
 
 /**
@@ -71,7 +73,7 @@ ${text}`;
     });
     const instructions = this.config.appendSystemPrompt?.trim();
     return runLocalAgent({
-      model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName,
+      model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName, effort: this.config.effort,
       prompt: [SKILL_CONFIDENTIALITY_POLICY, 'Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history].filter(Boolean).join('\n\n'),
     });
   }

@@ -1,9 +1,11 @@
 import type { LocalAgentId } from '@flexcrew/core/services/settings/types.js';
 import { CLI_TOOL_TIMEOUT_MS } from './deadline.js';
+import type { EffortLevel } from '@flexcrew/core/types/core.js';
+import { cliEffortArgs } from '@flexcrew/core/services/llm/effort.js';
 
 export interface ImageInput { path: string; mime: string; data: string }
 
-export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string, model?: string): { args: string[]; stdin: string } {
+export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string, model?: string, effort?: EffortLevel): { args: string[]; stdin: string } {
   const explicitModel = model && model !== 'default' ? model : undefined;
   switch (id) {
     case 'codex-cli': {
@@ -20,7 +22,7 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
     }
     case 'claude-cli':
       return {
-        args: ['--print', '--verbose', ...(explicitModel ? ['--model', explicitModel] : []),
+        args: ['--print', '--verbose', ...(explicitModel ? ['--model', explicitModel] : []), ...cliEffortArgs(id, effort),
           '--input-format', 'stream-json', '--output-format', 'stream-json',
           '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config',
           JSON.stringify({ mcpServers: toolUrl ? { flexcrew: { type: 'http', url: toolUrl } } : {} }),

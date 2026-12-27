@@ -12,6 +12,7 @@ class FakeBrowser implements BackgroundBrowser {
   commands: BackgroundBrowserCommand[] = [];
   revealed = 0;
   open = false;
+  engine: 'chrome' | 'built-in' = 'built-in';
   result: unknown = { snapshot_id: 's1', nodes: [{ ref: 'n1', role: 'button', name: 'Buy' }] };
   async command(_session: string, command: BackgroundBrowserCommand) {
     this.commands.push(command);
@@ -20,7 +21,7 @@ class FakeBrowser implements BackgroundBrowser {
     return this.result;
   }
   reveal() { this.revealed += 1; }
-  state(sessionName: string) { return { sessionName, open: this.open, url: '', title: '', inView: false, paused: false }; }
+  state(sessionName: string) { return { sessionName, engine: this.engine, open: this.open, url: '', title: '', inView: false, paused: false }; }
 }
 
 const call = (input: Record<string, unknown>) => webBrowserTool.invoke(input as never) as Promise<unknown>;
@@ -107,6 +108,26 @@ describe('web_browser tool', () => {
 
     const shot = (await call({ action: 'screenshot' })) as { type: string }[];
     expect(shot.map((part) => part.type)).toEqual(['text', 'image_url']);
+  });
+
+  it('asks again for the user\'s own Chrome, names it, and does not open the pane for it', async () => {
+    await call({ action: 'open', url: 'http://localhost:5173/' });
+    expect(asked[0].details).toContain('in-app browser');
+    browser.engine = 'chrome';
+    expect(String(await call({ action: 'snapshot' }))).toContain('No page is open');
+    expect(String(await call({ action: 'open', url: 'http://8.8.8.8/' }))).toContain("in the user's own Chrome");
+    await call({ action: 'open', url: 'http://localhost:5173/' });
+    expect(asked).toHaveLength(3);
+    expect(asked[1].details).toMatch(/your own Chrome.*signed in/);
+    expect(asked[2].details).toContain('in your own Chrome');
+    expect(String(await call({ action: 'show' }))).toContain("user's own Chrome");
+    expect(browser.revealed).toBe(0);
+  });
+
+  it('does not use an approval for another browser than the one it was given for', async () => {
+    setGlobalApprovalHandler(async () => { browser.engine = 'chrome'; return [true, 'approved by user', false]; });
+    expect(String(await call({ action: 'open', url: 'http://8.8.8.8/' }))).toContain('changed in Settings');
+    expect(browser.commands).toHaveLength(0);
   });
 
   it('opens the browser pane on request and keeps working on the same page', async () => {

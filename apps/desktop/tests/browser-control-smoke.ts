@@ -14,6 +14,12 @@ import type { AddressInfo } from 'node:net';
 import type { DataHubScreenshot } from '@flexcrew/core/types/datahubBrowser.js';
 import { BackgroundParking } from '../src/main/browser/backgroundParking.js';
 import { DataHubBrowserService } from '../src/main/browser/datahubBrowser.js';
+import { BackgroundBrowserHost } from '../src/main/browser/backgroundBrowserHost.js';
+import { browserProfileManager } from '../src/main/browser/browserProfileManager.js';
+import { chromeBridgeServer } from '../src/main/browser/chromeBridgeServer.js';
+import { createAgentBrowserBridge } from '../src/main/browser/datahubAgentBridge.js';
+import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
+import { parseBrowserUrl } from '@flexcrew/core/services/browser/background/urlGuard.js';
 
 app.setPath('userData', join(mkdtempSync(join(tmpdir(), 'browser-control-smoke-')), 'user-data'));
 
@@ -235,6 +241,33 @@ async function main(): Promise<void> {
   assert.equal(children().some(isOverlay), false);
   browser.close(CHAT);
   await until(() => !overlay.webContents || overlay.webContents.isDestroyed(), 'the layer to go with the page');
+
+  // With Connected Chrome chosen the agent works there although the pane is closed, and nowhere else when it is not connected.
+  browser.hide();
+  browserProfileManager.store.setBackendMode('chrome-extension');
+  const agent = createAgentBrowserBridge(browser);
+  const host = new BackgroundBrowserHost(browser, () => {}, () => {});
+  assert.equal(host.state(CHAT).engine, 'chrome');
+  await assert.rejects(agent.command(CHAT, { action: 'navigate', url: 'http://8.8.8.8/' }), /not connected/);
+  const sent: string[] = [];
+  let tabUrl = 'http://8.8.8.8/';
+  chromeBridgeServer.request = async (action) => {
+    sent.push(action);
+    return action === 'agent_tab' || action === 'navigate' ? { tabId: 1, url: tabUrl } : { ok: true };
+  };
+  for (const run of [agent.command, host.command.bind(host)] as (typeof agent.command)[]) {
+    assert.match(JSON.stringify(await run(CHAT, { action: 'navigate', url: 'http://8.8.8.8/' })), /user's own Chrome/);
+    // A local address needs the user's approval for Chrome, also when a public page led there.
+    await assert.rejects(run(CHAT, { action: 'navigate', url }), /not approved/);
+    tabUrl = url;
+    await assert.rejects(run(CHAT, { action: 'click', selector: '#go' }), /not approved/);
+    tabUrl = 'http://8.8.8.8/';
+  }
+  assert.deepEqual(sent, ['navigate', 'agent_tab', 'navigate', 'agent_tab']);
+  getBrowserAccessPolicy().recordApproval(CHAT, parseBrowserUrl(url), 'chrome');
+  tabUrl = url;
+  await agent.command(CHAT, { action: 'navigate', url });
+  assert.equal(browser.state(CHAT).open, false, 'no page was opened in the built-in browser');
   window.destroy();
 }
 

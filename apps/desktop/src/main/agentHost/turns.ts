@@ -718,7 +718,8 @@ export function createDesktopTurns({
       publishTurn('agent:turn-complete', { duration });
       // The task is done: close the Chrome tabs the agent opened for it. Stopped or
       // failed turns keep them so you can see where it got to.
-      void chromeBridgeServer.closeAgentTabs();
+      // Only this chat's: another chat may be working in the tab.
+      if (browserChat && dataHubBrowser.isUsingChromeTab(browserChat)) void chromeBridgeServer.closeAgentTabs();
       return true;
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);

@@ -7,6 +7,9 @@ import type { BrowserController, DataHubAccessGate } from './datahubBrowser.js';
  * port.
  */
 
+/** The browser an agent works in, chosen by the user in Settings: FlexCrew's own, or a tab in their own Chrome. */
+export type BrowserEngine = 'chrome' | 'built-in';
+
 /** One action on the chat's background page. Element targets come from the latest snapshot. */
 export type BackgroundBrowserCommand =
   | { action: 'navigate'; url: string }
@@ -23,6 +26,8 @@ export type BackgroundBrowserCommand =
 /** What the UI shows so background activity is never invisible to the user. */
 export interface BackgroundBrowserState {
   sessionName: string;
+  /** Which browser commands run in now; the built-in one when absent. */
+  engine?: BrowserEngine;
   /** The chat has a browser page. */
   open: boolean;
   url: string;
@@ -38,7 +43,7 @@ export interface BackgroundBrowserState {
 }
 
 export interface BackgroundBrowser {
-  /** Run one command on the chat's page, out of view unless the pane is showing it. Creates the page on first use. */
+  /** Run one command in the browser the user chose; the built-in one works out of view unless the pane is showing the page. Creates the page on first use. */
   command(sessionName: string, command: BackgroundBrowserCommand, signal?: AbortSignal): Promise<unknown>;
   /** Open the browser pane on the page so the user can watch or take over. */
   reveal(sessionName: string): void;

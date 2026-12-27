@@ -143,8 +143,10 @@ own proxy settings. Close and reopen the built-in browser after saving proxy cha
 The Browser engine card picks where the agent's browser commands run: the Embedded Browser or
 Connected Chrome. The chosen one has a solid border, a check mark and "Selected", and it
 applies from the next command. Every result the agent gets names the browser that ran it, so
-it can tell you truthfully; while the DataHub pane does not show the chat, commands run in the
-built-in browser out of view whatever is chosen. Page snapshots in both browsers list the
+it can tell you truthfully. The choice also applies while the Browser pane is closed. When
+Connected Chrome is chosen but not connected, the agent says so instead of using the built-in
+browser. One chat at a time can use the agent's tab in Chrome, and in Private mode the agent stays
+in the built-in browser. Page snapshots in both browsers list the
 page's h1 to h3 headings in order.
 
 General controls are exercised by `test:general-settings` against actual Electron startup

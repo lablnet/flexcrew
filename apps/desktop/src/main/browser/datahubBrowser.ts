@@ -40,6 +40,8 @@ import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import { browserProfileManager } from './browserProfileManager.js';
 import { chromeBridgeServer } from './chromeBridgeServer.js';
 import { withBrowserEngine } from './browserEngine.js';
+import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
+import { classifyBrowserUrl, parseBrowserUrl, type BrowserTarget } from '@flexcrew/core/services/browser/background/urlGuard.js';
 import { BackgroundParking } from './backgroundParking.js';
 import { browserUrlAllowed } from '@flexcrew/core/services/privacy/policy.js';
 import { AgentOverlay } from './agentOverlay.js';
@@ -1027,15 +1029,39 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   async command(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
     command = BrowserCommandSchema.parse(command);
 
-    if (browserProfileManager.store.getBackendMode() === 'chrome-extension') {
-      // The bridge checks the URL of the Chrome tab each action actually runs in.
-      // Forwarding the turn's signal lets Stop reject an in-flight bridge call at once.
-      const execute = (next: BrowserCommand) =>
-        chromeBridgeServer.executeCommand(next, (url) => this.assertAgentMayAct(name, url), signal);
-      return withBrowserEngine(await (this.chrome ? this.chrome.run(name, signal, command, execute) : execute(command)), 'chrome');
-    }
+    if (this.usesChrome()) return this.chromeCommand(name, command, signal, (url) => this.assertAgentMayAct(name, url));
 
     return withBrowserEngine(await this.runCommand(name, command, signal, false), 'built-in');
+  }
+
+  /** The user chose their own Chrome for the agent. Private mode keeps the agent in the built-in browser. */
+  usesChrome(): boolean {
+    return browserProfileManager.store.getBackendMode() === 'chrome-extension' && !privacyConfiguration().privateMode;
+  }
+
+  /** The chat has used the agent's tab in Chrome during the turn that is running. */
+  isUsingChromeTab(name: string): boolean {
+    return !!this.chrome && this.chrome.owner(name) !== 'none';
+  }
+
+  /**
+   * Run a command in the agent's tab in the user's Chrome. The bridge calls `assertAllowed` with the URL of
+   * the tab each action actually runs in; the turn's signal lets Stop reject an in-flight call at once.
+   */
+  private async chromeCommand(
+    name: string,
+    command: BrowserCommand,
+    signal: AbortSignal | undefined,
+    assertAllowed: (url: string) => void
+  ): Promise<unknown> {
+    const execute = (next: BrowserCommand) => chromeBridgeServer.executeCommand(next, assertAllowed, signal);
+    return withBrowserEngine(await (this.chrome ? this.chrome.run(name, signal, command, execute) : execute(command)), 'chrome');
+  }
+
+  /** With the pane closed, the agent's Chrome tab may show a local address only when the user approved it for this chat. */
+  private assertLocalApproved(name: string, { host, local }: BrowserTarget): void {
+    if (local && !getBrowserAccessPolicy().isLocalHostAllowed(name, host, 'chrome'))
+      throw new Error(`"${host}" is on this computer or the local network and was not approved for this chat. Use web_browser with action "open" to ask the user.`);
   }
 
   /** True while the browser pane is showing this chat's page. */
@@ -1045,10 +1071,20 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /**
    * Run a command on the chat's page without needing the browser pane: if the pane is not showing
-   * this chat, the page is used out of view. Always the in-app browser, never the user's Chrome.
+   * this chat, the page is used out of view. With Connected Chrome chosen it runs there, as `command` does.
    */
   async backgroundCommand(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
     command = BrowserCommandSchema.parse(command);
+    if (this.usesChrome()) {
+      if (command.action === 'navigate' && command.url) {
+        // A public-looking name can point at this computer too; the check on the tab's own URL sees only the name.
+        this.assertLocalApproved(name, await classifyBrowserUrl(command.url));
+      }
+      return this.chromeCommand(name, command, signal, (url) => {
+        this.assertAgentMayAct(name, url);
+        if (/^https?:/.test(url)) this.assertLocalApproved(name, parseBrowserUrl(url));
+      });
+    }
     // An approved agent `open` may bring back a browser the user closed earlier.
     if (command.action === 'navigate') this.closed.delete(name);
     return withBrowserEngine(await this.runCommand(name, command, signal, true), 'built-in');

@@ -23,6 +23,8 @@ export interface TimelineChat<M extends TimelineMessage = TimelineMessage> {
   snapshotsDropped: boolean;
   /** A file's text on disk now; null when it does not exist or may not be read. */
   readFile(file: string): string | null;
+  /** An incognito chat: a fork would be a saved copy of it, so it cannot be forked. */
+  incognito?: boolean;
   /** Set for a chat on another machine: where its folder is, and how to make the forked chat work there too. */
   remote?: { access: RepoAccess; register(sessionName: string, worktreeFolder: string): void };
 }
@@ -99,6 +101,7 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
     async fork(turn: unknown): Promise<string> {
       const open = chat();
       if (open.processing) throw new Error('Wait for the current task to finish before forking.');
+      if (open.incognito) throw new Error('An incognito chat cannot be forked: the new chat would be saved.');
       if (!deps.canUseWorktree(open.folder, open.remote?.access)) throw new Error(NOT_GIT);
       const turns = buildTimeline(open.messages, open.snapshots, { snapshotsDropped: open.snapshotsDropped });
       const index = turnIndex(turn, turns.length ? turns[turns.length - 1]!.index + 1 : 0);

@@ -69,11 +69,15 @@ export interface AgentApi {
   saveProvider(
     input: import('@flexcrew/core/services/settings/types.js').ProviderInput
   ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  /** Moves an unreadable saved-keys file aside (kept as a backup) so keys can be saved again. */
+  startFreshCredentials(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   discoverModels(
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
+    refresh?: boolean,
+    /** Anthropic only: the workspace ID typed on the card, sent with the model list request. */
+    workspaceId?: string
   ): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
   detectLocalAgents(): Promise<import('./settings.js').LocalAgentDetection>;
   connectLocalAgent(
@@ -316,6 +320,10 @@ export interface AgentApi {
   listSessions: () => Promise<SessionMeta[]>;
   /** Which project each chat belongs to, for the chat list. */
   listChatPlaces: () => Promise<import('../chatPlaces.js').ChatPlaces>;
+  /** Put a chat in a group within its project (null: no group); returns the places afterwards. */
+  setChatGroup: (name: string, group: string | null) => Promise<import('../chatPlaces.js').ChatPlaces>;
+  /** Nest a chat under another of the same kind (null: list it on its own); returns the places afterwards. */
+  nestChat: (child: string, parent: string | null) => Promise<import('../chatPlaces.js').ChatPlaces>;
   /** Sets or clears a chat's display title (blank/null clears). Works for new chats too (an empty session is created). Resolves false only on an invalid name or storage failure. */
   renameSession: (name: string, title: string | null) => Promise<boolean>;
   /** Pins or unpins a saved chat. Resolves false if the chat does not exist. */
@@ -331,13 +339,15 @@ export interface AgentApi {
   editMessage: (messageId: string, text: string, sessionName?: string) => Promise<boolean>;
   /** Shows another version of an edited message and the conversation that followed it. */
   switchMessageVersion: (forkId: string, index: number, sessionName?: string) => Promise<boolean>;
+  /** A new chat with the open chat's conversation up to your message `beforeMessageId` (or all of it), opened. */
+  forkChat: (sessionName: string, beforeMessageId?: string) => Promise<{ ok: true; sessionName: string } | { ok: false; error: string }>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
   /** `keepWorkspace` opens the new chat in the folder the current one uses (follow-up tasks, issues). */
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,
@@ -466,6 +476,8 @@ export interface AgentApi {
   updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
   deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
   importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
+  /** Turn Research on or off for the open chat, named so a stale window cannot change another chat. */
+  setResearch: (sessionName: string, on: boolean) => Promise<DesktopAgentState>;
   setPermissionMode: (mode: PermissionMode, sessionName?: string) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;
@@ -547,7 +559,7 @@ export interface AgentApi {
   besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
   besideSend: (name: string, text: string, attachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
   /** Add a waiting message to the running turn of the chat shown beside the open one. */
-  besideSteer: (name: string, id: string, text: string) => Promise<boolean>;
+  besideSteer: (name: string, id: string, text: string, attachments?: MessageAttachment[]) => Promise<boolean>;
   besideWithdrawSteer: (name: string, id: string) => Promise<boolean>;
   besideInterrupt: (name: string) => Promise<void>;
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
@@ -598,6 +610,18 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  /** Every chat's pull requests (several per chat), for the chat list. */
+  chatPullRequestsAll: () => Promise<Record<string, import('@flexcrew/core/services/git/chatPullRequests.js').ChatPullRequest[]>>;
+  /** Link a pull request of the chat's repository by its address or number. */
+  linkChatPullRequest: (sessionName: string, text: string) => Promise<import('@flexcrew/core/services/git/chatPullRequests.js').ChatPullRequest[]>;
+  /** Remove one from the chat (nothing changes on the host). */
+  unlinkChatPullRequest: (sessionName: string, url: string) => Promise<import('@flexcrew/core/services/git/chatPullRequests.js').ChatPullRequest[]>;
+  /** Open one of the chat's pull requests in the browser. */
+  openChatPullRequest: (sessionName: string, url: string) => Promise<void>;
+  /** Read the state of a chat's pull requests from the host now. */
+  refreshChatPullRequests: (sessionName: string) => Promise<import('@flexcrew/core/services/git/chatPullRequests.js').ChatPullRequest[]>;
+  /** A chat's list of pull requests changed. */
+  onChatPullRequestsChanged: (cb: (event: { sessionName: string; pullRequests: import('@flexcrew/core/services/git/chatPullRequests.js').ChatPullRequest[] }) => void) => () => void;
   /** The approval rules saved for the project of this (open) chat. */
   savedRules: (sessionName: string) => Promise<import('@flexcrew/core/services/agent/savedRules.js').SavedRule[]>;
   /** Remove one of them, so the agent asks again. Resolves false when it is not there any more. */
@@ -619,7 +643,7 @@ export interface AgentApi {
   /** Cancel the wake-up the agent of this (open) chat set. Resolves false when there was none. */
   cancelWakeUp: (sessionName: string) => Promise<boolean>;
   /** Add a waiting message to the running turn of the chat it was written in. Resolves false when the turn cannot take it. */
-  steerMessage: (sessionName: string, id: string, text: string) => Promise<boolean>;
+  steerMessage: (sessionName: string, id: string, text: string, attachments?: MessageAttachment[]) => Promise<boolean>;
   /** Take back a message added to the running turn that the agent has not taken yet. */
   withdrawSteer: (sessionName: string, id: string) => Promise<boolean>;
   /** The running turn took these messages: they are in the conversation now. */

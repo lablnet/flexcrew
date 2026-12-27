@@ -1,5 +1,5 @@
 import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../../../shared/sessionActivity.js';
-import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, Pencil, PanelRight, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
+import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, FolderPlus, GitPullRequest, Link2, ListTree, Pencil, PanelRight, Pin, PinOff, Search, Tag, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, type ContextMenuItem } from '@flexcrew/ui';
@@ -9,6 +9,8 @@ import { ChatListItem } from './ChatListItem.js';
 import type { OpenChatPlace, ProjectMenuItem } from '../../hooks/useChatProjects.js';
 import type { ChatRow } from '../../lib/chatList.js';
 import { ChatListHeader } from './ChatListHeader.js';
+import { LinkPullRequestDialog } from './LinkPullRequestDialog.js';
+import { OrganizeChatDialog } from './OrganizeChatDialog.js';
 import type { AgentTab } from '../../lib/navigation.js';
 import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
 
@@ -36,7 +38,7 @@ interface SessionSidebarProps {
 }
 
 const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
-  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2, beside: PanelRight, window: AppWindow,
+  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2, beside: PanelRight, window: AppWindow, 'pull-request': GitPullRequest, link: Link2, group: FolderPlus, nest: ListTree,
 };
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
@@ -131,6 +133,15 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
                     <span className="min-w-0 truncate">{section.label}</span>
                   </h3>
                 )}
+                {section.groups?.map(group => (
+                  <div key={group.name} role="group" aria-label={group.name} className="mb-1">
+                    <h4 title={group.name} className={`${sectionLabel} flex min-w-0 items-center gap-1.5 pl-4`}>
+                      <Tag className="h-3 w-3 shrink-0" />
+                      <span className="min-w-0 truncate">{group.name}</span>
+                    </h4>
+                    <ul className="m-0 space-y-0.5 p-0 pl-2">{rows(group.rows)}</ul>
+                  </div>
+                ))}
                 <ul className="m-0 space-y-0.5 p-0">{rows(section.rows)}</ul>
               </section>
             ))}
@@ -168,6 +179,9 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
       {view.menu && (
         <ContextMenu x={view.menu.x} y={view.menu.y} label="Sort and filter chats" onClose={view.closeMenu} items={toMenuItems(view.menuItems)} />
       )}
+
+      <LinkPullRequestDialog state={ui.linkPullRequest} />
+      <OrganizeChatDialog state={ui.organize} />
 
       <ConfirmDialog
         open={ui.deleteTarget !== null}

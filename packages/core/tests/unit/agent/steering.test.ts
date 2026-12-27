@@ -10,7 +10,13 @@ import { RunnableLambda } from '@langchain/core/runnables';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import '../../../src/tools/registry.js';
 import { createAgentGraph } from '../../../src/agent/graph/builder.js';
-import { addSteering, hasSteering, STEERING_LIMITS, STEERING_NOTE, takeSteering, withdrawSteering } from '../../../src/services/agent/steering.js';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addSteering, hasSteering, steeredFilesNote, STEERING_LIMITS, STEERING_NOTE, takeSteering, withdrawSteering } from '../../../src/services/agent/steering.js';
+import type { MessageAttachment } from '../../../src/types/attachment.js';
+
+const file = (name: string, kind: MessageAttachment['kind'], storedPath = `/store/${name}`, mimeType?: string): MessageAttachment => ({ id: name, name, kind, storedPath, mimeType });
 
 describe('steering rules', () => {
   it('keeps messages in order and hands them over once', () => {
@@ -32,6 +38,28 @@ describe('steering rules', () => {
     expect(addSteering(agent, { id: 'a', text: 'again' })).toBe(false);
     for (let index = 1; index < STEERING_LIMITS.waiting; index++) expect(addSteering(agent, { id: `m${index}`, text: 'x' })).toBe(true);
     expect(addSteering(agent, { id: 'one-too-many', text: 'x' })).toBe(false);
+  });
+
+  it('takes files with or without text, and bounds them', () => {
+    const agent = {};
+    expect(addSteering(agent, { id: 'f', text: '', attachments: [file('a.txt', 'file')] })).toBe(true);
+    expect(addSteering(agent, { id: 'too-many', text: 'x', attachments: Array.from({ length: STEERING_LIMITS.attachments + 1 }, (_, index) => file(`${index}.txt`, 'file')) })).toBe(false);
+    expect(addSteering(agent, { id: 'none', text: ' ', attachments: [] })).toBe(false);
+    expect(takeSteering(agent)).toEqual([{ id: 'f', text: '', attachments: [file('a.txt', 'file')] }]);
+  });
+
+  it('names non-image files for the model and leaves pictures out of the note', () => {
+    const isImage = (attachment: MessageAttachment) => attachment.kind === 'image';
+    expect(steeredFilesNote(undefined, isImage)).toBe('');
+    expect(steeredFilesNote([file('shot.png', 'image')], isImage)).toBe('');
+    expect(steeredFilesNote([file('shot.png', 'image'), file('log.txt', 'file'), file('src', 'directory', '/repo/src')], isImage))
+      .toBe('Files attached to this message (read them with your tools):\n- log.txt → /store/log.txt\n- [folder] src → /repo/src');
+  });
+
+  it('tells the model to acknowledge the message and answer it before finishing', () => {
+    expect(STEERING_NOTE).toMatch(/acknowledge/i);
+    expect(STEERING_NOTE).toMatch(/final reply/i);
+    expect(STEERING_NOTE).toMatch(/Do not start over/);
   });
 
   it('lets a waiting message be withdrawn, and keeps agents apart', () => {
@@ -105,5 +133,31 @@ describe('steering in the agent graph', () => {
     const earlier = new HumanMessage({ id: 's0', content: 'earlier steer', additional_kwargs: { steered: true } });
     await createAgentGraph(agent, 'SYSTEM').invoke({ messages: [new HumanMessage('first'), new AIMessage('a'), earlier, new AIMessage('b'), new HumanMessage('second')] });
     expect(texts(requests[0])).toEqual(['first', 'earlier steer', 'second']);
+  });
+
+  it('hands a steered picture to the model as an image block, with the note after it', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'steer-image-'));
+    const stored = join(folder, 'shot.png');
+    writeFileSync(stored, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    let agentRef: object;
+    const { agent, requests } = agentWith(
+      [useTool, () => new AIMessage('looked at it')],
+      () => { addSteering(agentRef, { id: 'pic', text: 'see this', attachments: [file('shot.png', 'image', stored, 'image/png'), file('notes.md', 'file', '/store/notes.md')] }); },
+    );
+    agentRef = agent;
+    const result = await createAgentGraph(agent, 'SYSTEM').invoke({ messages: [new HumanMessage({ id: 'h1', content: 'fix the page' })] });
+
+    const sent = requests[1].filter((message) => message.getType() === 'human')[1];
+    const blocks = sent.content as Array<{ type: string; text?: string; image_url?: { url: string } }>;
+    expect(blocks[0]).toEqual({ type: 'text', text: 'see this' });
+    expect(blocks[1].type).toBe('image_url');
+    expect(blocks[1].image_url?.url.startsWith('data:image/png;base64,')).toBe(true);
+    expect(blocks[2]).toEqual({ type: 'text', text: `Files attached to this message (read them with your tools):\n- notes.md → /store/notes.md\n\n[${STEERING_NOTE}]` });
+
+    // The stored message keeps the user's words, the picture and the files for the transcript, and no note.
+    const kept = result.messages.find((message: BaseMessage) => message.id === 'pic');
+    expect(kept.additional_kwargs.attachments).toHaveLength(2);
+    expect(JSON.stringify(kept.content)).not.toContain(STEERING_NOTE);
+    expect(JSON.stringify(kept.content)).not.toContain('notes.md');
   });
 });

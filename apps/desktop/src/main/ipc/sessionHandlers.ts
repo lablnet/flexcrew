@@ -9,6 +9,8 @@ import {
   listSessions,
   listChatPlaces,
   backfillChatPlaces,
+  setChatGroup,
+  nestChat,
   renameSession,
   setSessionPinned,
   setSessionArchived,
@@ -34,12 +36,14 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
+  setResearch,
   resumeBudget, startNestedSessionFromCard, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
   sweepIdleWorktrees,
   getSessionActivity,
   interruptSession,
   raiseBudgetLimit,
   sideChat,
+  chatForks,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -85,6 +89,13 @@ export function registerSessionIpcHandlers(
   // Which project each chat belongs to (the renderer shows it, nothing is decided from it). Older
   // chats are given their project first, once; reading itself changes nothing.
   handle('chat-list:places', async () => { await backfillChatPlaces(); return listChatPlaces(); });
+  // Grouping and nesting chats by hand. Names are checked here and against the chats that exist; the group name in core (`parseChatGroup`).
+  handle('chat-list:set-group', (_e, name: unknown, group: unknown) => {
+    if (group !== null && typeof group !== 'string') throw new Error('Invalid group name.');
+    return setChatGroup(parseChatName(name, 'chat'), group);
+  });
+  handle('chat-list:nest', (_e, child: unknown, parent: unknown) =>
+    nestChat(parseChatName(child, 'chat'), parent === null ? null : parseChatName(parent, 'parent chat')));
 
   /** Validate at the IPC boundary: renderer input is never trusted. */
   const requireId = (value: unknown, label: string): string => {
@@ -105,6 +116,14 @@ export function registerSessionIpcHandlers(
     if (typeof index !== 'number' || !Number.isInteger(index)) throw new Error('Invalid version.');
     if (isStaleChat(requestedChat(chat), getCurrentState()?.sessionName)) return false;
     return switchMessageVersion(requireId(forkId, 'version group id'), index);
+  });
+
+  // "Fork" on a reply. Only the open chat can be forked (the forker checks the name), and the cut
+  // is named by one of your messages in it, never by text or a position the window made up.
+  handle('chat:fork', (_e, chat: unknown, beforeMessageId?: unknown) => {
+    const name = requireName(chat);
+    const before = beforeMessageId === undefined || beforeMessageId === null ? undefined : requireId(beforeMessageId, 'message id');
+    return chatForks.fork(name, before);
   });
 
   handle('agent:set-session-pinned', (_e, name: unknown, pinned: unknown) => {
@@ -136,8 +155,9 @@ export function registerSessionIpcHandlers(
 
   handle('agent:new-session', async (_e, mode?: AgentMode, options?: unknown) => {
     // A follow-up chat (suggested task, issue) stays in the folder the current chat uses.
-    const keepWorkspace = !!options && typeof options === 'object' && (options as { keepWorkspace?: unknown }).keepWorkspace === true;
-    return createSession(mode, undefined, { keepWorkspace });
+    const flags = (options && typeof options === 'object' ? options : {}) as { keepWorkspace?: unknown; incognito?: unknown };
+    // Only an explicit true counts; the session module refuses kinds of chat that cannot be incognito.
+    return createSession(mode, undefined, { keepWorkspace: flags.keepWorkspace === true, incognito: flags.incognito === true });
   });
 
   handle(
@@ -165,11 +185,14 @@ export function registerSessionIpcHandlers(
     }
   );
 
-  // "Add to this turn": a waiting message joins the turn that is running. Text only, bounded, and
-  // only for the chat that is open; false means the turn cannot take it and the queue sends it as usual.
-  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown) => {
+  // "Add to this turn": a waiting message joins the turn that is running. Bounded text and only
+  // files already staged for that chat, and only for the chat that is open; false means the turn
+  // cannot take it and the queue sends it as usual.
+  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown, existingAttachments?: unknown) => {
     if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message.');
-    return steerOpenChat(chat, id, text);
+    const attachments = existingAttachments === undefined || typeof chat !== 'string' ? undefined : validateExistingAttachments(existingAttachments, chat);
+    if (!text.trim() && !attachments?.length) throw new Error('Invalid message.');
+    return steerOpenChat(chat, id, text, attachments?.length ? attachments : undefined);
   });
   handle('agent:withdraw-steer', (_e, chat: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && withdrawOpenChatSteer(chat, id));
 
@@ -238,6 +261,9 @@ export function registerSessionIpcHandlers(
     event.sender.send('settings:changed');
     return state;
   });
+
+  // Research acts on the open chat, which the caller names, like the permission mode.
+  handle('agent:set-research', (_e, chat: unknown, on: unknown) => { assertOpenChat(chat); return setResearch(on); });
 
   handle('agent:set-permission-mode', async (_e, mode: PermissionMode, chat?: unknown) => {
     assertOpenChat(chat);

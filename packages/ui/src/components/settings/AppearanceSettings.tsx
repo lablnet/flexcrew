@@ -3,7 +3,7 @@ import { Moon, Monitor, Paintbrush, Sun, RotateCcw, Download, Upload } from 'luc
 import { Button } from '@lablnet/ui';
 import { toHex } from '../../theme/color.js';
 import { DEFAULT_CUSTOM_THEME, OVERRIDE_KEYS, OVERRIDE_LABELS, THEME_PRESETS, deriveThemeVariables, type ThemePreference } from '../../theme/themes.js';
-import { CODE_SIZE_RANGE, type CodeFont, type InterfaceSize } from '../../theme/displayPrefs.js';
+import { CODE_SIZE_RANGE, INTERFACE_SIZE_OPTIONS, type CodeFont, type InterfaceSize } from '../../theme/displayPrefs.js';
 import { useDisplayPrefs } from '../../hooks/useDisplayPrefs.js';
 import { useHexDraft, useThemeEditor } from '../../hooks/useThemeEditor.js';
 import { SegmentedControl } from '../ui/SegmentedControl.js';
@@ -62,7 +62,7 @@ export function AppearanceSettings() {
         <div className="border-b border-white/[0.06] px-5 py-4"><h3 className="m-0 text-sm font-semibold text-white">Display</h3><p className="mb-0 mt-0.5 text-xs text-muted-foreground">Size and code font apply instantly.</p></div>
         <div className="divide-y divide-white/[0.06] px-5">
           <Choice label="Interface size" hint="Scales text and spacing across the app." value={display.prefs.interfaceSize} onChange={(v: InterfaceSize) => display.update({ interfaceSize: v })}
-            options={[['compact', 'Compact'], ['default', 'Default'], ['large', 'Large']]} />
+            options={INTERFACE_SIZE_OPTIONS} />
           <Choice label="Code font" hint="Used for code blocks, diffs and tool output." value={display.prefs.codeFont} onChange={(v: CodeFont) => display.update({ codeFont: v })}
             options={[['mono', 'Monospace'], ['system', 'System font']]} />
           <label className="flex items-center justify-between gap-4 py-3">

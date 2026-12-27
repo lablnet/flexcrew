@@ -4,10 +4,13 @@ import { Split } from 'lucide-react';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
-import { useVmStatus } from '../../hooks/useVmStatus.js';
+import { useVmBadge } from '../../hooks/useVmStatus.js';
 import { ChatSyncControl } from './ChatSyncControl.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
+import { IncognitoButton } from './IncognitoButton.js';
+import { useIncognito } from '../../contexts/IncognitoContext.js';
+import { INCOGNITO_COPY } from '../../lib/incognito.js';
 import { CONTEXT_COMMAND } from '../../lib/slashCommands.js';
 import { useShowContext } from '../../hooks/useShowContext.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
@@ -22,6 +25,8 @@ interface ChatHeaderProps {
   connectedDirs: string[];
   coworkProjectName?: string;
   vmStatus: { ready: boolean; message: string; backend?: string };
+  /** Something in this chat already needed the VM and was turned away (`useChatNeededVm`). */
+  vmNeeded?: boolean;
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
   previewOpen?: boolean;
@@ -64,6 +69,7 @@ export function ChatHeader({
   connectedDirs,
   coworkProjectName,
   vmStatus,
+  vmNeeded = false,
   onConnectFolders,
   previewOpen = false,
   onTogglePreview,
@@ -75,8 +81,10 @@ export function ChatHeader({
   const { titleFor, rename } = useChatTitles();
   const fallbackTitle = sessionName.replace(/-/g, ' ');
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
-  const vm = useVmStatus(vmStatus);
+  const vmOffline = useVmBadge(vmStatus, agentMode, vmNeeded);
   const contextCard = useShowContext();
+  // An incognito chat has no saved entry to rename (renaming would save one).
+  const incognito = useIncognito();
   /** The chat has a panel beside it that holds its tools. */
   const hasPanel = agentMode === 'build' || agentMode === 'cowork';
   const windowSource = contextUsage.contextWindowSource;
@@ -88,7 +96,6 @@ export function ChatHeader({
   // Reference variables to satisfy TypeScript check
   void projectRoot;
   void connectedDirs;
-  void vmStatus;
   void onConnectFolders;
   void folderLabel;
 
@@ -97,7 +104,9 @@ export function ChatHeader({
       <div className="min-w-[6rem] flex-1">
         <div className="flex min-w-0 items-center gap-4">
           <div className="min-w-0">
-            {coworkProjectName ? (
+            {incognito.active ? (
+              <h2 className="m-0 truncate text-sm font-semibold text-white">{INCOGNITO_COPY.title}</h2>
+            ) : coworkProjectName ? (
               <h2 className="text-sm font-semibold text-white">{coworkProjectName}</h2>
             ) : title.editing ? (
               <input
@@ -121,13 +130,14 @@ export function ChatHeader({
                 {titleFor(sessionName, fallbackTitle)}
               </button>
             )}
-            {coworkProjectName && (
+            {coworkProjectName && !incognito.active && (
               <p className="text-2xs text-subtle">Cowork project · separate chat</p>
             )}
           </div>
         </div>
       </div>
         <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+          <IncognitoButton />
           {/* Code and Cowork chats keep these in the panel beside the chat; the header holds only the status. */}
           {!hasPanel && remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           {!hasPanel && <BackgroundBrowserChip sessionName={sessionName} />}
@@ -143,16 +153,16 @@ export function ChatHeader({
               )}
             </button>
           )}
-          {!vm.ready && (
+          {vmOffline && (
             <button
               type="button"
               onClick={() => dispatchAppCommand({ type: 'open-settings', section: 'virtual-machines' })}
               aria-label="VM offline. Open virtual machine settings"
-              title={`${vm.message}\nOpen virtual machine settings`}
+              title={vmOffline.title}
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
             >
               <span className="h-2 w-2 rounded-full bg-red-400" />
-              <span className="chat-header-wide whitespace-nowrap">VM offline</span>
+              <span className="chat-header-wide whitespace-nowrap">{vmOffline.label}</span>
             </button>
           )}
           {showTokenUsage && (

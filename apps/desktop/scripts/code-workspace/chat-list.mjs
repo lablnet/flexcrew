@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 /**
@@ -42,6 +42,58 @@ export default async function chatList(t) {
   assert.equal(await evaluate(`document.querySelector('section[aria-label=${JSON.stringify(basename(second))}]').querySelectorAll('li').length`), 1, 'The second folder lists its one chat');
   await shot('chat-list-code');
   step('chat list: every folder is listed with its chats under it');
+
+  // ---- Several pull requests per chat: one icon with how many, each in the row menu ----------------
+  // The folder becomes a repository whose origin is on GitHub, but `gh` is a stand-in script put first
+  // on the PATH (this test runs inside the app, so the app sees it too): nothing reaches the network.
+  // Pull requests are linked from what the commands printed, and only once the host knows them (7 and 8).
+  const fakeBin = mkdtempSync(join(home, 'fake-gh-'));
+  const fakeGh = join(fakeBin, 'gh');
+  writeFileSync(fakeGh, `#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "pr view")
+    case "$3" in
+      7|8) printf '{"number":%s,"url":"https://github.com/example/project/pull/%s","title":"Change %s","state":"OPEN","isDraft":false,"headRefName":"feat/%s","baseRefName":"main"}' "$3" "$3" "$3" "$3"; exit 0 ;;
+      *) echo "no pull requests found" >&2; exit 1 ;;
+    esac ;;
+esac
+exit 1
+`);
+  chmodSync(fakeGh, 0o755);
+  const pathBefore = process.env.PATH;
+  process.env.PATH = `${fakeBin}:${pathBefore}`;
+  t.gitRun(second, 'init', '-q');
+  t.gitRun(second, 'remote', 'add', 'origin', 'https://github.com/example/project.git');
+  const modeBefore = (await state()).permissionMode ?? 'ask';
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  S.script = [
+    { tool: 'run_shell', args: { command: 'git push -h >/dev/null 2>&1; echo "Created https://github.com/example/project/pull/7"' } },
+    { tool: 'run_shell', args: { command: 'git push -h >/dev/null 2>&1; echo "Created https://github.com/example/project/pull/8 and https://github.com/someone/else/pull/9"' } },
+    { tool: 'run_shell', args: { command: 'echo "see https://github.com/example/project/pull/10"' } },
+    'Opened two pull requests: https://github.com/example/project/pull/7 and https://github.com/example/project/pull/8',
+  ];
+  await evaluate(`window.agentApi.sendMessage('open the two pull requests')`);
+  await idle();
+  S.script = [];
+  await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
+  await waitFor(async () => ((await api('chatPullRequestsAll'))[secondChat] ?? []).length >= 2, 'Both pull requests the commands opened must be linked to the chat');
+  const linked = (await api('chatPullRequestsAll'))[secondChat];
+  assert.deepEqual(linked.map(entry => entry.number), [7, 8], 'Only this repository\'s pull requests, and only from commands that open one, are linked');
+  const badge = `document.querySelector('section[aria-label=${JSON.stringify(basename(second))}] [data-pr-count]')`;
+  await waitFor(() => evaluate(`${badge}?.getAttribute('data-pr-count') === '2'`), 'The chat row must show one pull request icon with the count 2');
+  assert.equal(await evaluate(`${badge}.textContent.trim()`), '2', 'The count must be visible beside the icon');
+  assert.ok((await evaluate(`${badge}.getAttribute('aria-label')`)).includes('example/project#7'), 'The icon must name every pull request');
+  // The reply's links are chips that name the pull request.
+  await waitFor(() => evaluate(`!!document.querySelector('[data-pull-request-chip="example/project#8"]')`), 'A pull request link in a reply must be drawn as a chip');
+  // A pull request of another repository cannot be linked by hand; one of this repository is checked with the host first.
+  assert.match(await t.refused('linkChatPullRequest', secondChat, 'https://github.com/someone/else/pull/9'), /not in this chat's repository/);
+  assert.match(await t.refused('linkChatPullRequest', secondChat, 'hello'), /address/);
+  assert.deepEqual((await api('unlinkChatPullRequest', secondChat, 'https://github.com/example/project/pull/7')).map(entry => entry.number), [8]);
+  await waitFor(() => evaluate(`${badge}?.getAttribute('data-pr-count') === '1'`), 'Unlinking must update the row');
+  process.env.PATH = pathBefore;
+  await shot('chat-list-pull-requests');
+  step('chat pull requests: a chat keeps every pull request its commands opened (only its own repository), the row shows the count, replies show chips, and unlinking updates the row');
 
   // The switcher lists both projects; "All chats" lists everything.
   await openSwitcher();
@@ -115,6 +167,54 @@ export default async function chatList(t) {
   await waitFor(async () => (await forksUnderParent()) === 1, 'The open fork must stay visible under a folded parent');
   await evaluate(`${forkToggle(true)}?.click(); true`);
   step('chat list: a fork is listed under the chat it came from, and the arrow folds it away');
+
+  // ---- Groups and nesting the user makes, from the row menu ---------------------------------------------
+  // Renamed first: the list reads titles again when another chat is opened.
+  await api('renameSession', fresh.sessionName, 'Release notes chat');
+  // One turn, so the host knows the chat's project (a chat is offered as a parent only within its project).
+  await openChat(fresh.sessionName);
+  S.reply = 'Noted.';
+  await evaluate("window.agentApi.sendMessage('a turn so this chat has a project')");
+  await idle();
+  // A second chat in the same folder to nest it under (a chat is offered as a parent only within its project).
+  await api('newSession', 'build', { keepWorkspace: true });
+  const host = (await state()).sessionName;
+  await api('renameSession', host, 'Main project chat');
+  S.reply = 'Noted.';
+  await evaluate("window.agentApi.sendMessage('a turn in the parent chat')");
+  await idle();
+  await showCodeChat(S.codeChat);
+  const aside = `document.querySelector('[data-chat-list-header]').closest('aside')`;
+  const rowMenu = title => evaluate(`(() => { const b = ${aside}.querySelector('button[aria-label=${JSON.stringify(`Options for ${title}`)}]'); b?.click(); return !!b; })()`);
+  const choose = text => evaluate(`(() => { const b = [...document.querySelectorAll('[role="menu"] button, [role="dialog"] button')].find(x => x.textContent.trim().startsWith(${JSON.stringify(text)})); b?.click(); return !!b; })()`);
+  const inGroup = (group, title) => evaluate(`!!${aside}.querySelector('[role="group"][aria-label=${JSON.stringify(group)}] button[aria-label=${JSON.stringify(`Options for ${title}`)}]')`);
+  await waitFor(() => rowMenu('Release notes chat'), 'The chat row has no options button');
+  assert.ok(await choose('Move to group'), 'The row menu offers Move to group');
+  await waitFor(() => evaluate(`!!document.querySelector('input[aria-label="Group name"]')`), 'The group dialog did not open');
+  await evaluate(`(() => { const input = document.querySelector('input[aria-label="Group name"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Release work'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  assert.ok(await choose('Move'), 'The dialog has a Move button');
+  await waitFor(() => inGroup('Release work', 'Release notes chat'), 'The chat is not listed under its group');
+  assert.equal((await api('listChatPlaces'))[fresh.sessionName]?.group, 'Release work', 'The host keeps the group');
+  await shot('chat-list-groups');
+  step('chat groups: Move to group puts a chat under a named group in its project');
+
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Nest under'), 'The row menu offers Nest under a chat');
+  await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] ul[aria-label="Chats to nest under"]')`), 'The nest dialog did not list chats');
+  assert.ok(await choose('Main project chat'), 'The other chat of the project is offered');
+  assert.ok(await choose('Nest'), 'The dialog has a Nest button');
+  await waitFor(() => evaluate(`!!${aside}.querySelector('ul[aria-label="Chats under Main project chat"] button[aria-label="Options for Release notes chat"]')`), 'The chat is not listed under the chat it was nested under');
+  assert.equal((await api('listChatPlaces'))[fresh.sessionName]?.parent, host, 'The host keeps the parent');
+  await shot('chat-list-nested');
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Show on its own'), 'A nested chat can be shown on its own again');
+  await waitFor(async () => !(await api('listChatPlaces'))[fresh.sessionName]?.parent, 'The parent link was not removed');
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Remove from'), 'A grouped chat can leave its group');
+  await waitFor(async () => !(await inGroup('Release work', 'Release notes chat')) && !(await api('listChatPlaces'))[fresh.sessionName]?.group, 'The chat did not leave its group');
+  await api('renameSession', fresh.sessionName, null);
+  await api('deleteSession', host);
+  step('chat groups: Nest under a chat lists it under another chat, and both can be undone from the menu');
 
   // ---- Design and Diagram: the folder; Finance: the workspace -----------------------------------------
   const made = [];

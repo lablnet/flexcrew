@@ -14,6 +14,7 @@ import { useSubagentCards } from '../hooks/useSubagentCards.js';
 import { ScheduleRunBanner } from '../components/shell/ScheduleRunBanner.js';
 import { ArtifactPreviewPane } from '../components/chat/ArtifactPreviewPane.js';
 import { useChatLayout } from '../hooks/useChatLayout.js';
+import { useChatNeededVm } from '../hooks/useVmStatus.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
 
 interface ViewingScheduleRun {
@@ -104,6 +105,7 @@ export function AgentChatPage({
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
   const renderSubagentCard = useSubagentCards(messages, subagents);
+  const vmNeeded = useChatNeededVm(messages);
   return (
     <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
       <ChatHeader
@@ -115,6 +117,7 @@ export function AgentChatPage({
         connectedDirs={connectedDirs}
         coworkProjectName={coworkProjectName}
         vmStatus={vmStatus}
+        vmNeeded={vmNeeded}
         onModeChange={onModeChange}
         onConnectFolders={onConnectFolders}
         previewOpen={showPreview}

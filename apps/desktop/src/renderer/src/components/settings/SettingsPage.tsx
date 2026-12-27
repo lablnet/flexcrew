@@ -2,7 +2,7 @@ import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { PrivacySettings } from './PrivacySettings.js';
 import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp, UserRound } from 'lucide-react';
+import { Accessibility, ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp, UserRound } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -12,6 +12,7 @@ import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 import { BrowserSettingsPanel } from './BrowserSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
+import { AccessibilitySettings } from './AccessibilitySettings.js';
 import { ChatHistorySettings } from './ChatHistorySettings.js';
 import { VoiceSettings } from './VoiceSettings.js';
 import { CrewSettings } from './CrewSettings.js';
@@ -29,6 +30,7 @@ const groups = [
     { id: 'general', name: 'General', icon: Settings2 },
     { id: 'privacy', name: 'Privacy', icon: ShieldCheck },
     { id: 'appearance', name: 'Appearance', icon: Paintbrush },
+    { id: 'accessibility', name: 'Accessibility', icon: Accessibility },
     { id: 'voice', name: 'Voice', icon: AudioLines },
     { id: 'crew', name: 'Desktop Crew', icon: Smile },
     { id: 'history', name: 'Chat history', icon: History },
@@ -57,7 +59,7 @@ const groups = [
 export const settingsSections = groups.flatMap(g => g.items.map(i => ({ id: i.id, name: i.name })));
 
 /** Sections that don't need the settings snapshot, so they render immediately. */
-const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['account', 'appearance', 'history', 'remote-machines']);
+const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['account', 'appearance', 'accessibility', 'history', 'remote-machines']);
 
 export type SectionId = typeof groups[number]['items'][number]['id'];
 
@@ -120,6 +122,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
             {error && <InlineError title="Couldn’t load settings" message={error} onRetry={onReload} retryLabel="Retry loading settings" />}
             {section === 'account' && <AccountSettings />}
             {section === 'appearance' && <AppearanceSettings />}
+            {section === 'accessibility' && <AccessibilitySettings />}
             {section === 'history' && <ChatHistorySettings {...chatHistory} />}
             {section === 'remote-machines' && <RemoteMachinesSettings onClose={leave} />}
             {!snapshot && !error && !SNAPSHOT_FREE_SECTIONS.has(section) && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}

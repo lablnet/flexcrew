@@ -14,6 +14,7 @@ class ThemeController {
   private listeners = new Set<Listener>();
   private media: MediaQueryList | null = null;
   private windowBackgroundHandler?: (hex: string) => void | Promise<void>;
+  private moreContrast = false;
 
   setWindowBackgroundHandler(handler: ((hex: string) => void | Promise<void>) | undefined): void {
     this.windowBackgroundHandler = handler;
@@ -44,6 +45,13 @@ class ThemeController {
     return () => this.listeners.delete(listener);
   };
 
+  /** Accessibility: raise the contrast of secondary text and borders. The host decides and persists it. */
+  setMoreContrast(on: boolean): void {
+    if (this.moreContrast === on) return;
+    this.moreContrast = on;
+    this.refresh();
+  }
+
   update(next: StoredTheme): void {
     this.stored = next;
     this.flashTransition();
@@ -73,10 +81,11 @@ class ThemeController {
   private apply(): void {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    for (const [name, value] of Object.entries(deriveThemeVariables(this.seed))) root.style.setProperty(name, value);
+    for (const [name, value] of Object.entries(deriveThemeVariables(this.seed, { moreContrast: this.moreContrast }))) root.style.setProperty(name, value);
     root.classList.toggle('dark', this.seed.mode === 'dark');
     root.classList.toggle('light', this.seed.mode === 'light');
     root.dataset.theme = this.stored.preference;
+    root.dataset.contrast = this.moreContrast ? 'more' : 'standard';
     if (this.windowBackgroundHandler) {
       Promise.resolve(this.windowBackgroundHandler(canvasHex(this.seed))).catch(() => { /* cosmetic only */ });
     }

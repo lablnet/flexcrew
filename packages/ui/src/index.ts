@@ -85,6 +85,7 @@ export * from './chat/hooks/useUserMessagePreview.js';
 export * from './chat/lib/chatLayout.js';
 export * from './chat/lib/messageEditing.js';
 export * from './chat/lib/runCommand.js';
+export * from './chat/lib/pullRequestLinks.js';
 export * from './chat/lib/turnTimer.js';
 export * from './chat/utils/groupToolMessages.js';
 export * from './chat/utils/supervisorMessage.js';

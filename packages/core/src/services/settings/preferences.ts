@@ -69,7 +69,8 @@ export const preferencesSchema = z.object({
   chatTitleModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Choose a provider:model or leave empty for automatic.').default(''),
   defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
   temperature: z.number().min(0).max(2).default(0.2),
-  effort: z.enum(['low', 'medium', 'high']).nullable().default(null),
+  // How much effort the model puts in (services/llm/effort.ts); null leaves each model at its own default.
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullable().default(null),
   maxTokens: optionalCount.default(null),
   contextWindow: optionalCount.default(null),
   maxTurns: optionalCount.default(null),
@@ -153,6 +154,8 @@ export const preferencesSchema = z.object({
   crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
   /** After each answer, suggest the next message as ghost text in the composer (one extra small model call). */
   promptSuggestions: z.boolean().default(true),
+  /** A message sent while the agent works joins its running turn (Enter); off = it waits for the turn to end. */
+  addToRunningTurn: z.boolean().default(true),
   archiveMergedChats: z.boolean().default(false),
   autoDesignCheck: z.boolean().default(false),
   finishCheck: z.boolean().default(true),
@@ -192,6 +195,7 @@ export const preferenceGroups = [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
     { key: 'agentMemory', label: 'Let the agent remember between chats', description: 'In Code and Cowork chats the agent can save small notes about how you like to work and about the project (a correction you made, a preference, where something lives) and sees their titles in later chats of the same project. Notes are kept on this computer, outside the project folder; passwords and keys are never saved. See and delete them with "Agent memory" in the command palette.', kind: 'switch' },
+    { key: 'addToRunningTurn', label: 'Messages sent while the agent works join its task', description: 'Press Enter while the agent is working and your message is read at its next step, without stopping it: it answers your question or changes course and carries on. Alt+Enter keeps a message waiting until the agent is done instead. Turn this off to make Enter wait and Alt+Enter join.', kind: 'switch' },
     { key: 'finishCheck', label: 'Check the work before finishing', description: 'In a Code chat, when the agent stops with items left on its task list, or after changing files without running anything to check them, FlexCrew asks it once to finish and verify. This can add one extra turn after a message.', kind: 'switch' },
     { key: 'autoDesignCheck', label: 'Check my build against the design after changes', description: 'In a project with a design handoff and a running preview, after a turn that changed files FlexCrew asks the assistant to compare every remembered screen with the design and fix real differences (at most twice in a row). Each check is a normal turn, so it uses your model and counts toward your limits.', kind: 'switch' },
     { key: 'archiveMergedChats', label: 'Archive a chat when its pull request is merged', description: 'When the pull request of the open Code chat is merged, the chat is archived (never deleted; its worktree is kept until you remove it). FlexCrew looks once a minute while that chat is open.', kind: 'switch' },
@@ -205,7 +209,7 @@ export const preferenceGroups = [
   ] },
   { id: 'agent', title: 'Agent & generation', description: 'Control response generation, context, and task limits.', fields: [
     { key: 'temperature', label: 'Temperature', description: 'Lower values produce more consistent responses.', kind: 'number', min: 0, max: 2, step: 0.1 },
-    { key: 'effort', label: 'Effort preset', kind: 'select', choices: ['automatic','low','medium','high'] },
+    { key: 'effort', label: 'Effort', description: 'How much the model thinks before answering. Higher levels cost more tokens. Used by models that support it (Claude 4.5 and newer, OpenAI reasoning models, Claude Code); also in the composer next to the model.', kind: 'select', choices: ['automatic','low','medium','high','xhigh','max'] },
     { key: 'maxTokens', label: 'Maximum output tokens', kind: 'number', min: 1 },
     { key: 'contextWindow', label: 'Context window override', description: 'Leave empty to use model defaults.', kind: 'number', min: 1 },
     { key: 'maxTurns', label: 'Maximum task turns', kind: 'number', min: 1 },

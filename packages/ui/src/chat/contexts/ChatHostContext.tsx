@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType, type ReactNode, type RefObject } from 'react';
+import type { PullRequestLinkInfo } from '../lib/pullRequestLinks.js';
 import type { ChatCard } from '@flexcrew/core/services/cards/chatCards.js';
 
 /**
@@ -23,12 +24,26 @@ export interface ChatHostApi {
    * comes from message text, so it is untrusted: validate it and never let a card grant anything.
    */
   renderCard?: (card: ChatCard) => ReactNode | null;
+  /**
+   * What the host knows about a pull request link (its state and title), so the chip can show
+   * them. Without it, or for a pull request the host does not know, the chip shows the name only.
+   */
+  pullRequestLink?: (href: string) => PullRequestLinkInfo | null;
   /** Friendly name for a `provider:model` id shown on assistant replies. */
   modelLabel?: (model: string) => string;
   /** Resolves a stored image attachment to a data URL for preview. */
   readAttachmentPreview?: (storedPath: string) => Promise<string | null>;
-  /** An extra button for the host under assistant replies (for example "Use in main chat"). Gets the reply's text. */
-  ReplyAction?: ComponentType<{ text: string }>;
+  /**
+   * Extra buttons for the host under assistant replies (for example "Use in main chat", "Fork").
+   * Gets the reply's text, and the id of your first message after the reply when there is one (a
+   * fork copies the chat up to that message; absent means the reply is where the chat ends).
+   */
+  ReplyAction?: ComponentType<{ text: string; nextUserMessageId?: string }>;
+  /**
+   * Drawn inside the error card of a failed turn, for an action the host can offer for that error
+   * (the desktop opens its model settings when the error points there). Renders nothing for other errors.
+   */
+  ErrorAction?: ComponentType<{ error: string }>;
   /** "Read aloud" button shown under assistant replies. */
   ReadAloudButton?: ComponentType<{ text: string }>;
   /** Mounted beside an assistant reply to highlight the sentence being read aloud. */

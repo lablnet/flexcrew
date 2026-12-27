@@ -247,19 +247,55 @@ The chat list shows your chats under the folder (project) they work in.
   newest chat. Choose **All folders** to see everything again. The number beside a folder is how
   many chats it has.
 - **+** starts a chat in the folder of the chat you are in. **New chat in another folder** (in the
-  same menu) starts one without a folder; pick the folder in the message box.
+  same menu) starts one without a folder; pick the folder in the message box, or name it in your
+  first message ("review H:\code\my-app"). When that message names exactly one existing folder,
+  the chat works in it and says so, with no access dialog. Two folders, a drive or your home
+  folder are not taken; the agent then asks as before.
 - The filter button changes the order: **Newest first**, **Group by date** (date headings instead
   of folder headings) or **Name (A to Z)**, and **Show archived chats**.
 - A branch icon marks a chat that works in its own worktree. A dot at the end of a row means the
   chat is working (green), waiting for you (amber) or finished while you were away (blue).
 - A chat forked from the Timeline is listed under the chat it came from; the arrow on that chat
   folds its forks away.
+- Organise chats yourself from a row's menu (right-click or the options button). **Move to group…**
+  puts the chat under a named group in its project (type a new name or pick one already used
+  there); **Remove from "…"** takes it out. **Nest under a chat…** lists it under another chat of
+  the same kind in the same project, like a fork; **Show on its own** undoes it. A chat that is
+  nested is listed under its parent, whatever its group. When grouping by date, groups are not used.
+  The assistant of a chat sees which chats are listed under it (`list_sessions` marks them
+  "under this chat").
 - A chat reopens in the folder it last worked in. **No folder** holds chats that never worked in a
   folder, or whose folder no longer exists.
 
 What a project is: the folder for Code, Design and Diagram chats; the Cowork project for Cowork
 chats (a chat outside a project is listed under its folder); the workspace in Finance. Chat and
 DataHub chats do not belong to a folder, so their list has no folder headings.
+
+## Incognito chats
+
+An incognito chat is a chat that leaves no trace. It works in Code, Cowork and Chat.
+
+- On a new, empty chat, click the ghost at the top right. The chat becomes **Incognito chat** and
+  says what that means. Click the ghost again (before the first message) to go back to a normal chat.
+- It is not saved: not in the chat list, not in search, no title, no rewind checkpoints on disk.
+- FlexCrew does not remember it. Its agent has no memory notes (it cannot read or save them), and it
+  cannot send a note to another chat or start a nested chat with its conversation. It can still read
+  your other chats and suggest a task, which only you can start.
+- It ends when you leave it: open another chat, start a new one, switch kinds of chat or quit, and
+  its conversation, the files you attached and everything FlexCrew kept beside it are gone. A turn
+  that is still running is stopped. It never works in the background, beside another chat or in its
+  own window.
+- It cannot get a worktree or be forked (from a reply or the Timeline), because both would outlive it.
+- Files the agent edits are real edits in your project, as in any chat.
+- Claude Code and Codex are started without saving a session. Cursor, Antigravity and Grok's CLIs
+  may keep their own history outside FlexCrew.
+
+Rules: core `services/session/incognito.ts` (which kinds of chat, which tools are left out) and
+`hasAgentMemory`; the host keeps which chats are incognito in memory only (`incognitoChats` in
+`main/agentHost.ts`, `AgentConfig.incognito`), and forgets one when it is left with the same cleanup as
+deleting a chat (`forgetChatEverywhere`, `releaseChat`) plus its staged files. The window side is
+`lib/incognito.ts`, `useIncognitoChat` and `IncognitoButton`. The real-app group `incognito` checks that
+nothing of it is anywhere under the FlexCrew home once it is left.
 
 ## A worktree per chat
 
@@ -469,6 +505,31 @@ While a server with auto-verify is running, the assistant is reminded each turn 
 page, check its console and network for errors and take a screenshot after it edits files.
 
 ## Pull requests
+
+### Every pull request of a chat
+
+A chat keeps every pull request it worked on, not only the one of the current branch: ones you
+create from the bar, the branch's own, ones the agent opened with a command (`gh pr create`,
+`glab mr create`, `git push` that printed one, a connector tool that creates one) and ones you link
+yourself. Only pull requests of the chat's own repository are kept.
+
+- The chat list shows one pull request icon per chat, coloured by the state that needs attention
+  most (open, draft, merged, closed), with the number of pull requests beside it when there is more
+  than one. Hover it for the list.
+- The chat's menu (⋯ or right-click) lists the newest ones to open, and **Link pull request…**
+  takes an address or a number.
+- The pull request bar in Changes shows the branch's pull request first and the chat's others
+  after "Also in this chat". Auto-fix belongs to one pull request: a new branch's pull request
+  starts with it off.
+- Pull request links in replies are drawn as chips (`owner/repo#12 · title`, with its state).
+- When you come back later ("check the review on that pull request"), the assistant is told the
+  chat's pull requests and can read one's checks, failed logs and review comments with
+  `pull_request_feedback`. It only reads: pushing, creating and merging stay your clicks.
+- States are read again about once a minute for the open chat and every ten minutes for the
+  others; merged and closed ones are no longer checked. The list is kept in
+  `$FLEXCREW_HOME/chat-pull-requests.json` and removed with the chat.
+
+### The bar in Changes
 
 In a Code chat, open **Changes**. The bar under the title shows the pull request of the branch
 you are on.
@@ -779,8 +840,15 @@ specialists for the backend and the web app".
 
 ## Changing course without stopping the agent
 
-A message you send while the agent is working waits in the queue above the message box, as before.
-Each waiting text message now has a third action next to **Send now** and **Remove**:
+By default a message you send while the agent works **joins its task**: Enter adds it to the
+running turn (the send button says "Add to this turn"). The agent briefly says it saw the message
+("Your key question is answered at the end"), adjusts if it changes the task, and answers it before
+it finishes. Files and images can be added too. To make a message wait for the end of the turn
+instead, press **⌥Enter** (Alt+Enter). Settings → General → "Messages sent while the agent works
+join its task" turns this off; then Enter queues and ⌥Enter adds to the turn, as below.
+
+With the setting off, a message you send while the agent is working waits in the queue above the
+message box. Each waiting message has a third action next to **Send now** and **Remove**:
 
 - **Add to this turn** hands the message to the agent while it works. The agent reads it at its next
   step (after the tool it is running now) and adjusts, without starting over. The reply is not
@@ -794,8 +862,8 @@ Each waiting text message now has a third action next to **Send now** and **Remo
   draft is queued and added to the running turn.
 - A chat shown beside the open one, and a chat in its own window, have the same **Add to this turn**
   on their waiting messages.
-- Only plain text can be added to a turn. Messages with files and slash commands wait their turn
-  or use Send now.
+- Text and files can be added to a turn (images reach the model as pictures, other files are named
+  so the agent reads them). Slash commands wait their turn or use Send now.
 
 ## Long commands keep running in the background
 

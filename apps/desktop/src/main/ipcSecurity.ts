@@ -66,11 +66,16 @@ export function isTrustedFlexCrewContents(contents: WebContents | null | undefin
   return trustScopeOf(contents) !== null;
 }
 
-/** Whether a frame's address is one of our bundled pages (`file:`) or the development server's origin. */
-export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string): boolean {
+/**
+ * Whether a frame's address is one of our bundled pages (`file:`) or the development server's origin.
+ * The screenshot overlay is the one window whose page is built in memory: in the `capture` scope a `data:`
+ * page is ours too, since that window loads only its own page and refuses every navigation and new window.
+ */
+export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string, scope?: TrustScope | null): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
+    if (scope === 'capture' && parsed.protocol === 'data:') return true;
     return parsed.protocol === 'file:' || (!!devOrigin && parsed.origin === new URL(devOrigin).origin);
   } catch {
     return false;

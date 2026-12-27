@@ -133,12 +133,11 @@ export class BaseAgent implements AgentRuntime {
     this.sessionStore = branch?.parent.sessionStore ?? (this.storageProvider.sessions as any);
     this.editSnapshots = branch?.parent.editSnapshots ?? new EditSnapshotStore(this.config.projectRoot);
     const checkpointSaver = (this.storageProvider?.checkpoints as any)?.getCheckpointer?.(this.config.projectRoot);
-    if (checkpointSaver && this.config.persistHistory !== undefined) {
-      checkpointSaver.preparePersistence(this.config.persistHistory);
-    }
     this.checkpointer = checkpointSaver ?? new FileCheckpointSaver(this.config.projectRoot, this.config.persistHistory);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
+    // The store is shared by every chat of the project: history off (or incognito) applies to this chat only.
+    if (this.config.persistHistory === false) this.checkpointer.keepInMemory(this.sessionName);
     this.hookManager = branch?.parent.hookManager ?? new HookManager(this.config.projectRoot);
     this.extraTools = extraTools;
 
@@ -207,7 +206,9 @@ export class BaseAgent implements AgentRuntime {
       const skillsSection = buildSkillsPromptSection(this);
       const graph = createAgentGraph(this, prompt);
       const overhead = this.context.state.toolsTokenOverhead;
-      const applyPersistence = this.checkpointer.preparePersistence(nextConfig.persistHistory);
+      // Turning history off applies to this chat at once; turning it on applies to new chats only, so
+      // nothing said while it was off is ever saved later.
+      const applyPersistence = nextConfig.persistHistory ? () => {} : () => this.checkpointer.keepInMemory(this.sessionName);
       return () => {
         this.config = nextConfig;
         this.llm = nextLlm;
@@ -235,6 +236,8 @@ export class BaseAgent implements AgentRuntime {
    */
   setSessionName(name: string): void {
     this.sessionName = name;
+    // A chat opened while history is off is never saved, like the one before it.
+    if (this.config.persistHistory === false) this.checkpointer.keepInMemory(name);
   }
 
   /**

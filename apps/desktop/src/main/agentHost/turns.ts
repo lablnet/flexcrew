@@ -1,5 +1,6 @@
 import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
 import { sessionRuntimes } from './sessionRuntimes.js';
+import { turnErrorMessage } from '@flexcrew/core/services/llm/providerErrors.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
@@ -104,6 +105,11 @@ interface TurnDependencies {
    * so writers outside the turn — e.g. voice captions — can defer until history is final.
    */
   trackTurn?<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * A tool call of the chat's own conversation ended (not Side Chat): its name, input and the
+   * output text. Used to notice pull requests the chat opened; must not throw or block.
+   */
+  onToolResult?(call: { sessionName: string; toolName: string; input: unknown; output: string }): void;
 }
 
 function resolveSkillPrompt(input: string, agent: AgentInstance): string {
@@ -124,6 +130,7 @@ export function createDesktopTurns({
   isReloadingSettings,
   isSecondary,
   trackTurn = (work) => work(),
+  onToolResult,
 }: TurnDependencies) {
   let processing = false;
   let localToolTurn = false;
@@ -473,7 +480,7 @@ export function createDesktopTurns({
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
         if (!signal.aborted && message !== 'Interrupted') {
-          emit('agent:error', { message });
+          emit('agent:error', { message: turnErrorMessage(e, session.config.model) });
         } else {
           emit('agent:interrupted', {});
         }
@@ -537,14 +544,28 @@ export function createDesktopTurns({
       // and tell the window, which stops treating it as waiting.
       if (!side) {
         agent.onSteered = (steered) => {
-          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString() });
+          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString(), ...(message.attachments?.length ? { attachments: message.attachments } : {}) });
           emit('agent:steered', { sessionName: session.config?.sessionName, ids: steered.map((message) => message.id) });
         };
       }
 
       // Calls of one model reply run at the same time, so each result is labelled by its own call.
       const labelsByCall = new Map<string, string>();
+      // What each call was given, for `onToolResult` (a parallel batch ends in any order).
+      const inputsByCall = new Map<string, unknown>();
+      let lastToolInput: unknown;
       agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
+        lastToolInput = input;
+        if (callId) inputsByCall.set(callId, input);
+        // A local CLI's text before this call is a working note: keep it where it was written (it
+        // is saved with the turn's tool steps) instead of letting it run into the next note and the
+        // answer. Other models already end their text in a message of its own.
+        if (localAgent && !side) {
+          const note = modelCallbacks.takeStreamed().trim();
+          if (note) {
+            appendToolMessage({ id: msgId(), role: 'assistant', content: note, model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+          }
+        }
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
 
@@ -571,6 +592,15 @@ export function createDesktopTurns({
         const callLabel = (callId && labelsByCall.get(callId)) || lastToolLabel;
         if (callId) labelsByCall.delete(callId);
         const content = normalizeToolResult(output);
+        const callInput = callId && inputsByCall.has(callId) ? inputsByCall.get(callId) : lastToolInput;
+        if (callId) inputsByCall.delete(callId);
+        if (!side && onToolResult) {
+          try {
+            onToolResult({ sessionName: session.config?.sessionName || 'default', toolName, input: callInput, output: content });
+          } catch {
+            // A listener must never break the turn.
+          }
+        }
         const result = projectToolResult({
           toolName,
           content,
@@ -600,8 +630,7 @@ export function createDesktopTurns({
         }
       };
 
-      const callbacks = [
-        createDesktopModelCallbacks(
+      const modelCallbacks = createDesktopModelCallbacks(
           agent.config.stream,
           publishTurn,
           (content, outputAttachments) => {
@@ -620,10 +649,10 @@ export function createDesktopTurns({
               });
             }
           }
-        ),
-      ];
+        );
+      const callbacks = [modelCallbacks];
 
-      const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
+      const rawInput =(side?.input ?? trimmed) || 'Please review the attached files.';
       const effectiveInput = resolveSkillPrompt(rawInput, agent);
       const invoke = () =>
         agent.invoke(effectiveInput, attachedContext, undefined, {
@@ -644,6 +673,7 @@ export function createDesktopTurns({
             url: bridge.url,
             transient: !!side,
             watchInteractions: prompts.watch,
+            watchToolCalls: bridge.watchBusy,
           },
           invoke
         );
@@ -698,8 +728,9 @@ export function createDesktopTurns({
         });
       }
       if (!signal.aborted && message !== 'Interrupted') {
-        if (side) throw e;
-        emit('agent:error', { message });
+        // Side Chat shows the same plain explanation as the main chat.
+        if (side) throw new Error(turnErrorMessage(e, agent.config.model), { cause: e });
+        emit('agent:error', { message: turnErrorMessage(e, agent.config.model) });
       } else if (!side) {
         emit('agent:interrupted', {});
       }
@@ -811,12 +842,13 @@ export function createDesktopTurns({
      * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn, a
      * slash command, which may run a turn of its own that reports nothing back to the window).
      */
-    steer(id: string, text: string): boolean {
+    steer(id: string, text: string, attachments?: MessageAttachment[]): boolean {
       const agent = session.boot?.agent;
       if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
       const clean = withoutSecrets(text);
       if (clean.passwords.length) removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
-      return addSteering(agent, { id, text: clean.text });
+      // `attachments` were checked by the caller against the files staged for this chat.
+      return addSteering(agent, { id, text: clean.text, ...(attachments?.length ? { attachments } : {}) });
     },
     /** Take back a message added to the running turn that the agent has not taken yet. */
     withdrawSteer(id: string): boolean {

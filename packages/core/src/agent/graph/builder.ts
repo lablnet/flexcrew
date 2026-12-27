@@ -4,7 +4,10 @@ import { WAKE_TOOL_NAMES } from '../../tools/task/index.js';
 import { AGENT_MEMORY_TOOL_NAMES } from '../../tools/memory/index.js';
 import { hasAgentMemory } from '../../services/memory/chatMemoryAccess.js';
 import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { STEERING_NOTE, takeSteering } from '../../services/agent/steering.js';
+import { STEERING_NOTE, steeredFilesNote, takeSteering } from '../../services/agent/steering.js';
+import { buildUserMessageContent } from '../lifecycle/history.js';
+import { isImageAttachment } from '../../services/attachment/attachmentStore.js';
+import type { MessageAttachment } from '../../types/attachment.js';
 import { extractTextContent } from '../../utils/messageContent.js';
 import { ESSENTIAL_TOOL_NAMES, deferredToolCatalog, loadedDeferredTools, setDeferredTools, shouldDeferBuiltins, shouldDeferTools } from '../../services/tools/deferredTools.js';
 import { loadToolsTool } from '../../tools/toolLoading/loadTools.js';
@@ -29,14 +32,17 @@ import { WEB_BROWSER_TOOL_NAME } from '../../tools/webBrowser/index.js';
 import { READ_TERMINAL_TOOL_NAME } from '../../tools/terminal/index.js';
 import { PRESENT_PLAN_TOOL_NAME } from '../../tools/orchestration/presentPlan.js';
 import { SESSION_TOOL_NAMES } from '../../tools/sessions/sessionTools.js';
+import { INCOGNITO_BLOCKED_TOOLS } from '../../services/session/incognito.js';
 import { COMPARE_TO_DESIGN_TOOL_NAME } from '../../tools/design/compareToDesign.js';
 import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
+import { PULL_REQUEST_TOOL_NAMES } from '../../tools/pullRequests/index.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
 import type { AgentGraph, AgentRuntime } from '../../types/agent_runtime.js';
+import { isCodeOrCoworkAgent } from '../agentKind.js';
 import { currentGraphCheckpointId } from './config.js';
 import {
   normalizeToolName,
@@ -147,13 +153,32 @@ function steeredMessages(agent: AgentRuntime): { messages: HumanMessage[] } | Re
   }
   const timestamp = new Date().toISOString();
   return {
-    messages: steered.map((message) => new HumanMessage({
-      id: message.id,
-      content: message.text,
-      // The note is for the model only; the conversation keeps the user's own words.
-      additional_kwargs: { timestamp, steered: true },
-    })),
+    messages: steered.map((message) => {
+      const attachments = message.attachments ?? [];
+      return new HumanMessage({
+        id: message.id,
+        // Images travel as pictures, as in any user message; other files are named for the model in `withSteeringNotes`.
+        content: attachments.length ? (buildUserMessageContent(message.text, attachments) as HumanMessage['content']) : message.text,
+        // The note is for the model only; the conversation keeps the user's own words.
+        additional_kwargs: { timestamp, steered: true, ...(attachments.length ? { attachments } : {}) },
+      });
+    }),
   };
+}
+
+const isImage = (attachment: MessageAttachment) => attachment.kind === 'image' || isImageAttachment(attachment.name, attachment.mimeType);
+
+/**
+ * A steered message's content as the model gets it during its turn: any pictures it carries, the
+ * stored paths of its other files (so the agent can read them), and the steering note.
+ */
+function withNote(message: BaseMessage): HumanMessage['content'] {
+  const files = steeredFilesNote(message.additional_kwargs?.attachments as MessageAttachment[] | undefined, isImage);
+  const note = [files, `[${STEERING_NOTE}]`].filter(Boolean).join('\n\n');
+  const content = message.content;
+  if (typeof content === 'string') return `${content}\n\n${note}`;
+  if (Array.isArray(content)) return [...content, { type: 'text', text: note }] as HumanMessage['content'];
+  return `${extractTextContent(content)}\n\n${note}`;
 }
 
 /**
@@ -170,7 +195,7 @@ function withSteeringNotes(messages: BaseMessage[]): BaseMessage[] {
   }
   if (!messages.some((message, index) => index > turnStart && isSteered(message))) return messages;
   return messages.map((message, index) => (index > turnStart && isSteered(message)
-    ? new HumanMessage({ id: message.id, content: `${extractTextContent(message.content)}\n\n[${STEERING_NOTE}]`, additional_kwargs: message.additional_kwargs })
+    ? new HumanMessage({ id: message.id, content: withNote(message), additional_kwargs: message.additional_kwargs })
     : message));
 }
 
@@ -337,14 +362,6 @@ export function wrapAgentTool(
   return wrapped;
 }
 
-/**
- * Whether the agent works in Code (Build) or Cowork, by role or by mode. Tools that drive apps on
- * the user's computer (Desktop Computer Use, app control) are offered only to these agents.
- */
-function isCodeOrCoworkAgent(agent: Pick<AgentRuntime, 'role' | 'agentMode'>): boolean {
-  return agent.role === 'coding' || agent.role === 'cowork' || agent.agentMode === 'build' || agent.agentMode === 'cowork';
-}
-
 /** DataHub receives only built-in capabilities, including after extension reloads. */
 export function getAgentTools(agent: AgentRuntime) {
   const tools = toolsForRole(agent);
@@ -389,9 +406,10 @@ function toolsForRole(agent: AgentRuntime) {
   // Subagents are one level deep: a helper never starts helpers of its own.
   if (agent.config.isSubagent) effectiveDisallowed.push(...SUBAGENT_TOOL_NAMES);
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
-  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME, ...WAKE_TOOL_NAMES);
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME, ...WAKE_TOOL_NAMES, ...PULL_REQUEST_TOOL_NAMES);
   // Memory: a chat's own Code, Cowork or Chat agent, while the user has left it on (`chatMemoryAccess.ts`).
   if (!hasAgentMemory(agent)) effectiveDisallowed.push(...AGENT_MEMORY_TOOL_NAMES);
+  if (agent.config.incognito) effectiveDisallowed.push(...INCOGNITO_BLOCKED_TOOLS);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.
   if (agent.agentMode !== 'build') effectiveDisallowed.push(COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =

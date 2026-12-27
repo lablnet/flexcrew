@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode, type RefObject } from 'react';
-import { Loader2, Square, Volume2, VolumeX } from 'lucide-react';
+import { Loader2, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
+import { errorOpensModelSettings } from '@flexcrew/core/services/llm/providerErrors.js';
 import { ChatHostProvider, messageActionButtonClass, type ChatHostApi } from '@flexcrew/ui';
 import { useFileViewer } from '../../contexts/FileViewerContext.js';
 import { useTerminalController } from '../../contexts/TerminalContext.js';
@@ -8,6 +9,9 @@ import { useReadAloud } from '../../hooks/useReadAloud.js';
 import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
 import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
 import { renderChatCard } from '../cards/renderChatCard.js';
+import { dispatchAppCommand } from '../../lib/appCommands.js';
+import { useChatPullRequestLists } from '../../hooks/useChatPullRequests.js';
+import { pullRequestLinkLookup } from '../../lib/chatPullRequests.js';
 
 /** Speaker button: reads the message aloud, or stops it while it's playing. */
 function ReadAloudButton({ text }: { text: string }) {
@@ -22,6 +26,19 @@ function ReadAloudButton({ text }: { text: string }) {
     </button>
   );
 }
+
+/** "Open settings" under a failed turn whose explanation points to the model settings. */
+function ErrorAction({ error }: { error: string }) {
+  if (!errorOpensModelSettings(error)) return null;
+  return (
+    <button type="button" onClick={openModelSettings}
+      className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-400/40 bg-transparent px-2.5 py-1 text-xs font-medium text-red-200 transition hover:bg-red-500/15">
+      <Settings2 className="h-3 w-3" />Open settings
+    </button>
+  );
+}
+
+const openModelSettings = () => dispatchAppCommand({ type: 'open-settings', section: 'providers' });
 
 /** Mounts the highlight hook beside a reply; renders nothing itself. */
 function ReadAloudHighlight({ targetRef, text }: { targetRef: RefObject<HTMLElement | null>; text: string }) {
@@ -44,9 +61,12 @@ export function DesktopChatHost({ canRunCommands = false, children }: { canRunCo
   const { openFile } = useFileViewer();
   const run = useTerminalController()?.run;
   const runCommand = canRunCommands ? run : undefined;
+  // Pull request chips show the state and title the host knows; a new list redraws them.
+  const lists = useChatPullRequestLists();
+  const pullRequestLink = useMemo(() => pullRequestLinkLookup(lists), [lists]);
   const value = useMemo<ChatHostApi>(
-    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight }),
-    [openFile, runCommand],
+    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, pullRequestLink, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight, ErrorAction }),
+    [openFile, runCommand, pullRequestLink],
   );
   return <ChatHostProvider value={value}>{children}</ChatHostProvider>;
 }

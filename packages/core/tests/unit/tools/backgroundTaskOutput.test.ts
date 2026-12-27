@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { activeTasks } from '../../../src/services/tasks/activeTasks.js';
 import { clearFinishedBackgroundTasks, listBackgroundTasks, readBackgroundTaskOutput, stopBackgroundTaskById } from '../../../src/services/tasks/taskManager.js';
 import { getTasksDir } from '../../../src/paths/flexcrewPaths.js';
+import { linkOrSkip } from '../support/links.js';
 
 let root: string;
 let home: string | undefined;
@@ -27,7 +28,7 @@ describe('background task output', () => {
     expect(readBackgroundTaskOutput(root, 't1', 10)).toBe('aaaaaTHE END'.slice(-10));
   });
 
-  it('is empty for unknown ids, path tricks, missing files and symlinks', () => {
+  it('is empty for unknown ids, path tricks, missing files and symlinks', (context) => {
     expect(readBackgroundTaskOutput(root, 'nope')).toBe('');
     activeTasks.set('../evil', { id: '../evil', command: 'x', status: 'running' });
     expect(readBackgroundTaskOutput(root, '../evil')).toBe('');
@@ -35,7 +36,7 @@ describe('background task output', () => {
     expect(readBackgroundTaskOutput(root, 't2')).toBe('');
     const secret = path.join(root, 'secret.txt');
     fs.writeFileSync(secret, 'private');
-    fs.symlinkSync(secret, path.join(getTasksDir(root), 't2.log'));
+    linkOrSkip(context, secret, path.join(getTasksDir(root), 't2.log'));
     expect(readBackgroundTaskOutput(root, 't2')).toBe('');
   });
 });

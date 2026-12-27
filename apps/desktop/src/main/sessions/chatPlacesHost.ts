@@ -16,6 +16,8 @@ export interface ChatPlacesDeps {
     all(): Record<string, ChatPlace>;
     setFolder(sessionName: string, folder: string): void;
     setParent(child: string, parent: string, options?: { nested?: boolean }): void;
+    clearParent(child: string): void;
+    setGroup(sessionName: string, group: string | null): void;
     remove(sessionName: string): void;
   };
   /** FlexCrew's own folder: a chat that works there has no project. */
@@ -62,6 +64,22 @@ export function createChatPlacesHost(deps: ChatPlacesDeps) {
     /** `child` was started by `parent` as a nested chat. Never throws. */
     recordNested(parent: string, child: string): void {
       try { deps.store.setParent(child, parent, { nested: true }); } catch { /* the chat is listed on its own */ }
+    },
+
+    /** The user put a chat in a named group within its project, or (null) took it out. Throws a reason the list can show. */
+    setGroup(sessionName: string, group: string | null): void {
+      deps.store.setGroup(sessionName, group);
+    },
+
+    /**
+     * The user nested `child` under `parent`, or (null) listed it on its own again. Only between chats
+     * of the same kind, so what an agent may read of other chats is unchanged, and never under one of
+     * its own chats. A chat an agent started stays marked as nested.
+     */
+    nestUnder(child: string, parent: string | null): void {
+      if (parent === null) { deps.store.clearParent(child); return; }
+      if (deps.modeOf(child) !== deps.modeOf(parent)) throw new Error('A chat can be nested only under a chat of the same kind.');
+      deps.store.setParent(child, parent, deps.store.get(child)?.nested ? { nested: true } : {});
     },
 
     /** Whether a chat was started by another chat as a nested chat. */

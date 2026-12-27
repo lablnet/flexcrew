@@ -19,8 +19,11 @@ export interface ChatRow<T> {
 
 export interface ChatListView<T> {
   pinned: ChatRow<T>[];
-  /** `label` is null for the one plain list. `detail` is a tooltip for a project's section (its folder). */
-  sections: Array<{ label: string | null; detail?: string; rows: ChatRow<T>[] }>;
+  /**
+   * `label` is null for the one plain list. `detail` is a tooltip for a project's section (its folder).
+   * `groups` are the user's named groups in that section, by name; `rows` are the chats in no group.
+   */
+  sections: Array<{ label: string | null; detail?: string; rows: ChatRow<T>[]; groups?: Array<{ name: string; rows: ChatRow<T>[] }> }>;
   /** Archived chats, newest first (shown on demand). */
   archived: T[];
 }
@@ -36,6 +39,8 @@ export interface ChatListOptions {
    * every project is shown). Ignored when grouping by date, which is a grouping of its own.
    */
   projects?: { groups: ReadonlyArray<{ key: string; name: string; detail?: string }>; keyOf(name: string): string };
+  /** The group the user put a chat in. Groups are not used when grouping by date, which is a grouping of its own. */
+  groupOf?(name: string): string | undefined;
   now?: Date;
 }
 
@@ -47,7 +52,7 @@ const newestFirst = <T extends Flagged>(a: T, b: T) => Date.parse(b.updatedAt) -
  * of a fork is listed under the first chat. The open chat is never hidden in the archive.
  */
 export function buildChatList<T extends Flagged>(items: readonly T[], options: ChatListOptions): ChatListView<T> {
-  const { activeName, order, parentOf, titleOf, projects, now = new Date() } = options;
+  const { activeName, order, parentOf, titleOf, projects, groupOf, now = new Date() } = options;
   const hidden = (item: T) => !!item.archived && item.name !== activeName;
   const shown = new Map<string, T>();
   for (const item of items) if (!hidden(item)) shown.set(item.name, item);
@@ -82,10 +87,10 @@ export function buildChatList<T extends Flagged>(items: readonly T[], options: C
     sections = groupByDate(unpinned, now).map(group => ({ label: group.label, rows: group.items.map(rowOf) }));
   } else if (projects) {
     sections = projects.groups
-      .map(group => ({ label: group.name, detail: group.detail, rows: sorted.filter(item => projects.keyOf(item.name) === group.key).map(rowOf) }))
-      .filter(section => section.rows.length > 0);
+      .map(group => ({ label: group.name, detail: group.detail, ...inGroups(sorted.filter(item => projects.keyOf(item.name) === group.key).map(rowOf), groupOf) }))
+      .filter(section => section.rows.length > 0 || (section.groups?.length ?? 0) > 0);
   } else {
-    sections = sorted.length ? [{ label: null, rows: sorted.map(rowOf) }] : [];
+    sections = sorted.length ? [{ label: null, ...inGroups(sorted.map(rowOf), groupOf) }] : [];
   }
 
   return {
@@ -93,6 +98,22 @@ export function buildChatList<T extends Flagged>(items: readonly T[], options: C
     sections,
     archived: items.filter(hidden).sort(newestFirst),
   };
+}
+
+/** The rows of one section split into the user's groups (by name) and the chats in no group, each keeping its order. */
+function inGroups<T extends Flagged>(rows: ChatRow<T>[], groupOf: ((name: string) => string | undefined) | undefined): { rows: ChatRow<T>[]; groups?: Array<{ name: string; rows: ChatRow<T>[] }> } {
+  if (!groupOf) return { rows };
+  const named = new Map<string, ChatRow<T>[]>();
+  const loose: ChatRow<T>[] = [];
+  for (const row of rows) {
+    const group = groupOf(row.session.name);
+    if (!group) { loose.push(row); continue; }
+    const list = named.get(group);
+    if (list) list.push(row); else named.set(group, [row]);
+  }
+  if (!named.size) return { rows };
+  const groups = [...named].sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })).map(([name, grouped]) => ({ name, rows: grouped }));
+  return { rows: loose, groups };
 }
 
 /** A parent shows its forks unless the user closed it; the open chat's parent is always open, so the list never hides what you are in. */

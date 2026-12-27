@@ -204,7 +204,7 @@ async function main() {
         rebuild: () =>
           run(
             process.execPath,
-            [require.resolve('@electron/rebuild/lib/cli.js'), '-f', '-w', 'better-sqlite3'],
+            [require.resolve('@electron/rebuild/lib/cli.js'), '-f', '-o', 'better-sqlite3'],
             { cwd }
           ),
       })

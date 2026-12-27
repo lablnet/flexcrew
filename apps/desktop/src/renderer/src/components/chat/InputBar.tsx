@@ -28,6 +28,8 @@ import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 import { QueuedMessages, useQueueingComposer } from '@flexcrew/ui';
 import { useDesktopQueue } from '../../lib/desktopQueue.js';
+import { useResearch } from '../../contexts/ResearchContext.js';
+import { ResearchChip } from './ResearchChip.js';
 
 const PLACEHOLDER = {
   chat: 'Send a message to FlexCrew… Type @ for skills',
@@ -95,6 +97,9 @@ export function InputBar({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const askMode = permissionMode ?? 'ask';
+  // Research is a per-chat switch the host keeps; the + menu turns it on, the chip turns it off.
+  const research = useResearch();
+  const researchMenu = research.available ? { on: research.on, onToggle: research.toggle } : undefined;
   const handleSetAskMode = useCallback(
     (mode: PermissionMode) => {
       onSetPermissionMode?.(mode);
@@ -249,7 +254,9 @@ export function InputBar({
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Add workspace folders"
+                  research={researchMenu}
                 />
+                <ResearchChip />
                 <button
                   type="button"
                   onClick={pickWorkspaceFolder}
@@ -283,7 +290,9 @@ export function InputBar({
                   onAddDirectory={() => void pickDirectory()}
                   showSetWorkspace
                   showDirectory
+                  research={researchMenu}
                 />
+                <ResearchChip />
                 <button
                   type="button"
                   onClick={pickWorkspaceFolder}
@@ -366,12 +375,16 @@ export function InputBar({
                 </button>
               </>
             ) : (
-              <AddAttachmentMenu
-                open={showAddMenu}
-                onOpenChange={setShowAddMenu}
-                onAddFiles={() => void pickFiles()}
-                onScreenshot={screenshot.open}
-              />
+              <>
+                <AddAttachmentMenu
+                  open={showAddMenu}
+                  onOpenChange={setShowAddMenu}
+                  onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
+                  research={researchMenu}
+                />
+                <ResearchChip />
+              </>
             )}
           </div>
 
@@ -414,7 +427,7 @@ export function InputBar({
                   ? 'bg-brand text-brand-on hover:bg-brand-light'
                   : 'bg-white/[0.06] text-subtle'
               )}
-              aria-label={queue.waiting ? 'Add to queue' : 'Send'}
+              aria-label={queue.waiting ? (queue.submitAddsToTurn ? 'Add to this turn' : 'Add to queue') : 'Send'}
               title={queue.waiting ? composer.queueHint : 'Send'}
             >
               <Send className="h-3 w-3" />

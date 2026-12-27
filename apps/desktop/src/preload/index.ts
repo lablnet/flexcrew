@@ -55,12 +55,14 @@ const agentApi = {
   ) => ipcRenderer.invoke('settings:save-preferences', input),
   saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) =>
     ipcRenderer.invoke('settings:save-provider', input),
+  startFreshCredentials: () => ipcRenderer.invoke('settings:start-fresh-credentials'),
   discoverModels: (
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
-  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+    refresh?: boolean,
+    workspaceId?: string
+  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh, workspaceId),
   detectLocalAgents: () => ipcRenderer.invoke('settings:local-agents'),
   connectLocalAgent: (id: string) => ipcRenderer.invoke('settings:connect-local-agent', id),
   openLocalAgentHelp: (id: string) => ipcRenderer.invoke('settings:local-agent-help', id),
@@ -252,6 +254,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:init', projectRoot),
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
   listChatPlaces: (): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:places'),
+  setChatGroup: (name: string, group: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:set-group', name, group),
+  nestChat: (child: string, parent: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:nest', child, parent),
   renameSession: (name: string, title: string | null): Promise<boolean> =>
     ipcRenderer.invoke('agent:rename-session', name, title),
   setSessionPinned: (name: string, pinned: boolean): Promise<boolean> =>
@@ -263,12 +267,14 @@ const agentApi = {
     ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
   switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
     ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
+  forkChat: (sessionName: string, beforeMessageId?: string): Promise<{ ok: true; sessionName: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('chat:fork', sessionName, beforeMessageId),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,
@@ -423,6 +429,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
+  setResearch: (sessionName: string, on: boolean): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-research', sessionName, on),
   setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>
@@ -589,7 +597,7 @@ const agentApi = {
   },
   besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
   besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
-  besideSteer: (name: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text),
+  besideSteer: (name: string, id: string, text: string, attachments?: MessageAttachment[]): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text, attachments),
   besideWithdrawSteer: (name: string, id: string): Promise<boolean> => ipcRenderer.invoke('beside:withdraw-steer', name, id),
   besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
@@ -647,7 +655,17 @@ const agentApi = {
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
   mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
   setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
-  steerMessage: (sessionName: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text),
+  chatPullRequestsAll: () => ipcRenderer.invoke('chat-pull-requests:all'),
+  linkChatPullRequest: (sessionName: string, text: string) => ipcRenderer.invoke('chat-pull-requests:link', sessionName, text),
+  unlinkChatPullRequest: (sessionName: string, url: string) => ipcRenderer.invoke('chat-pull-requests:unlink', sessionName, url),
+  openChatPullRequest: (sessionName: string, url: string) => ipcRenderer.invoke('chat-pull-requests:open', sessionName, url),
+  refreshChatPullRequests: (sessionName: string) => ipcRenderer.invoke('chat-pull-requests:refresh', sessionName),
+  onChatPullRequestsChanged: (cb: (event: { sessionName: string; pullRequests: unknown[] }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; pullRequests: unknown[] }) => cb(event);
+    ipcRenderer.on('chat-list:pull-requests', sub);
+    return () => ipcRenderer.removeListener('chat-list:pull-requests', sub);
+  },
+  steerMessage: (sessionName: string, id: string, text: string, attachments?: MessageAttachment[]): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text, attachments),
   withdrawSteer: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('agent:withdraw-steer', sessionName, id),
   onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => {
     const sub = (_: unknown, event: { sessionName: string; ids: string[] }) => cb(event);

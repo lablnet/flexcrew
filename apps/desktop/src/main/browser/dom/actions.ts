@@ -46,10 +46,21 @@ export function createDomActions(
         href: element.getAttribute('href') || undefined,
       };
     });
+    // The page's own headings, in order, so the model can tell the main heading from the tab title
+    // and from the body text. The Chrome extension's snapshot (`pageActions.js`) returns the same list.
+    const headings = [...document.querySelectorAll('h1,h2,h3')]
+      .filter(selectors.visible)
+      .slice(0, 40)
+      .map((heading) => ({
+        level: Number(heading.localName.slice(1)),
+        text: ((heading instanceof HTMLElement ? heading.innerText : '') || heading.textContent || '').trim().slice(0, 200),
+      }))
+      .filter((heading) => heading.text);
     return {
       snapshot_id: state.snapshot,
       url: location.href,
       title: document.title,
+      headings,
       text: (document.body?.innerText || '').slice(0, 16000),
       nodes,
     };

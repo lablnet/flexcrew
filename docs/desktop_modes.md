@@ -16,7 +16,7 @@ The sidebar tab switcher and workspace navigation provide four primary desktop m
 - **Primary Agent:** `CoworkAgent`
 - **Shell Execution:** VM / Docker container isolation
 - **Tool Capabilities:** `organize_folder`, `export_deliverable`, deliverable generation, and `delegate_to_coding`
-- **VM Status:** Live virtualization status indicator in header (`ready` / `unavailable`)
+- **VM Status:** "VM offline" shows in the header only where it matters. Cowork shows it as soon as the VM is not ready, because its commands and skill scripts run there. Other modes show it only after a skill script in that chat was refused for lack of a VM. Hover text says what does not work, and a click opens Settings → Virtual machines.
 - **Primary Purpose:** Document generation, research synthesis, file organization, and project deliverables
 
 ### 3. Code Tab (`build`)

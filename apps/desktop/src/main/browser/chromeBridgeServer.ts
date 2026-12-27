@@ -15,7 +15,7 @@ import {
   type ChromeBridgeRequest,
 } from '@flexcrew/core/services/browser/chromeBridgeProtocol.js';
 import type { ChromeBridgeStatus, ChromeBridgeTab } from '@flexcrew/core/types/browserProfiles.js';
-import type { BrowserCommand } from '@flexcrew/core/types/datahubBrowser.js';
+import type { BrowserCommand, BrowserController } from '@flexcrew/core/types/datahubBrowser.js';
 import {
   inspectInstalledNativeHosts,
   findChromeExtensionDir,
@@ -26,7 +26,8 @@ import {
   type ChromeBridgeRequestParams,
   type ChromeBridgeRpcPort,
 } from './chromeBridge/commandMapper.js';
-import { isTabsUpdateFrame, parseBridgeTabs } from './chromeBridge/tabsUpdate.js';
+import type { ChromeControlBridge, ChromeControlRequest } from './chromeBridge/chromeControl.js';
+import { isTabsUpdateFrame, parseBridgeTabs, parseControlRequest } from './chromeBridge/tabsUpdate.js';
 
 interface PendingRpc {
   resolve: (data: unknown) => void;
@@ -56,7 +57,7 @@ const DEFAULT_HELLO_TIMEOUT_MS = 5_000;
  * Mapping agent `BrowserCommand`s onto bridge actions (and the policy around it)
  * lives in `ChromeBridgeCommands`.
  */
-export class ChromeBridgeServer implements ChromeBridgeRpcPort {
+export class ChromeBridgeServer implements ChromeBridgeRpcPort, ChromeControlBridge {
   private server: Server | null = null;
   private client: Duplex | null = null;
   private token = '';
@@ -71,6 +72,8 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
   private usedSinceCleanup = false;
   private readonly pending = new Map<string, PendingRpc>();
   private readonly observers = new Set<(status: ChromeBridgeStatus) => void>();
+  private readonly connectedListeners = new Set<() => void>();
+  private readonly controlListeners = new Set<(request: ChromeControlRequest) => void>();
   private readonly socketPath: string;
   private readonly tokenPath: string;
   private readonly helloTimeoutMs: number;
@@ -89,6 +92,22 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
   subscribe(observer: (status: ChromeBridgeStatus) => void): () => void {
     this.observers.add(observer);
     return () => this.observers.delete(observer);
+  }
+
+  /** Called each time an extension has connected. */
+  onConnected(listener: () => void): void {
+    this.connectedListeners.add(listener);
+  }
+
+  /** Called when the user presses Take control or Give back control in the agent's Chrome tab. */
+  onControlRequest(listener: (request: ChromeControlRequest) => void): void {
+    this.controlListeners.add(listener);
+  }
+
+  /** Extensions before 0.1.2 do not know this action; the app's own bar still offers control. */
+  showControl(owner: BrowserController): void {
+    if (!this.connected) return;
+    void this.request('set_control', { owner }, 5_000).catch(() => {});
   }
 
   private emit(): void {
@@ -236,6 +255,7 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
           this.connectedAt = Date.now();
           this.lastError = undefined;
           this.emit();
+          for (const listener of this.connectedListeners) listener();
           void this.refreshTabs().catch(() => {});
           continue;
         }
@@ -246,6 +266,12 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
             this.tabs = incoming;
             this.emit();
           }
+          continue;
+        }
+
+        const controlRequest = parseControlRequest(frame);
+        if (controlRequest) {
+          for (const listener of this.controlListeners) listener(controlRequest);
           continue;
         }
 

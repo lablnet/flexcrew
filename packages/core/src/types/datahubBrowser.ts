@@ -164,6 +164,8 @@ export interface DataHubBrowserState {
   loading: boolean;
   /** Absent where control is not managed (scheduled-run monitors). */
   controller?: BrowserController;
+  /** Who controls the agent's tab in the user's own Chrome (Connected Chrome). */
+  chromeController?: BrowserController;
   paused: boolean;
   pauseReason?: 'manual' | 'hidden' | 'interrupted' | 'closed' | 'error' | 'handoff';
   handoff?: DataHubAccessGate & { startedAt: number };

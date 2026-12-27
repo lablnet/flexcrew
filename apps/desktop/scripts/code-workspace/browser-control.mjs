@@ -51,6 +51,9 @@ export default async function browserControl(t) {
     assert.equal(await evaluate(`document.querySelector('${PANE} input')?.disabled`), true, 'The address box waits for Take control');
     await shot('browser-agent-control');
 
+    // Pressed while the agent's wait runs: pressed before it starts, the wait itself would be held.
+    await waitFor(() => S.script.length === 3, 'The agent did not start waiting', 15000);
+    await new Promise(resolve => setTimeout(resolve, 1000));
     assert.ok(await press('Take control'), 'The bar offers Take control');
     await waitFor(async () => /You have control/.test(await bar()) && !overlay(), 'Take control did not free the page');
     assert.equal(await evaluate(`document.querySelector('${PANE} input')?.disabled`), false);

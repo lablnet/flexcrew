@@ -1,6 +1,6 @@
 # Plan: agent cursor and clear control in the browser pane
 
-Status: built (2026-12-23) for the in-app browser. Not done: "Use my Chrome" mode, and the checks listed under "Still unverified".
+Status: built (2026-12-23) for the in-app browser and for "Use my Chrome". Not done: the checks listed under "Still unverified".
 
 One change from the plan: the bar is always there while a page is open, also when nobody is working ("You are browsing. The agent is not using this page."). A bar that comes and goes would resize the page in the middle of an action, and the agent's screenshot coordinates would no longer match.
 
@@ -9,6 +9,7 @@ One change from the plan: the bar is always there while a page is open, also whe
 - A physical mouse press or scroll on the layer. The tests send the press to the layer itself.
 - How the transparent layer looks over a real page on screen.
 - Windows and Linux.
+- "Use my Chrome" in Arc, Brave, Edge and Vivaldi, and on a page whose own frame already has the keyboard.
 
 ## Goal
 
@@ -113,9 +114,9 @@ Real click, wheel and keyboard on the overlay; visible transparency; pop-out win
 - `isBrowserLocked` follows the owner. The background chip uses the same words.
 - Announce owner changes to screen readers, not each action.
 
-### 5. Connected Chrome (separate, later)
+### 5. Connected Chrome
 
-The user's own Chrome cannot take our overlay. It needs a cursor drawn by the extension, and input there cannot be blocked as reliably. Until then its bar should not promise a lock.
+Built. The extension draws the cursor, the bar and the shield in the agent's tab (`lib/control.js`, `lib/controlLayer.js`); the desktop decides who has control (`chromeBridge/chromeControl.ts`). Chrome's address bar, tabs and menus cannot be locked, so nothing promises that.
 
 ## Tests
 

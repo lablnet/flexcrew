@@ -96,6 +96,18 @@ describe('buildAgentBar', () => {
     user?.onAction?.();
     expect(control).toHaveBeenLastCalledWith('resume');
   });
+  it('says who controls the agent\'s tab in the user\'s Chrome, also with no page open here', () => {
+    const control = vi.fn();
+    const agent = buildAgentBar(browserState({ open: false, chromeController: 'agent' }), control);
+    expect(agent).toMatchObject({ tone: 'agent', actionLabel: 'Take control' });
+    agent?.onAction?.();
+    expect(control).toHaveBeenLastCalledWith('take-control');
+    const user = buildAgentBar(browserState({ controller: 'none', chromeController: 'user' }), control);
+    expect(user).toMatchObject({ tone: 'manual', actionLabel: 'Give back control' });
+    user?.onAction?.();
+    expect(control).toHaveBeenLastCalledWith('resume');
+    expect(buildAgentBar(browserState({ open: false, chromeController: 'none' }), control)).toBeNull();
+  });
   it('keeps a bar without a button when nobody is working, so the page never changes size', () => {
     const idle = buildAgentBar(browserState({ controller: 'none' }), vi.fn());
     expect(idle?.tone).toBe('idle');

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FlexCrew Browser Bridge",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Connects your Chromium browser tabs, active logins, and DevTools context to FlexCrew Desktop and CLI.",
   "icons": {
     "16": "icons/icon-16.png",

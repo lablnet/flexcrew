@@ -10,7 +10,7 @@ const RECONNECT_DELAY_MS = 3000;
 let nativePort = null;
 let desktopConnected = false;
 let lastError = '';
-let handlers = { onRequest: () => {}, onConnected: () => {} };
+let handlers = { onRequest: () => {}, onConnected: () => {}, onDisconnected: () => {} };
 
 export function isDesktopConnected() {
   return desktopConnected;
@@ -45,7 +45,7 @@ export function sendNative(payload) {
 }
 
 /**
- * Set the callbacks for incoming requests and for a (re)established desktop
+ * Set the callbacks for incoming requests and for a (re)established or lost desktop
  * connection. Call before connectNative.
  */
 export function setNativeHandlers(next) {
@@ -73,6 +73,7 @@ export function connectNative() {
       lastError = message.reason || '';
       void persistStatus();
       if (desktopConnected) handlers.onConnected();
+      else handlers.onDisconnected();
       return;
     }
     if (typeof message.id === 'string' && typeof message.action === 'string') {
@@ -86,6 +87,7 @@ export function connectNative() {
     desktopConnected = false;
     lastError = err;
     void persistStatus();
+    handlers.onDisconnected();
     setTimeout(connectNative, RECONNECT_DELAY_MS);
   });
 }
@@ -99,6 +101,8 @@ export function reconnectNative() {
       // Already disconnected
     }
     nativePort = null;
+    // Disconnecting ourselves does not call onDisconnect.
+    handlers.onDisconnected();
   }
   connectNative();
 }

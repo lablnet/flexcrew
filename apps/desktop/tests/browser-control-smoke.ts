@@ -165,6 +165,13 @@ async function main(): Promise<void> {
   await command({ action: 'click', selector: '#go' });
   assert.equal(await count(), 1, 'the agent carries on');
 
+  // Looking at the console first shows nothing of the page, so the click after it is still held back.
+  await browser.control(CHAT, 'take-control');
+  await browser.control(CHAT, 'resume');
+  await command({ action: 'console_logs' });
+  assert.equal(((await command({ action: 'click', selector: '#go' })) as { control?: string }).control, 'returned');
+  assert.equal(await count(), 1, 'not clicked');
+
   // Taking control mid-drag: the drag finishes and releases the button before the user gets the page.
   const dragShot = (await command({ action: 'screenshot' })) as DataHubScreenshot;
   const drag = command({ action: 'mouse_drag', screenshot_id: dragShot.screenshot_id, x: 300, y: 300, end_x: 420, end_y: 340, milliseconds: 900 });
@@ -214,6 +221,12 @@ async function main(): Promise<void> {
 
   // Work outside a turn (a template the user runs) releases control by itself; so does the turn's end.
   await command({ action: 'navigate', url });
+  assert.equal(browser.state(CHAT).controller, 'none');
+  // Taking control of it stops it, and then nobody holds the page: no agent is waiting.
+  const template = assert.rejects(browser.execute(CHAT, [{ tab: 'main', initSteps: [{ id: 'open', action: 'navigate', value: url }, { id: 'wait', action: 'wait', wait: 5000 }], perPageSteps: [] }] as never));
+  await until(() => browser.state(CHAT).execution?.status === 'running' && browser.state(CHAT).controller === 'agent', 'the template run');
+  await browser.control(CHAT, 'take-control');
+  await template;
   assert.equal(browser.state(CHAT).controller, 'none');
   browser.beginTurn(CHAT);
   await command({ action: 'snapshot' });

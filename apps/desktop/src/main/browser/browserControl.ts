@@ -1,5 +1,5 @@
 import { DataHubOperationError } from '@flexcrew/core/services/datahub/operationErrors.js';
-import type { BrowserController } from '@flexcrew/core/types/datahubBrowser.js';
+import type { BrowserCommand, BrowserController } from '@flexcrew/core/types/datahubBrowser.js';
 
 /** How long an agent action waits for the user to give control back. */
 export const USER_CONTROL_TIMEOUT_MS = 600_000;
@@ -12,6 +12,20 @@ export class ControlTakenError extends Error {
   }
 }
 
+/** Actions that rely on what the agent last saw of the page, so they are not run after the user changed it. */
+export const PAGE_DEPENDENT_ACTIONS: ReadonlySet<BrowserCommand['action']> = new Set([
+  'click', 'fill', 'back', 'mouse_move', 'mouse_click', 'mouse_drag', 'mouse_scroll', 'press_key', 'type_text',
+]);
+
+/** The answer to such an action: it was not performed, and this is how the page looks now. */
+export function controlReturned(action: BrowserCommand['action'], snapshot: unknown): Record<string, unknown> {
+  return {
+    control: 'returned',
+    note: `The user had control of the page and gave it back. "${action}" was NOT performed, because the page may have changed. Look at this snapshot and decide what to do next.`,
+    ...(snapshot as Record<string, unknown>),
+  };
+}
+
 interface Waiter {
   resolve(): void;
   reject(error: Error): void;
@@ -21,10 +35,10 @@ interface ChatControl {
   owner: BrowserController;
   /** A turn is running: the agent keeps control between its actions until the turn ends. */
   inTurn: boolean;
-  /** Agent actions queued or running, so control outside a turn ends with the last of them. */
+  /** Agent actions waiting, queued or running, so control outside a turn ends with the last of them. */
   actions: number;
-  /** The user had control since the agent last acted, so what the agent knows about the page is old. */
-  returned: boolean;
+  /** The user had control since the agent last saw the page. */
+  changedByUser: boolean;
   waiters: Set<Waiter>;
 }
 
@@ -43,7 +57,7 @@ export class BrowserControls {
   private chat(name: string): ChatControl {
     let chat = this.chats.get(name);
     if (!chat) {
-      chat = { owner: 'none', inTurn: false, actions: 0, returned: false, waiters: new Set() };
+      chat = { owner: 'none', inTurn: false, actions: 0, changedByUser: false, waiters: new Set() };
       this.chats.set(name, chat);
     }
     return chat;
@@ -72,7 +86,7 @@ export class BrowserControls {
   }
 
   private release(name: string, chat: ChatControl): void {
-    chat.returned = false;
+    chat.changedByUser = false;
     const waiters = [...chat.waiters];
     chat.waiters.clear();
     this.setOwner(name, chat, 'none');
@@ -81,22 +95,44 @@ export class BrowserControls {
   }
 
   /**
-   * Get control for one agent action, waiting while the user has it. Resolves to true when the user had
-   * control since the agent's last action. Every successful call is paired with one `actionDone`.
+   * Run one agent action once the agent has control, waiting while the user has it. An action that finds
+   * the user took control before it started (`ControlTakenError`) waits and is run again. Outside a turn
+   * (a template the user ran) control ends with the last action, whoever has it: nobody is left waiting.
    */
-  async acquire(name: string, signal?: AbortSignal): Promise<boolean> {
+  async run<T>(name: string, signal: AbortSignal | undefined, action: () => Promise<T>): Promise<T> {
     const chat = this.chat(name);
-    if (signal?.aborted) throw new DataHubOperationError('CANCELLED', 'Browser request interrupted because this turn was stopped.');
-    let returned = chat.returned;
-    // A loop: the user can take control again between giving it back and this action continuing.
-    while (chat.owner === 'user') {
-      await this.waitForUser(chat, signal);
-      returned = true;
-    }
     chat.actions++;
-    chat.returned = false;
+    try {
+      for (;;) {
+        await this.acquire(name, chat, signal);
+        try {
+          return await action();
+        } catch (error) {
+          if (!(error instanceof ControlTakenError)) throw error;
+        }
+      }
+    } finally {
+      chat.actions--;
+      if (!chat.inTurn && chat.actions === 0) this.release(name, chat);
+    }
+  }
+
+  private async acquire(name: string, chat: ChatControl, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw new DataHubOperationError('CANCELLED', 'Browser request interrupted because this turn was stopped.');
+    // A loop: the user can take control again between giving it back and this action continuing.
+    while (chat.owner === 'user') await this.waitForUser(chat, signal);
     this.setOwner(name, chat, 'agent');
-    return returned;
+  }
+
+  /** The user had control since the agent last saw the page, so what the agent knows about it is old. */
+  changedByUser(name: string): boolean {
+    return this.chats.get(name)?.changedByUser ?? false;
+  }
+
+  /** The agent got a fresh look at the page. */
+  pageSeen(name: string): void {
+    const chat = this.chats.get(name);
+    if (chat) chat.changedByUser = false;
   }
 
   private waitForUser(chat: ChatControl, signal?: AbortSignal): Promise<void> {
@@ -128,14 +164,6 @@ export class BrowserControls {
     });
   }
 
-  /** An action finished. Outside a turn (a template the user ran) control ends with the last action. */
-  actionDone(name: string): void {
-    const chat = this.chats.get(name);
-    if (!chat) return;
-    chat.actions = Math.max(0, chat.actions - 1);
-    if (!chat.inTurn && chat.actions === 0 && chat.owner === 'agent') this.release(name, chat);
-  }
-
   /** The user asked for control. Only control the agent holds can be taken. */
   take(name: string): boolean {
     const chat = this.chats.get(name);
@@ -148,8 +176,8 @@ export class BrowserControls {
   giveBack(name: string): boolean {
     const chat = this.chats.get(name);
     if (chat?.owner !== 'user') return false;
-    chat.returned = true;
-    this.setOwner(name, chat, chat.inTurn || chat.waiters.size ? 'agent' : 'none');
+    chat.changedByUser = true;
+    this.setOwner(name, chat, chat.inTurn || chat.actions ? 'agent' : 'none');
     for (const waiter of [...chat.waiters]) waiter.resolve();
     return true;
   }

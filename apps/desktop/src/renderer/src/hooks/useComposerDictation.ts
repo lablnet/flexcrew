@@ -4,6 +4,8 @@ import { useVoiceCallLauncher } from '../contexts/VoiceCallContext.js';
 import { insertAtCaret, readSelection, type TextSelection } from '../lib/voice/caretInsertion.js';
 import { useDesktopDictation } from './useDesktopDictation.js';
 import { usePushToTalk } from './usePushToTalk.js';
+import { useVoiceSetup } from './useVoiceSetup.js';
+import type { VoiceSetupAction, VoiceSetupProblem } from '@flexcrew/core/services/voice/readiness.js';
 
 type TextField = HTMLTextAreaElement | HTMLInputElement;
 
@@ -39,6 +41,10 @@ export interface DictationStripProps {
   interimText: string;
   error: string | null;
   onDismissError: () => void;
+  /** Voice cannot work yet (checked before recording); shown with buttons that fix it. */
+  setup?: VoiceSetupProblem | null;
+  onSetupAction?: (action: VoiceSetupAction) => void;
+  onDismissSetup?: () => void;
 }
 
 /**
@@ -100,6 +106,14 @@ export function useComposerDictation({
 
   const speech = useSpeechInput({ adapter, onTranscript: insertTranscript });
   const { listening, stop } = speech;
+  const setup = useVoiceSetup();
+  const { ensureReady } = setup;
+  const { start: startSpeech } = speech;
+
+  /** Opens the microphone only when the host can turn speech into text; otherwise explains why first. */
+  const startChecked = useCallback(async () => {
+    if (await ensureReady('dictation')) startSpeech();
+  }, [ensureReady, startSpeech]);
 
   /** Stop dictation (if any), wait for the last phrase, and return the final composed text. */
   const finish = useCallback(async (): Promise<string> => {
@@ -112,7 +126,7 @@ export function useComposerDictation({
     shortcut: pushToTalkKey,
     listening,
     fieldRef,
-    onStart: speech.start,
+    onStart: () => void startChecked(),
     onStop: () => void stop(),
   });
 
@@ -123,7 +137,7 @@ export function useComposerDictation({
     supported: speech.supported,
     // A busy composer must still let the user stop an active dictation.
     disabled: disabled && !listening,
-    onToggle: speech.toggle,
+    onToggle: () => (listening ? speech.toggle() : void startChecked()),
   };
 
   const strip: DictationStripProps = {
@@ -132,6 +146,9 @@ export function useComposerDictation({
     interimText: speech.interimText,
     error: speech.error,
     onDismissError: speech.clearError,
+    setup: setup.problem,
+    onSetupAction: setup.runAction,
+    onDismissSetup: setup.dismiss,
   };
 
   /** `cancel` stops listening at once and drops what was not transcribed yet (nothing more is sent). */

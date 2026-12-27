@@ -113,3 +113,14 @@ summary,
 }
 /* Room at the end of the tab strip for the "+" menu, which is drawn over it. */
 .flexcrew-dock .dv-tabs-and-actions-container { padding-right: 68px; }
+
+/*
+ * Reading font (Settings → Accessibility). The font files are bundled in main.tsx. Form controls set
+ * `font-family: inherit`, so they follow; code, diffs and the terminal keep the code font.
+ */
+html[data-font='atkinson'] body {
+  font-family: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-font='opendyslexic'] body {
+  font-family: 'OpenDyslexic', ui-sans-serif, system-ui, sans-serif;
+}

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { linkOrSkip } from '../support/links.js';
 import {
   canStartSubagents,
   loadSpecialistDefinitions,
@@ -81,14 +82,14 @@ describe('loadSpecialistDefinitions', () => {
     ]);
   });
 
-  it('skips links, oversized files, other file types and files that are not definitions', () => {
+  it('skips links, oversized files, other file types and files that are not definitions', (context) => {
     write('project', 'good.md', file('description: Good.'));
     write('project', 'notes.txt', file('description: Not markdown.'));
     write('project', 'broken.md', 'no front matter');
     write('project', 'huge.md', file('description: Huge.', 'x'.repeat(SPECIALIST_DEFINITION_LIMITS.fileBytes)));
     const outside = path.join(root, 'outside.md');
     fs.writeFileSync(outside, file('description: Linked.'));
-    fs.symlinkSync(outside, path.join(root, 'project', 'linked.md'));
+    linkOrSkip(context, outside, path.join(root, 'project', 'linked.md'));
     expect(loadSpecialistDefinitions(folders()).map((definition) => definition.name)).toEqual(['good']);
   });
 

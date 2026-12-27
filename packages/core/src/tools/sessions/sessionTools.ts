@@ -46,7 +46,7 @@ export class ListSessionsTool extends CoreTool<z.ZodObject<Record<string, never>
     // Titles are written by users and models: data, like the rest.
     return untrustedPageContent(
       `${sessions.length} other chat${sessions.length === 1 ? '' : 's'}, most recent first.`,
-      sessions.map(session => `${session.name} | ${clipMessage(session.title, 120)} | last used ${session.updatedAt} | ${session.messageCount} messages${session.working ? ' | working now' : ''}`).join('\n')
+      sessions.map(session => `${session.name} | ${clipMessage(session.title, 120)} | last used ${session.updatedAt} | ${session.messageCount} messages${session.working ? ' | working now' : ''}${session.underYou ? ' | under this chat' : ''}`).join('\n')
     );
   }
 }

@@ -4,7 +4,7 @@ import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@flexcrew/core/config/loader.js';
 import { createConfiguredVmBridge } from '@flexcrew/core/execution/createVmBridge.js';
 import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
-import { effortToTemperature } from '@flexcrew/core/config/effort.js';
+import { isEffortLevel } from '@flexcrew/core/services/llm/effort.js';
 import {
   resolveSessionName,
   ensureWorktree,
@@ -13,7 +13,6 @@ import {
   formatAuthStatus,
   getAuthStatus,
 } from '@flexcrew/core';
-import { EffortLevel } from '@flexcrew/core/types/core.js';
 import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';
 import { runPrint, OutputFormat } from './print.js';
@@ -33,7 +32,7 @@ interface CliOptions {
   resume?: string;
   name?: string;
   worktree?: string;
-  effort?: EffortLevel;
+  effort?: string;
   maxTurns?: string;
   maxBudgetUsd?: string;
   appendSystemPrompt?: string;
@@ -59,9 +58,8 @@ function applyCliOverrides(
   if (options.autoApproveEdits || options.yes) config.autoApproveEdits = true;
   if (options.yes) config.autoApproveShell = true;
   if (options.effort) {
-    config.effort = options.effort;
-    const temp = effortToTemperature(config.effort);
-    if (temp !== undefined) config.temperature = temp;
+    const effort = options.effort.toLowerCase();
+    if (isEffortLevel(effort)) config.effort = effort;
   }
   if (options.maxTurns) {
     const parsed = parseInt(options.maxTurns, 10);
@@ -186,7 +184,7 @@ export function main(): void {
     .option('-r, --resume <name>', 'Resume named session')
     .option('-n, --name <session>', 'Session name')
     .option('-w, --worktree <name>', 'Run in an isolated git worktree')
-    .option('--effort <level>', 'Reasoning effort: low, medium, high')
+    .option('--effort <level>', 'How much the model thinks: low, medium, high, xhigh, max (models that support it)')
     .option('--max-turns <n>', 'Max agent tool turns')
     .option('--max-budget-usd <amount>', 'Stop after estimated USD spend')
     .option('--append-system-prompt <text>', 'Extra system prompt rules')

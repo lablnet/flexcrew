@@ -60,6 +60,37 @@ describe('messagesFromAgent: finished background work', () => {
   });
 });
 
+describe('messagesFromAgent: messages with images', () => {
+  const withImage = (id: string, text: string) => new HumanMessage({
+    id,
+    content: [
+      { type: 'text', text },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' } },
+    ],
+    additional_kwargs: { attachments: [{ id: 'att-1', name: 'shot.png', kind: 'image' }] },
+  });
+
+  it('shows the text the user wrote, not "[object Object]", and keeps the message editable', () => {
+    const shown = messagesFromAgent(agentWith([withImage('h1', 'what is this'), ai('a1', 'A settings screen.')]), '/tmp');
+    expect(shown[0]).toMatchObject({ role: 'user', content: 'what is this', sourceId: 'h1' });
+    expect(shown[0]!.attachments).toHaveLength(1);
+    expect(shown.some(m => m.content.includes('[object Object]'))).toBe(false);
+  });
+
+  it('shows an edited version of such a message by its new text', () => {
+    const original = [withImage('h1', 'what is this'), ai('a1', 'r1')];
+    const edit = startEdit(original, emptyBranchStore(), 'h1', 'h1b');
+    const shown = messagesFromAgent(agentWith([...edit.messages, withImage('h1b', 'sure?'), ai('a1b', 'r2')]), '/tmp', edit.store);
+    expect(shown.find(m => m.sourceId === 'h1b')!.content).toBe('sure?');
+  });
+
+  it('shows the text of a system message made of parts', () => {
+    const system = { id: 's1', content: [{ type: 'text', text: 'Note' }], additional_kwargs: {}, getType: () => 'system' };
+    const shown = messagesFromAgent({ context: { state: { messages: [system] } }, config: {} } as never, '/tmp');
+    expect(shown[0]!.content).toBe('Note');
+  });
+});
+
 describe('messagesFromAgent: multimodal commands', () => {
   it('does not offer editing for a slash command sent as content blocks', () => {
     const cmd = { id: 'h1', content: [{ type: 'text', text: '/compact' }], additional_kwargs: {}, getType: () => 'human' };

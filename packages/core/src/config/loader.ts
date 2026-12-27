@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
 import { AgentConfig, EffortLevel } from '../types/core.js';
-import { effortToTemperature } from './effort.js';
+import { isEffortLevel } from '../services/llm/effort.js';
 import { getMcpConfigPath } from '../paths/flexcrewPaths.js';
 import { resolveConfigContextWindow } from './modelContext.js';
 
@@ -98,9 +98,10 @@ export class ConfigManager {
     const model =
       getFlexCrewEnv('MODEL') || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
 
-    const effort = getFlexCrewEnv('EFFORT') as EffortLevel | undefined;
+    const effortValue = getFlexCrewEnv('EFFORT')?.toLowerCase();
+    const effort: EffortLevel | undefined = isEffortLevel(effortValue) ? effortValue : undefined;
     const tempStr = getFlexCrewEnv('TEMPERATURE') || process.env.TEMPERATURE;
-    const temperature = effortToTemperature(effort) ?? (tempStr ? parseFloat(tempStr) : 0.2);
+    const temperature = tempStr ? parseFloat(tempStr) : 0.2;
 
     const maxTurnsStr = getFlexCrewEnv('MAX_TURNS');
     const maxBudgetStr = getFlexCrewEnv('MAX_BUDGET_USD');

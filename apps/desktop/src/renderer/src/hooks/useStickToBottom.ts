@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DependencyList } from 'react';
+import { smoothScroll } from '../lib/accessibility/accessibilityController.js';
 
 const THRESHOLD_PX = 80;
 /** How long after the user's own wheel, touch, key or pointer input a scroll counts as theirs. */
@@ -83,8 +84,7 @@ export function useStickToBottom(deps: DependencyList, latestSentId?: string) {
     if (!el) return;
     stuck.current = true;
     setShowJump(false);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
+    el.scrollTo({ top: el.scrollHeight, behavior: smoothScroll() });
   }, []);
 
   return { ref, onScroll, showJump, jumpToBottom };

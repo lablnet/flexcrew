@@ -36,7 +36,8 @@ afterEach(() => {
 
 const remote = () => new Workspace(root, true, undefined, [], new RemoteIo((command, input) => { commands.push(command); return localShell(command, input); }));
 
-describe('a workspace on a remote machine', () => {
+// The fake machine is a POSIX shell script that runs the command with `sh -c`, so these need a POSIX shell.
+describe.runIf(process.platform !== 'win32')('a workspace on a remote machine', () => {
   it('reads, writes and edits files with the same results and diffs as a local one', () => {
     const workspace = remote();
     expect(workspace.remote).toBe(true);

@@ -161,6 +161,54 @@ exit 1
   await evaluate(`${forkToggle(true)}?.click(); true`);
   step('chat list: a fork is listed under the chat it came from, and the arrow folds it away');
 
+  // ---- Groups and nesting the user makes, from the row menu ---------------------------------------------
+  // Renamed first: the list reads titles again when another chat is opened.
+  await api('renameSession', fresh.sessionName, 'Release notes chat');
+  // One turn, so the host knows the chat's project (a chat is offered as a parent only within its project).
+  await openChat(fresh.sessionName);
+  S.reply = 'Noted.';
+  await evaluate("window.agentApi.sendMessage('a turn so this chat has a project')");
+  await idle();
+  // A second chat in the same folder to nest it under (a chat is offered as a parent only within its project).
+  await api('newSession', 'build', { keepWorkspace: true });
+  const host = (await state()).sessionName;
+  await api('renameSession', host, 'Main project chat');
+  S.reply = 'Noted.';
+  await evaluate("window.agentApi.sendMessage('a turn in the parent chat')");
+  await idle();
+  await showCodeChat(S.codeChat);
+  const aside = `document.querySelector('[data-chat-list-header]').closest('aside')`;
+  const rowMenu = title => evaluate(`(() => { const b = ${aside}.querySelector('button[aria-label=${JSON.stringify(`Options for ${title}`)}]'); b?.click(); return !!b; })()`);
+  const choose = text => evaluate(`(() => { const b = [...document.querySelectorAll('[role="menu"] button, [role="dialog"] button')].find(x => x.textContent.trim().startsWith(${JSON.stringify(text)})); b?.click(); return !!b; })()`);
+  const inGroup = (group, title) => evaluate(`!!${aside}.querySelector('[role="group"][aria-label=${JSON.stringify(group)}] button[aria-label=${JSON.stringify(`Options for ${title}`)}]')`);
+  await waitFor(() => rowMenu('Release notes chat'), 'The chat row has no options button');
+  assert.ok(await choose('Move to group'), 'The row menu offers Move to group');
+  await waitFor(() => evaluate(`!!document.querySelector('input[aria-label="Group name"]')`), 'The group dialog did not open');
+  await evaluate(`(() => { const input = document.querySelector('input[aria-label="Group name"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Release work'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  assert.ok(await choose('Move'), 'The dialog has a Move button');
+  await waitFor(() => inGroup('Release work', 'Release notes chat'), 'The chat is not listed under its group');
+  assert.equal((await api('listChatPlaces'))[fresh.sessionName]?.group, 'Release work', 'The host keeps the group');
+  await shot('chat-list-groups');
+  step('chat groups: Move to group puts a chat under a named group in its project');
+
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Nest under'), 'The row menu offers Nest under a chat');
+  await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] ul[aria-label="Chats to nest under"]')`), 'The nest dialog did not list chats');
+  assert.ok(await choose('Main project chat'), 'The other chat of the project is offered');
+  assert.ok(await choose('Nest'), 'The dialog has a Nest button');
+  await waitFor(() => evaluate(`!!${aside}.querySelector('ul[aria-label="Chats under Main project chat"] button[aria-label="Options for Release notes chat"]')`), 'The chat is not listed under the chat it was nested under');
+  assert.equal((await api('listChatPlaces'))[fresh.sessionName]?.parent, host, 'The host keeps the parent');
+  await shot('chat-list-nested');
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Show on its own'), 'A nested chat can be shown on its own again');
+  await waitFor(async () => !(await api('listChatPlaces'))[fresh.sessionName]?.parent, 'The parent link was not removed');
+  await rowMenu('Release notes chat');
+  assert.ok(await choose('Remove from'), 'A grouped chat can leave its group');
+  await waitFor(async () => !(await inGroup('Release work', 'Release notes chat')) && !(await api('listChatPlaces'))[fresh.sessionName]?.group, 'The chat did not leave its group');
+  await api('renameSession', fresh.sessionName, null);
+  await api('deleteSession', host);
+  step('chat groups: Nest under a chat lists it under another chat, and both can be undone from the menu');
+
   // ---- Design and Diagram: the folder; Finance: the workspace -----------------------------------------
   const made = [];
   for (const [mode, setFolder, allLabel] of [['design', 'setDesignWorkspace', 'All folders'], ['diagram', 'setDiagramWorkspace', 'All folders']]) {

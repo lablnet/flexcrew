@@ -1,7 +1,7 @@
 import { UserMessageText } from './UserMessageText.js';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { MessageActions } from './MessageActions.js';
-import { useContext, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
 import { useUserMessageControls } from '../hooks/useUserMessageControls.js';
 import { useChatHost } from '../contexts/ChatHostContext.js';
@@ -20,6 +20,13 @@ interface MessageBubbleProps {
   message: ChatMessage;
   /** Re-ask the previous prompt (only passed for the latest assistant reply). */
   onRetry?: () => void;
+  /** Go back to just after this reply: opens your next message for editing (a reply that ends the chat has none). */
+  onRewind?: () => void;
+  /** The id of your first message after this reply, for the host's reply actions (a fork stops before it). */
+  nextUserMessageId?: string;
+  /** Open this message of yours for editing now (asked for by Rewind on the reply before it). */
+  editRequested?: boolean;
+  onEditRequestHandled?: () => void;
   streaming?: boolean;
   compact?: boolean;
 }
@@ -40,7 +47,7 @@ function RoleIcon({ message }: { message: ChatMessage }) {
   return <Bot className="h-4 w-4" />;
 }
 
-export function MessageBubble({ message, streaming, compact = false, onRetry }: MessageBubbleProps) {
+export function MessageBubble({ message, streaming, compact = false, onRetry, onRewind, nextUserMessageId, editRequested, onEditRequestHandled }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isActivity = message.role === 'activity';
   const supervisor = !isUser && !isActivity ? parseSupervisorDelegation(message.content) : null;
@@ -51,6 +58,17 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
   // Assistant replies light up the sentence being read aloud; the ref is only attached to their body.
   const readAloudBodyRef = useRef<HTMLDivElement>(null);
   const { modelLabel, ReadAloudHighlight, ReplyAction } = useChatHost();
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  // Rewind on the reply before this message opens it for editing, in view.
+  const { canEdit, startEdit } = controls;
+  useEffect(() => {
+    if (!editRequested) return;
+    if (canEdit) {
+      startEdit();
+      bubbleRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    onEditRequestHandled?.();
+  }, [editRequested, canEdit, startEdit, onEditRequestHandled]);
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -102,6 +120,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
 
   const bubble = (
     <div
+      ref={bubbleRef}
       className={cn(
         'group/message relative flex gap-3',
         compact ? 'rounded-xl px-2 py-2' : 'py-2.5',
@@ -149,6 +168,8 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
             align={isUser ? 'right' : 'left'}
             onEdit={isUser && controls.canEdit ? controls.startEdit : undefined}
             onRetry={onRetry}
+            onRewind={onRewind}
+            nextUserMessageId={nextUserMessageId}
             readAloud={message.role === 'assistant'}
           />
         )}

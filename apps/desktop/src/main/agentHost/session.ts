@@ -1,5 +1,6 @@
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
+import { setModelSetupHint } from '@flexcrew/core/llm/factory.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
@@ -8,6 +9,7 @@ import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
+import { canStartIncognito } from '@flexcrew/core/services/session/incognito.js';
 import { closeDevServersForOwner } from '@flexcrew/core/services/preview/runtime.js';
 import { closeTerminalsForOwner } from '@flexcrew/core/services/terminal/runtime.js';
 import { closeTestRunsForOwner } from '@flexcrew/core/services/testing/runtime.js';
@@ -113,6 +115,12 @@ interface SessionDependencies {
   ): Promise<DesktopAgentState> | undefined;
   /** Whether the running turn may continue in the background when another chat is opened. */
   canContinueInBackground?(): boolean;
+  /** Which chats are incognito (kept in memory only; rules in core `services/session/incognito.ts`). */
+  incognito?: { has(sessionName: string): boolean; add(sessionName: string): void };
+  /** The incognito chat this host showed was left: the host forgets everything it kept for it. */
+  leftIncognito?(sessionName: string): void;
+  /** Whether the user turned Research on for this chat (core `services/research/researchMode.ts`). */
+  isResearchOn?(sessionName: string): boolean;
   /**
    * This host shows a chat beside the open one. Loading it must not touch what belongs to the open
    * chat: the Side Chat, the browser pane, the schedules, the "last chat" memory.
@@ -158,6 +166,8 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   function installSettingsCredentials(): void {
     setLocalAgentRunner(runLocalAgent);
+    // The desktop never reads .env files: a model that cannot start is fixed in Settings.
+    setModelSetupHint(() => 'Open Settings → Models & providers to add or fix the key for this provider.');
     setFlexCrewSettingsResolver((key) => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
     // Read on each lookup so a key saved in Settings applies without restarting.
@@ -257,12 +267,14 @@ export function createDesktopSession(deps: SessionDependencies) {
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
     if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before switching conversations.');
-    if (isLocalToolTurn())
-      throw new Error(
-        'Wait for the current CLI turn to finish before switching workspaces or chats.'
-      );
+    // Opening another chat parks a working CLI chat like any other (routeInit). Only changing the
+    // working chat itself in place (its folder or mode) must wait for its CLI turn.
     const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
     if (routed) return routed;
+    if (isLocalToolTurn())
+      throw new Error(
+        'Wait for the current CLI turn to finish before changing this chat’s folder or mode.'
+      );
     if (!deps.isBeside?.()) deps.clearSideChat();
     initializations++;
     try {
@@ -278,6 +290,15 @@ export function createDesktopSession(deps: SessionDependencies) {
     agentMode?: AgentMode,
     overrides?: InitAgentOverrides
   ): Promise<DesktopAgentState> {
+    // An incognito chat ends when another chat (or another kind of chat) is shown: its turn is
+    // stopped, never left running unseen, and the host forgets it once the new chat is up.
+    const left = state.config;
+    const leavingIncognito = !!left?.incognito && (sessionName
+      ? sessionName !== left.sessionName
+      : (agentMode ?? left.agentMode) !== left.agentMode);
+    if (leavingIncognito && isProcessing()) interruptAgent();
+    // Its conversation lives only in the project's shared checkpoint store (in memory): drop it there too.
+    if (leavingIncognito && left?.sessionName) await state.boot?.agent.checkpointer.deleteThread(left.sessionName).catch(() => undefined);
     await shutdownBoot();
 
     setVmBridge(createVmBridge());
@@ -313,6 +334,12 @@ export function createDesktopSession(deps: SessionDependencies) {
               ?? (mode === 'diagram' ? (DiagramStore.latestSessionName(sessionStoreRoot()) ?? undefined) : undefined))
           : undefined;
     state.config.sessionName = sessionName || preservedSession || defaultSessionName(mode);
+    if (deps.incognito?.has(state.config.sessionName)) {
+      // Nothing of it is saved, and it has no memory (core `hasAgentMemory`).
+      state.config.persistHistory = false;
+      state.config.incognito = true;
+    }
+    state.config.research = deps.isResearchOn?.(state.config.sessionName) === true;
     // A chat with its own model (a race candidate) boots with it instead of the default.
     // (Only the model fields change; the object is updated in place so later code sees one config.)
     Object.assign(state.config, deps.withChatModel?.(state.config) ?? {});
@@ -335,7 +362,8 @@ export function createDesktopSession(deps: SessionDependencies) {
         state.config.connectedDirs = overrides.connectedDirs;
     }
 
-    if (state.config.sessionName && !deps.isBeside?.()) {
+    // An incognito chat is never the chat to reopen later.
+    if (state.config.sessionName && !deps.isBeside?.() && !state.config.incognito) {
       rememberLastSession(state.config.agentMode ?? 'build', state.config.sessionName);
     }
 
@@ -357,6 +385,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     state.branches = await state.boot.agent.getBranchStore().catch(() => emptyBranchStore());
     if (!deps.isBeside?.()) startSchedules();
     setIdle();
+    if (leavingIncognito && left?.sessionName) deps.leftIncognito?.(left.sessionName);
     pushState();
     return readState();
   }
@@ -418,6 +447,16 @@ export function createDesktopSession(deps: SessionDependencies) {
     // Checkpoints hold copies of the conversation, so they must go with it. Best effort: the chat is
     // already gone from history even if the checkpoint file cannot be rewritten.
     try { await state.boot?.agent.checkpointer.deleteThread(name); } catch { /* ignore */ }
+    releaseChat(name);
+    return true;
+  }
+
+  /**
+   * Everything this module keeps for a chat outside its saved messages: the "last chat" memory, its
+   * Finance binding, apps, terminals, test runs and dev servers it started, its usage and browser
+   * approvals. Used when a chat is deleted and when an incognito chat is left.
+   */
+  function releaseChat(name: string): void {
     for (const mode of Object.keys(state.lastSessions) as AgentMode[]) {
       if (state.lastSessions[mode] === name) delete state.lastSessions[mode];
     }
@@ -430,7 +469,6 @@ export function createDesktopSession(deps: SessionDependencies) {
     sessionRuntimes().forget(name);
     // What the user approved for the agent's browser use goes with the chat.
     getBrowserAccessPolicy().forget(name);
-    return true;
   }
 
   /**
@@ -528,7 +566,7 @@ export function createDesktopSession(deps: SessionDependencies) {
   async function createSession(
     modeOverride?: AgentMode,
     name?: string,
-    options: { keepWorkspace?: boolean } = {}
+    options: { keepWorkspace?: boolean; incognito?: boolean } = {}
   ): Promise<DesktopAgentState> {
     if (!state.config || !state.boot) throw new Error('Agent not initialized');
     if (deps.isSideTurnActive())
@@ -553,7 +591,9 @@ export function createDesktopSession(deps: SessionDependencies) {
       }
     }
 
+    if (options.incognito && (!deps.incognito || !canStartIncognito(mode))) throw new Error('This kind of chat cannot be incognito.');
     const session = name ?? freshSessionName(mode);
+    if (options.incognito) deps.incognito!.add(session);
     const workspace = resolveWorkspaceRoot(mode);
     const fresh = desktopSettings.agentConfig(workspace);
 
@@ -684,6 +724,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     setSessionArchived,
     searchSessions,
     deleteSession,
+    releaseChat,
     switchMessageVersion,
     switchSession,
     loadBesideChat,

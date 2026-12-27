@@ -72,7 +72,8 @@ export const preferencesSchema = z.object({
   chatTitleModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Choose a provider:model or leave empty for automatic.').default(''),
   defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
   temperature: z.number().min(0).max(2).default(0.2),
-  effort: z.enum(['low', 'medium', 'high']).nullable().default(null),
+  // How much effort the model puts in (services/llm/effort.ts); null leaves each model at its own default.
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullable().default(null),
   maxTokens: optionalCount.default(null),
   contextWindow: optionalCount.default(null),
   maxTurns: optionalCount.default(null),
@@ -234,7 +235,7 @@ export const preferenceGroups = [
   ] },
   { id: 'agent', title: 'Agent & generation', description: 'Control response generation, context, and task limits.', fields: [
     { key: 'temperature', label: 'Temperature', description: 'Lower values produce more consistent responses.', kind: 'number', min: 0, max: 2, step: 0.1 },
-    { key: 'effort', label: 'Effort preset', kind: 'select', choices: ['automatic','low','medium','high'] },
+    { key: 'effort', label: 'Effort', description: 'How much the model thinks before answering. Higher levels cost more tokens. Used by models that support it (Claude 4.5 and newer, OpenAI reasoning models, Claude Code); also in the composer next to the model.', kind: 'select', choices: ['automatic','low','medium','high','xhigh','max'] },
     { key: 'maxTokens', label: 'Maximum output tokens', kind: 'number', min: 1 },
     { key: 'contextWindow', label: 'Context window override', description: 'Leave empty to use model defaults.', kind: 'number', min: 1 },
     { key: 'maxTurns', label: 'Maximum task turns', kind: 'number', min: 1 },

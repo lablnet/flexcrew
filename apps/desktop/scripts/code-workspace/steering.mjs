@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The `steering` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
@@ -21,16 +23,21 @@ export default async function steering(t) {
   const rows = () => evaluate(`Array.from(document.querySelectorAll('[aria-label="Queued messages"] li')).map(row => row.textContent)`);
   const steerButton = `document.querySelector('[aria-label="Queued messages"] button[aria-label^="Add to this turn"]')`;
   const countOf = async text => (await state()).messages.filter(message => message.role === 'user' && message.content === text).length;
+  // A turn busy for two seconds (a slow model reply), then one quick step, then one more model call. No shell
+  // command, so this runs the same on every system.
+  const SLOW_STEP = { wait: 2000, then: { tool: 'list_files', args: { path: '.' } } };
+  let awayFile;
   try {
     // ---- Taken by the running turn --------------------------------------------------------------
-    // The turn is busy with a slow command, then makes one more model call: that call must carry the message.
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo first-step-done' } }, 'Finished, using tabs as you asked.'];
+    // The turn is busy, then makes one more model call: that call must carry the message.
+    S.script = [SLOW_STEP, 'Finished, using tabs as you asked.'];
     const promptsBefore = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('format the file')`);
     await waitFor(async () => (await state()).processing, 'The turn did not start');
     await typeAndQueue('use tabs, not spaces');
     await waitFor(async () => (await rows()).some(row => row.includes('use tabs, not spaces')), 'A message typed while the agent works must wait in the queue');
-    assert.ok(await evaluate(`!!${steerButton}`), 'A waiting text message must offer "Add to this turn" while a turn runs');
+    // The row can be drawn a render before the window has taken in that the turn runs, so wait for the button.
+    await waitFor(async () => evaluate(`!!${steerButton}`), 'A waiting text message must offer "Add to this turn" while a turn runs');
     await evaluate(`${steerButton}.click(); true`);
     await waitFor(async () => (await rows()).some(row => row.includes('Joining this turn')), 'The row must show the message is joining the turn');
     assert.equal((await state()).processing, true, 'Adding to the turn must not stop it');
@@ -66,7 +73,7 @@ export default async function steering(t) {
     assert.equal((await rows()).length, 0, 'The queue must be empty afterwards');
 
     // ---- Cleared while joining: not delivered at all -------------------------------------------
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo cleared-step' } }, 'Finished without it.'];
+    S.script = [SLOW_STEP, 'Finished without it.'];
     let from = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('do the slow thing')`);
     await waitFor(async () => (await state()).processing, 'The third turn did not start');
@@ -82,7 +89,7 @@ export default async function steering(t) {
     assert.equal((await state()).processing, false);
 
     // ---- The user switches chats before the agent takes it: still exactly once -------------------
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo switched-step' } }, 'Finished in the background.'];
+    S.script = [SLOW_STEP, 'Finished in the background.'];
     from = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('work while I look elsewhere')`);
     await waitFor(async () => (await state()).processing, 'The fourth turn did not start');
@@ -107,7 +114,7 @@ export default async function steering(t) {
     // ---- Alt+Enter: written and added to the turn in one step ------------------------------------
     // Opening the chat again put it back on the mode from Settings; the command below must not wait for a click.
     await evaluate(`window.agentApi.setPermissionMode('act')`);
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo shortcut-step' } }, 'Finished with the shortcut message.'];
+    S.script = [SLOW_STEP, 'Finished with the shortcut message.'];
     from = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('one more slow thing')`);
     await waitFor(async () => (await state()).processing, 'The fifth turn did not start');
@@ -121,20 +128,22 @@ export default async function steering(t) {
 
     // ---- A chat opened while it works shows what its turn has done so far ------------------------
     await evaluate(`window.agentApi.setPermissionMode('act')`);
-    S.script = [{ tool: 'run_shell', args: { command: 'echo done-while-away' } }, { hold: 'Finished after you came back.' }];
+    awayFile = join((await state()).codeWorkspaceFolder, 'away.txt');
+    writeFileSync(awayFile, 'done-while-away');
+    S.script = [{ tool: 'read_file', args: { path: 'away.txt' } }, { hold: 'Finished after you came back.' }];
     void evaluate(`window.agentApi.sendMessage('work while I am in another chat')`);
     await waitFor(async () => (await state()).processing, 'The sixth turn did not start');
     await evaluate(`window.agentApi.newSession('build')`);
     const other = (await state()).sessionName;
-    // The command runs and its result arrives while the other chat is shown; the answer is still held.
+    // The step runs and its result arrives while the other chat is shown; the answer is still held.
     await sleep(2500);
     // `showCodeChat` waits for an idle chat; this one is meant to be still working, so it is opened directly.
     await t.openChat(S.codeChat);
     await waitFor(async () => (await state()).sessionName === S.codeChat, 'The working chat did not open');
     assert.equal((await state()).processing, true, 'The chat must still be working when it is opened again');
     // The transcript shows the step the turn made while the other chat was open (its output is folded, so the step's label is what is visible).
-    await waitFor(() => evaluate(`document.body.textContent.includes('Run · echo done-while-away')`), 'A chat opened while it works must show what its turn did while it was not shown');
-    assert.ok(((await state()).liveTurn?.items ?? []).some(item => item.role === 'tool' && item.content.includes('done-while-away')) || await evaluate(`document.body.textContent.includes('Run · echo done-while-away')`), 'The step and its result must be there');
+    await waitFor(() => evaluate(`document.body.textContent.includes('Read · away.txt')`), 'A chat opened while it works must show what its turn did while it was not shown');
+    assert.ok(((await state()).liveTurn?.items ?? []).some(item => item.role === 'tool' && item.content.includes('done-while-away')) || await evaluate(`document.body.textContent.includes('Read · away.txt')`), 'The step and its result must be there');
     S.releaseHeld();
     await idle();
     assert.ok((await state()).messages.some(message => message.content.includes('Finished after you came back.')), 'The turn must finish normally');
@@ -144,7 +153,7 @@ export default async function steering(t) {
     // Most groups run with it off (the harness turns it off at startup), so a message waits as before.
     await t.setLimits({ addToRunningTurn: true });
     await evaluate(`window.agentApi.setPermissionMode('act')`);
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo enter-step' } }, 'Done. Your Resend key question is answered at the end.'];
+    S.script = [SLOW_STEP, 'Done. Your Resend key question is answered at the end.'];
     from = userPrompts.length;
     void evaluate(`window.agentApi.sendMessage('set up the mailer')`);
     await waitFor(async () => (await state()).processing, 'The seventh turn did not start');
@@ -158,7 +167,7 @@ export default async function steering(t) {
     assert.ok(joined[0].includes('acknowledge it') && joined[0].includes('address it explicitly in your final reply'), 'The agent must be told to acknowledge the message and answer it before finishing');
     assert.equal(await countOf('how should I add the resend key?'), 1, 'It must be in the conversation once');
     // Alt+Enter is now the way to queue for later.
-    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo queue-step' } }, 'First done.', 'Second done.'];
+    S.script = [SLOW_STEP, 'First done.', 'Second done.'];
     void evaluate(`window.agentApi.sendMessage('first job')`);
     await waitFor(async () => (await state()).processing, 'The eighth turn did not start');
     await setComposer('second job, later');
@@ -172,6 +181,7 @@ export default async function steering(t) {
     assert.ok(await evaluate(`window.agentApi.steerMessage('code-some-other-chat', 'x1', 'hello').then(() => false, () => true)`), 'A message for another chat must be refused');
     assert.equal(await evaluate(`window.agentApi.steerMessage(${JSON.stringify(S.codeChat)}, 'x2', 'hello')`), false, 'Nothing can be added when no turn is running');
   } finally {
+    if (awayFile) rmSync(awayFile, { force: true });
     S.script = [];
     await setComposer('');
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);

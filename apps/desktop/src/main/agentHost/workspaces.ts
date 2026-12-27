@@ -32,6 +32,7 @@ isDesignSessionName,
 isDiagramSessionName,
 } from '@flexcrew/core/utils/sessionNames.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
+import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 import {
 listGlobalCoworkProjects,
 saveGlobalCoworkProject,
@@ -468,7 +469,7 @@ export function createDesktopWorkspaces({
         const lines = loaded
           .filter((m) => m.getType() === 'human' || m.getType() === 'ai')
           .slice(-6)
-          .map((m) => `${m.getType()}: ${String(m.content).slice(0, 200)}`);
+          .map((m) => `${m.getType()}: ${extractTextContent(m.content).slice(0, 200)}`);
         summary = `Imported from chat session "${chatSession}":\n\n${lines.join('\n\n')}`;
       }
     }

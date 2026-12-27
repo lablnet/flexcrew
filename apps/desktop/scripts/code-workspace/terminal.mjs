@@ -19,8 +19,15 @@ export default async function terminal(t) {
   await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Terminal"]')`), 'Run did not open the terminal');
   // Code chats get a real terminal (a pty shown with xterm): the command is typed into its shell.
   const shellOutput = async () => { const snap = await evaluate('window.agentApi.terminalSnapshot()'); return snap.tabs[0] ? snap.output[snap.tabs[0].id] ?? '' : ''; };
-  await waitFor(async () => (await shellOutput()).includes('\r\nflexcrew-run-ok\r\n'), 'The command output did not appear');
-  await waitFor(async () => (await shellOutput()).includes(project), 'The command must run in the chat folder');
+  // The output as plain lines: Windows' console host moves the cursor and colours text with escape codes.
+  // A line that is exactly the marker is output, never the echo of the typed command.
+  const plainLines = async () => (await shellOutput())
+    .replace(/\x1b\[[0-9;]*H/g, '\n')
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '')
+    .split(/\r?\n|\r/)
+    .map(line => line.trim());
+  await waitFor(async () => (await plainLines()).includes('flexcrew-run-ok'), 'The command output did not appear');
+  await waitFor(async () => (await plainLines()).join('\n').includes(project), 'The command must run in the chat folder');
   const firstTab = (await evaluate('window.agentApi.terminalSnapshot()')).tabs[0];
   assert.equal(firstTab.interactive, true, 'A Code chat must get an interactive shell');
   assert.equal(firstTab.running, true, 'The shell stays open after the command');
@@ -37,21 +44,37 @@ export default async function terminal(t) {
   assert.ok(await evaluate(`window.agentApi.terminalStop('no-such-tab').then(() => false, () => true)`));
   step('Run: the host refuses multi-line, empty, non-text and over-long commands');
 
-  // Typed input reaches the running command, Stop is Ctrl+C, and the shell survives it.
-  const tab = await evaluate(`window.agentApi.terminalRun('read line; echo "got:$line"; sleep 30')`);
+  // Typed input reaches the running command, Stop is Ctrl+C, and the shell survives it. The shell is
+  // cmd.exe on Windows and a POSIX shell elsewhere; each marker is a value the shell works out
+  // (`$((6*7))`, `%line%`), so the echo of the typed command never matches it.
+  const run = command => evaluate(`window.agentApi.terminalRun(${JSON.stringify(command)})`);
+  const windows = process.platform === 'win32';
+  const tab = await run(windows ? 'set /p line=' : 'read line; echo "got:$line"; sleep 30');
   S.shellTab = tab;
   assert.equal(tab.id, firstTab.id, 'Run reuses the chat\'s shell');
   await sleep(300);
   await evaluate(`window.agentApi.terminalInput(${JSON.stringify(tab.id)}, 'typed\\r')`);
-  await waitFor(async () => (await shellOutput()).includes('got:typed'), 'Typed input did not reach the command');
+  if (windows) await run('echo got:%line%');
+  await waitFor(async () => (await plainLines()).includes('got:typed'), 'Typed input did not reach the command');
+  if (windows) { await run('ping -n 30 127.0.0.1'); await sleep(800); }
   await evaluate(`window.agentApi.terminalStop(${JSON.stringify(tab.id)})`);
-  await evaluate(`window.agentApi.terminalRun('echo after-stop-$((6*7))')`);
-  await waitFor(async () => (await shellOutput()).includes('after-stop-42'), 'Stop must interrupt the command and keep the shell', 12000);
-  // A real terminal: the program sees a tty and the size the view reported.
-  await evaluate(`window.agentApi.terminalRun('test -t 0 && echo tty-yes-$((6*7)); echo cols=$(tput cols)-$((6*7))')`);
-  await waitFor(async () => /cols=\d+-42/.test(await shellOutput()), 'The shell did not answer');
-  assert.ok((await shellOutput()).includes('tty-yes-42'), 'Programs must see a terminal');
-  const reported = Number(/cols=(\d+)-42/.exec(await shellOutput())[1]);
+  // The terminal gets an allowlisted environment, so cmd's marker is a variable set in the shell itself.
+  if (windows) await run('set mark=42');
+  await run(windows ? 'echo after-stop-%mark%' : 'echo after-stop-$((6*7))');
+  await waitFor(async () => (await plainLines()).includes('after-stop-42'), 'Stop must interrupt the command and keep the shell', 12000);
+  // A real terminal: the program sees a tty and the size the view reported. A console program on
+  // Windows always has one, so there only the size is asked (`mode con` prints "Columns: N").
+  let reported;
+  if (windows) {
+    await run('mode con');
+    await waitFor(async () => (await plainLines()).some(line => /^Columns:\s+\d+$/.test(line)), 'The shell did not answer');
+    reported = Number((await plainLines()).find(line => /^Columns:\s+\d+$/.test(line)).split(/\s+/)[1]);
+  } else {
+    await run('test -t 0 && echo tty-yes-$((6*7)); echo cols=$(tput cols)-$((6*7))');
+    await waitFor(async () => /cols=\d+-42/.test(await shellOutput()), 'The shell did not answer');
+    assert.ok((await shellOutput()).includes('tty-yes-42'), 'Programs must see a terminal');
+    reported = Number(/cols=(\d+)-42/.exec(await shellOutput())[1]);
+  }
   const shownCols = await evaluate(`Math.max(...Array.from(document.querySelectorAll('section[aria-label="Terminal"] .xterm-rows > div')).map(row => row.textContent.length), 0)`);
   assert.ok(reported >= 20 && reported <= 500 && reported !== 100, `The shell must be told the size of the view (got ${reported}, view rows up to ${shownCols})`);
   // A second tab, and the per-chat limit.

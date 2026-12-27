@@ -81,6 +81,11 @@ export interface SettingsSnapshot {
   }>;
   needsSetup: boolean;
   secureStorage: boolean;
+  /**
+   * The saved-keys file exists but cannot be unlocked (it was encrypted by another install), so no
+   * key can be saved until it is moved aside with "Start fresh". Absent means false.
+   */
+  credentialsLocked?: boolean;
   storagePath: string;
   preferences: Omit<DesktopPreferences, PreferenceSecretIds>;
   hasProxyPassword: boolean;

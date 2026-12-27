@@ -147,7 +147,8 @@ describe('the store', () => {
     store.link('code-1', entry(2, T1));
     store.link('code-2', entry(3));
     expect(store.list('code-1').map(item => item.number)).toEqual([1, 2]);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // Windows has no Unix file modes to check.
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(store.unlink('code-1', 'https://github.com/acme/app/pull/1')).toBe(true);
     expect(store.unlink('code-1', 'https://github.com/acme/app/pull/1')).toBe(false);
     store.remove('code-2');

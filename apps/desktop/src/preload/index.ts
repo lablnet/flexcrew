@@ -55,12 +55,14 @@ const agentApi = {
   ) => ipcRenderer.invoke('settings:save-preferences', input),
   saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) =>
     ipcRenderer.invoke('settings:save-provider', input),
+  startFreshCredentials: () => ipcRenderer.invoke('settings:start-fresh-credentials'),
   discoverModels: (
     id: import('@flexcrew/core/services/settings/types.js').ProviderId,
     endpoint?: string,
     apiKey?: string,
-    refresh?: boolean
-  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+    refresh?: boolean,
+    workspaceId?: string
+  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh, workspaceId),
   detectLocalAgents: () => ipcRenderer.invoke('settings:local-agents'),
   connectLocalAgent: (id: string) => ipcRenderer.invoke('settings:connect-local-agent', id),
   openLocalAgentHelp: (id: string) => ipcRenderer.invoke('settings:local-agent-help', id),
@@ -252,6 +254,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:init', projectRoot),
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
   listChatPlaces: (): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:places'),
+  setChatGroup: (name: string, group: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:set-group', name, group),
+  nestChat: (child: string, parent: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:nest', child, parent),
   renameSession: (name: string, title: string | null): Promise<boolean> =>
     ipcRenderer.invoke('agent:rename-session', name, title),
   setSessionPinned: (name: string, pinned: boolean): Promise<boolean> =>
@@ -263,12 +267,14 @@ const agentApi = {
     ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
   switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
     ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
+  forkChat: (sessionName: string, beforeMessageId?: string): Promise<{ ok: true; sessionName: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('chat:fork', sessionName, beforeMessageId),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,
@@ -423,6 +429,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
+  setResearch: (sessionName: string, on: boolean): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-research', sessionName, on),
   setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>

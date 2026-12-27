@@ -63,6 +63,10 @@ describe('isFrameUrlTrusted', () => {
     expect(isFrameUrlTrusted('file:///app/out/renderer/index.html')).toBe(true);
     expect(isFrameUrlTrusted('http://localhost:5173/', 'http://localhost:5173')).toBe(true);
     for (const url of [undefined, '', 'https://evil.example/', 'about:blank', 'http://localhost:5173/']) expect(isFrameUrlTrusted(url)).toBe(false);
+    // Only the screenshot overlay's own window may show a page built in memory.
+    expect(isFrameUrlTrusted('data:text/html,<p>overlay</p>', undefined, 'capture')).toBe(true);
+    for (const scope of ['application', 'crew', 'chat-window', null] as const) expect(isFrameUrlTrusted('data:text/html,<p>x</p>', undefined, scope)).toBe(false);
+    expect(isFrameUrlTrusted('https://evil.example/', undefined, 'capture')).toBe(false);
   });
 });
 

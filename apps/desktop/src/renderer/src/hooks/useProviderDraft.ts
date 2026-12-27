@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { providerCatalog, type ModelDiscovery, type ModelOption, type ProviderId, type SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import type { OllamaDetection } from '../../../shared/types/settings.js';
 import { useOllamaDetection } from './useOllamaDetection.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
 
 interface ProviderDraftOptions {
   provider: ProviderId;
@@ -90,13 +91,14 @@ export function useProviderDraft({ provider, snapshot, active, disabled, onSaved
         if (token === request.current) acceptOllama(status);
         return;
       }
-      const result = await window.agentApi.discoverModels(provider, endpoint, apiKey, true);
+      // An organization-level Anthropic key lists models only with its workspace ID, so send the one typed here.
+      const result = await window.agentApi.discoverModels(provider, endpoint, apiKey, true, provider === 'anthropic' ? workspaceId : undefined);
       if (token === request.current) {
         setDiscovery(result);
         setMessage(`${result.models.length} models available. Connection verified.`);
         if (!model && result.models[0]) { setModel(result.models[0].id); change(); }
       }
-    } catch (e) { if (token === request.current) setError(e instanceof Error ? e.message : 'Could not fetch models.'); }
+    } catch (e) { if (token === request.current) setError(ipcErrorMessage(e, 'Could not fetch models.')); }
     finally { if (token === request.current) setBusy(false); }
   };
 
@@ -109,7 +111,7 @@ export function useProviderDraft({ provider, snapshot, active, disabled, onSaved
       setApiKey(''); dirty.current = false; onDirty(false); onSaved(next);
       setMessage(`${providerCatalog.find(p => p.id === provider)!.name} saved. You can configure another provider or finish setup.`);
       return true;
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save provider.'); return false; }
+    } catch (e) { setError(ipcErrorMessage(e, 'Could not save provider.')); return false; }
     finally { setBusy(false); }
   };
 

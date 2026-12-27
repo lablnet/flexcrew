@@ -25,6 +25,8 @@ export interface SessionNotesDeps {
   running(): readonly string[];
   /** A note arrived for this chat (the host refreshes it if it is open). */
   onDelivered(target: string): void;
+  /** By chat name, the chat it is listed under (started, forked or nested by the user). */
+  parents?(): Readonly<Record<string, string | undefined>>;
 }
 
 export function createSessionNotesHost(deps: SessionNotesDeps) {
@@ -37,12 +39,14 @@ export function createSessionNotesHost(deps: SessionNotesDeps) {
   const directory: SessionDirectory = {
     async list(fromSession) {
       const running = new Set(deps.running());
+      const parents = deps.parents?.() ?? {};
       return (await visible(fromSession)).map(session => ({
         name: session.name,
         title: session.title || session.name.replace(/-/g, ' '),
         updatedAt: session.updatedAt,
         messageCount: session.messageCount,
         working: running.has(session.name),
+        ...(parents[session.name] === fromSession ? { underYou: true } : {}),
       }));
     },
     async read(fromSession, target, limit) {

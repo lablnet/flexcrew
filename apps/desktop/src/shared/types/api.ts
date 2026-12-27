@@ -320,6 +320,10 @@ export interface AgentApi {
   listSessions: () => Promise<SessionMeta[]>;
   /** Which project each chat belongs to, for the chat list. */
   listChatPlaces: () => Promise<import('../chatPlaces.js').ChatPlaces>;
+  /** Put a chat in a group within its project (null: no group); returns the places afterwards. */
+  setChatGroup: (name: string, group: string | null) => Promise<import('../chatPlaces.js').ChatPlaces>;
+  /** Nest a chat under another of the same kind (null: list it on its own); returns the places afterwards. */
+  nestChat: (child: string, parent: string | null) => Promise<import('../chatPlaces.js').ChatPlaces>;
   /** Sets or clears a chat's display title (blank/null clears). Works for new chats too (an empty session is created). Resolves false only on an invalid name or storage failure. */
   renameSession: (name: string, title: string | null) => Promise<boolean>;
   /** Pins or unpins a saved chat. Resolves false if the chat does not exist. */

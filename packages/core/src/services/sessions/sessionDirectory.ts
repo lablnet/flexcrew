@@ -30,6 +30,8 @@ export interface SessionSummary {
   messageCount: number;
   /** A task is running in this chat right now. */
   working: boolean;
+  /** Listed under the asking chat: started by it, forked from it, or nested under it by the user. */
+  underYou?: boolean;
 }
 
 export interface SessionTranscriptMessage {

@@ -9,6 +9,11 @@ overrides:
   tar: ^7.5.16
   uuid: '>=11.1.1'
 
+patchedDependencies:
+  monaco-editor@0.57.0:
+    hash: 1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111
+    path: patches/monaco-editor@0.57.0.patch
+
 importers:
 
   .: {}
@@ -78,7 +83,7 @@ importers:
         version: 1.0.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@monaco-editor/react':
         specifier: ^4.7.0
-        version: 4.7.0(monaco-editor@0.57.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        version: 4.7.0(monaco-editor@0.57.0(patch_hash=1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0
@@ -102,7 +107,7 @@ importers:
         version: 12.3.0
       monaco-editor:
         specifier: ^0.57.0
-        version: 0.57.0
+        version: 0.57.0(patch_hash=1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111)
       node-cron:
         specifier: ^3.0.3
         version: 3.0.3
@@ -9401,10 +9406,10 @@ snapshots:
     dependencies:
       state-local: 1.0.7
 
-  '@monaco-editor/react@4.7.0(monaco-editor@0.57.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+  '@monaco-editor/react@4.7.0(monaco-editor@0.57.0(patch_hash=1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
     dependencies:
       '@monaco-editor/loader': 1.7.0
-      monaco-editor: 0.57.0
+      monaco-editor: 0.57.0(patch_hash=1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
 
@@ -13986,7 +13991,7 @@ snapshots:
 
   mkdirp@1.0.4: {}
 
-  monaco-editor@0.57.0:
+  monaco-editor@0.57.0(patch_hash=1adaf29d758a72594c3b3f3640f1c0044e8a81c543030d1c2ee16292248f9111):
     dependencies:
       dompurify: 3.4.15
       marked: 14.0.0

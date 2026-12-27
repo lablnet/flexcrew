@@ -1,0 +1,27 @@
+diff --git a/esm/vs/editor/standalone/browser/standaloneCodeEditor.js b/esm/vs/editor/standalone/browser/standaloneCodeEditor.js
+index 58f660d44c982b87a6dafeff6b549c018ac0f7dc..64f4829ef43950965e7dc2339504d435634a6c0c 100644
+--- a/esm/vs/editor/standalone/browser/standaloneCodeEditor.js
++++ b/esm/vs/editor/standalone/browser/standaloneCodeEditor.js
+@@ -3,7 +3,7 @@ import { Disposable, DisposableStore, toDisposable } from '../../../base/common/
+ import { ICodeEditorService } from '../../browser/services/codeEditorService.js';
+ import { CodeEditorWidget } from '../../browser/widget/codeEditor/codeEditorWidget.js';
+ import { InternalEditorAction } from '../../common/editorAction.js';
+-import { StandaloneKeybindingService, updateConfigurationService } from './standaloneServices.js';
++import { StandaloneKeybindingService, StandaloneServices, updateConfigurationService } from './standaloneServices.js';
+ import { IStandaloneThemeService } from '../common/standaloneTheme.js';
+ import { MenuRegistry, MenuId } from '../../../platform/actions/common/actions.js';
+ import { ICommandService, CommandsRegistry } from '../../../platform/commands/common/commands.js';
+@@ -78,9 +78,11 @@ let StandaloneCodeEditor = class StandaloneCodeEditor extends CodeEditorWidget {
+             this._standaloneKeybindingService = null;
+         }
+         createAriaDomNode(options.ariaContainerElement);
+-        setHoverDelegateFactory((placement, enableInstantHover) => instantiationService.createInstance(WorkbenchHoverDelegate, placement, { instantHover: enableInstantHover }, {}));
++        // These hooks outlive individual editors, including a diff editor's child service scope.
++        const globalInstantiationService = StandaloneServices.get(IInstantiationService);
++        setHoverDelegateFactory((placement, enableInstantHover) => globalInstantiationService.createInstance(WorkbenchHoverDelegate, placement, { instantHover: enableInstantHover }, {}));
+         setBaseLayerHoverDelegate(hoverService);
+-        markdownRendererService.setDefaultCodeBlockRenderer(instantiationService.createInstance(EditorMarkdownCodeBlockRenderer));
++        markdownRendererService.setDefaultCodeBlockRenderer(globalInstantiationService.createInstance(EditorMarkdownCodeBlockRenderer));
+     }
+     addCommand(keybinding, handler, context) {
+         if (!this._standaloneKeybindingService) {

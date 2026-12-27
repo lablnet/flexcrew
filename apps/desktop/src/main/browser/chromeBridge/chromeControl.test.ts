@@ -70,13 +70,14 @@ describe('ChromeControl', () => {
     expect(shown).toEqual(['agent', 'agent']);
   });
 
-  it('keeps showing the agent while another chat still uses the tab', async () => {
-    const { control, shown, act } = setup();
-    for (const name of ['a', 'b']) { control.beginTurn(name); await act('navigate', name); }
+  it('lets one chat use the tab at a time', async () => {
+    const { control, sent, act } = setup();
+    for (const name of ['a', 'b']) control.beginTurn(name);
+    await act('navigate', 'a');
+    await expect(act('navigate', 'b')).rejects.toThrow(/Another chat/);
+    expect(sent).toEqual(['navigate']);
     control.endTurn('a');
-    expect(shown).toEqual(['agent']);
-    control.endTurn('b');
-    expect(shown).toEqual(['agent', 'none']);
+    expect(await act('navigate', 'b')).toEqual({ did: 'navigate' });
   });
 });
 

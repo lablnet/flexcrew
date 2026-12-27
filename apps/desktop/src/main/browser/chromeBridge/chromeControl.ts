@@ -17,8 +17,7 @@ const SHOWS_PAGE: ReadonlySet<BrowserCommand['action']> = new Set(['navigate', '
 
 /**
  * Who controls the agent's tab in the user's own Chrome: the same rules as the app's browser, kept apart
- * from them because a chat can use both. There is one agent tab in Chrome, whichever chat uses it, so the
- * buttons in that tab act for every chat holding it.
+ * from them because a chat can use both. There is one agent tab in Chrome, so one chat uses it at a time.
  */
 export class ChromeControl {
   private readonly controls: BrowserControls;
@@ -86,6 +85,8 @@ export class ChromeControl {
     command: BrowserCommand,
     execute: (command: BrowserCommand) => Promise<unknown>
   ): Promise<unknown> {
+    if ([...this.held.keys()].some((other) => other !== name))
+      return Promise.reject(new Error('Another chat is using the agent tab in Chrome. Try again when it has finished.'));
     return this.controls.run(name, signal, async () => {
       if (this.controls.changedByUser(name) && PAGE_DEPENDENT_ACTIONS.has(command.action)) {
         const snapshot = await execute({ action: 'snapshot' });

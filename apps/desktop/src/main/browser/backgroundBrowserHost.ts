@@ -8,7 +8,7 @@ import { sendToPrimaryWindow } from '../windowRegistry.js';
 
 /**
  * Lets the agent use a chat's in-app browser page without the browser pane being open. It is the
- * same page the pane shows: this adapter only runs commands on it out of view, reports whether it
+ * same page the pane shows, or the agent's tab in the user's own Chrome when they chose that: this adapter only runs commands on it out of view, reports whether it
  * is out of view, and asks the app to open the pane when the user should see it.
  */
 export class BackgroundBrowserHost implements BackgroundBrowser {
@@ -36,9 +36,12 @@ export class BackgroundBrowserHost implements BackgroundBrowser {
   }
 
   state(sessionName: string): BackgroundBrowserState {
+    // The user sees their Chrome themselves, so nothing is working out of view and no pane needs to open.
+    if (this.browser.usesChrome()) return { sessionName, engine: 'chrome', open: true, url: '', title: '', inView: true, paused: false };
     const page = this.browser.state(sessionName);
     return {
       sessionName,
+      engine: 'built-in',
       open: page.open,
       url: page.url,
       title: page.title,

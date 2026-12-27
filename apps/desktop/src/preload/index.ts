@@ -254,6 +254,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:init', projectRoot),
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
   listChatPlaces: (): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:places'),
+  setChatGroup: (name: string, group: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:set-group', name, group),
+  nestChat: (child: string, parent: string | null): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:nest', child, parent),
   renameSession: (name: string, title: string | null): Promise<boolean> =>
     ipcRenderer.invoke('agent:rename-session', name, title),
   setSessionPinned: (name: string, pinned: boolean): Promise<boolean> =>

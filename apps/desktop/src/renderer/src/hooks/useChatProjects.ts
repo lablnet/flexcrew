@@ -135,9 +135,16 @@ export function useChatProjects({ tab, sessions, activeSession, coworkProjects, 
   );
   /** The chat a chat was forked from, if the host knows. */
   const parentOf = useCallback((name: string) => places[name]?.parent, [places]);
+  /** The group the user put a chat in. */
+  const groupOf = useCallback((name: string) => places[name]?.group, [places]);
+  const placeOf = useCallback((name: string) => places[name], [places]);
+  /** Whether two chats belong to the same project. */
+  const sameProject = useCallback((a: string, b: string) => projectKeyOf(a, context) === projectKeyOf(b, context), [context]);
+  /** The places the host returned after the user grouped or nested a chat. */
+  const applyPlaces = useCallback((next: ChatPlaces) => setPlaces(next), []);
 
   return {
     header, projects, sections, sessions: scoped, narrowed: narrowsList(kind) && header.currentKey !== null,
-    menu, openMenu, closeMenu, menuItems, newChat, onOwnBranch, parentOf,
+    menu, openMenu, closeMenu, menuItems, newChat, onOwnBranch, parentOf, groupOf, placeOf, sameProject, applyPlaces,
   };
 }

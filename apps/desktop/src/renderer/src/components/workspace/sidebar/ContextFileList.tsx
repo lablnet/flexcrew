@@ -16,7 +16,7 @@ export function ContextFileList({ files, emptyMessage, header }: ContextFileList
     <div className="space-y-2">
       {header}
       {files.length === 0 ? (
-        <p className="text-micro text-muted-foreground text-center py-4 m-0">{emptyMessage}</p>
+        <p className="text-1xs text-muted-foreground text-center py-4 m-0">{emptyMessage}</p>
       ) : (
         files.map((item) => {
           const isFolder = item.type === 'folder' || item.type === 'dir';

@@ -59,7 +59,7 @@ export function AppearanceSettings() {
       <section aria-label="Display" className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
         <div className="border-b border-white/[0.06] px-5 py-4"><h3 className="m-0 text-sm font-semibold text-white">Display</h3><p className="mb-0 mt-0.5 text-xs text-muted-foreground">Size and code font apply instantly.</p></div>
         <div className="divide-y divide-white/[0.06] px-5">
-          <Choice label="Interface size" hint="Scales text and spacing across the app." value={display.prefs.interfaceSize} onChange={(v: InterfaceSize) => display.update({ interfaceSize: v })}
+          <Choice label="Interface size" hint="Scales text and spacing across the app. Default gets a little denser in a small window." value={display.prefs.interfaceSize} onChange={(v: InterfaceSize) => display.update({ interfaceSize: v })}
             options={INTERFACE_SIZE_OPTIONS} />
           <Choice label="Code font" hint="Used for code blocks, diffs and tool output." value={display.prefs.codeFont} onChange={(v: CodeFont) => display.update({ codeFont: v })}
             options={[['mono', 'Monospace'], ['system', 'System font']]} />
@@ -71,9 +71,9 @@ export function AppearanceSettings() {
       </section>
 
       <section aria-label="Custom theme" className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div><h3 className="text-sm font-semibold text-white">Custom theme</h3><p className="mt-0.5 text-xs text-muted-foreground">Editing a color switches to your custom theme.</p></div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void t.importFile(f); e.target.value = ''; }} />
             <Button variant="outline" onClick={() => fileInput.current?.click()}><Upload className="mr-2 h-4 w-4" />Import</Button>
             <Button variant="outline" onClick={t.download}><Download className="mr-2 h-4 w-4" />Export</Button>
@@ -147,8 +147,8 @@ function rgbVarToHex(variables: Record<string, string>, key: (typeof OVERRIDE_KE
 /** A labelled settings row with a segmented control. */
 function Choice<T extends string>({ label, hint, value, onChange, options }: { label: string; hint: string; value: T; onChange: (value: T) => void; options: ReadonlyArray<readonly [T, string]> }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-sm font-medium text-white">{label}<span className="block text-xs font-normal text-muted-foreground">{hint}</span></span>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+      <span className="min-w-[12rem] flex-1 text-sm font-medium text-white">{label}<span className="block text-xs font-normal text-muted-foreground">{hint}</span></span>
       <SegmentedControl label={label} value={value} onChange={onChange} options={options} />
     </div>
   );

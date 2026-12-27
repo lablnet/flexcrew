@@ -199,8 +199,9 @@ export function InputBar({
   return (
     <div className="shrink-0 px-6 pb-4 pt-2">
       <div
+        data-composer
         className={cn(
-          `relative mx-auto flex ${CHAT_COLUMN_WIDTH} flex-col rounded-3xl border border-white/[0.08] bg-surface-input p-4`,
+          `composer relative mx-auto flex ${CHAT_COLUMN_WIDTH} flex-col rounded-3xl border border-white/[0.08] bg-surface-input p-4`,
           'shadow-sm transition-colors focus-within:border-brand/50'
         )}
       >
@@ -239,10 +240,10 @@ export function InputBar({
           placeholder={queue.waiting ? composer.waitingPlaceholder : suggestion.text ? `${suggestion.text}   (${SUGGESTION_HINT})` : PLACEHOLDER[activeTab]}
           aria-description={suggestion.text ? `Suggested message: ${suggestion.text}. Press Tab to use it.` : undefined}
           rows={1}
-          className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
+          className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div data-composer-controls className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {activeTab === 'cowork' ? (
               <>
@@ -261,7 +262,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-1xs font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={coworkWorkspaceFolder ?? 'Select cowork workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -297,7 +298,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-1xs font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={codeWorkspaceFolder ?? 'Select code workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -332,7 +333,7 @@ export function InputBar({
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
                   className={cn(
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-micro font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-1xs font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
                     designWorkspaceFolder
                       ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-subtle hover:text-white'
                       : 'bg-brand/15 border-brand/30 text-brand-lighter hover:bg-brand/25'
@@ -361,7 +362,7 @@ export function InputBar({
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
                   className={cn(
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-micro font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-1xs font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
                     diagramWorkspaceFolder
                       ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-subtle hover:text-white'
                       : 'bg-indigo-500/10 border-indigo-400/25 text-indigo-300 hover:bg-indigo-500/20',
@@ -388,50 +389,52 @@ export function InputBar({
             )}
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <ModelPicker disabled={processing} />
+          <div className="composer-end ml-auto flex min-w-0 items-center justify-end gap-2">
+            <div className="composer-model min-w-0"><ModelPicker disabled={processing} /></div>
 
-            <VoiceInputButton {...dictation.button} />
+            <div className="composer-actions flex shrink-0 items-center gap-2">
+              <VoiceInputButton {...dictation.button} />
 
-            {callSupported && (
-              <button
-                type="button"
-                disabled={processing || sideBusy}
-                onClick={startCall}
-                className="h-8 w-8 rounded-full flex items-center justify-center border-0 cursor-pointer transition bg-white/[0.03] hover:bg-brand/20 text-subtle hover:text-brand-lightest disabled:opacity-40"
-                aria-label="Start interactive voice call"
-                title="Start interactive voice call (supports screen share & camera)"
-              >
-                <AudioLines className="h-4 w-4" />
-              </button>
-            )}
-
-            {processing && (
-              <button
-                type="button"
-                onClick={onInterrupt}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-500/20 text-red-400 transition hover:bg-red-500/30 border-0 cursor-pointer"
-                aria-label="Stop"
-                title={queue.items.length > 0 ? 'Stop (queued messages wait until you resume)' : 'Stop'}
-              >
-                <Square className="h-3 w-3 fill-current" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void submit()}
-              disabled={!canSubmit}
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
-                canSubmit
-                  ? 'bg-brand text-brand-on hover:bg-brand-light'
-                  : 'bg-white/[0.06] text-subtle'
+              {callSupported && (
+                <button
+                  type="button"
+                  disabled={processing || sideBusy}
+                  onClick={startCall}
+                  className="h-8 w-8 rounded-full flex items-center justify-center border-0 cursor-pointer transition bg-white/[0.03] hover:bg-brand/20 text-subtle hover:text-brand-lightest disabled:opacity-40"
+                  aria-label="Start interactive voice call"
+                  title="Start interactive voice call (supports screen share & camera)"
+                >
+                  <AudioLines className="h-4 w-4" />
+                </button>
               )}
-              aria-label={queue.waiting ? (queue.submitAddsToTurn ? 'Add to this turn' : 'Add to queue') : 'Send'}
-              title={queue.waiting ? composer.queueHint : 'Send'}
-            >
-              <Send className="h-3 w-3" />
-            </button>
+
+              {processing && (
+                <button
+                  type="button"
+                  onClick={onInterrupt}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-500/20 text-red-400 transition hover:bg-red-500/30 border-0 cursor-pointer"
+                  aria-label="Stop"
+                  title={queue.items.length > 0 ? 'Stop (queued messages wait until you resume)' : 'Stop'}
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void submit()}
+                disabled={!canSubmit}
+                className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
+                  canSubmit
+                    ? 'bg-brand text-brand-on hover:bg-brand-light'
+                    : 'bg-white/[0.06] text-subtle'
+                )}
+                aria-label={queue.waiting ? (queue.submitAddsToTurn ? 'Add to this turn' : 'Add to queue') : 'Send'}
+                title={queue.waiting ? composer.queueHint : 'Send'}
+              >
+                <Send className="h-3 w-3" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

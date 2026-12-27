@@ -173,7 +173,7 @@ export function DataHubTransformSettings({
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <div>
           <h3 className="font-semibold text-white">Post-Extraction Normalization</h3>
-          <p className="text-subtle-muted text-micro mt-0.5">
+          <p className="text-subtle-muted text-1xs mt-0.5">
             Clean and normalize messy web text automatically before storage and quality checks.
           </p>
         </div>
@@ -203,7 +203,7 @@ export function DataHubTransformSettings({
               <button
                 type="button"
                 onClick={() => removeRule(rule.field)}
-                className="text-red-400 hover:text-red-300 text-micro"
+                className="text-red-400 hover:text-red-300 text-1xs"
               >
                 Remove Field
               </button>
@@ -214,7 +214,7 @@ export function DataHubTransformSettings({
               {rule.transforms.map((op, opIdx) => (
                 <div
                   key={opIdx}
-                  className="flex items-center gap-2 bg-surface-hover p-2 rounded text-micro flex-wrap"
+                  className="flex items-center gap-2 bg-surface-hover p-2 rounded text-1xs flex-wrap"
                 >
                   <span className="text-subtle-muted font-mono text-2xs w-4">{opIdx + 1}.</span>
                   <select
@@ -342,7 +342,7 @@ export function DataHubTransformSettings({
               <button
                 type="button"
                 onClick={() => addOpToRule(ruleIdx, 'strip_whitespace')}
-                className="text-micro text-blue-400 hover:text-blue-300"
+                className="text-1xs text-blue-400 hover:text-blue-300"
               >
                 + Add Step
               </button>
@@ -380,12 +380,12 @@ export function DataHubTransformSettings({
       {/* Interactive Live Playground */}
       <div className="border border-white/10 rounded bg-surface-panel p-3 space-y-2 mt-4">
         <h4 className="font-semibold text-white text-xs">Live Transformer Playground</h4>
-        <p className="text-subtle-muted text-micro">
+        <p className="text-subtle-muted text-1xs">
           Test your pipeline on sample values to ensure your expressions produce clean output.
         </p>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div>
-            <label className="block text-micro text-subtle-muted mb-1">
+            <label className="block text-1xs text-subtle-muted mb-1">
               Test with field:
               <select
                 value={testField}
@@ -399,7 +399,7 @@ export function DataHubTransformSettings({
                 ))}
               </select>
             </label>
-            <label className="block text-micro text-subtle-muted mt-2">
+            <label className="block text-1xs text-subtle-muted mt-2">
               Raw Sample Input:
               <input
                 type="text"
@@ -410,7 +410,7 @@ export function DataHubTransformSettings({
             </label>
           </div>
           <div>
-            <span className="block text-micro text-subtle-muted mb-1">Normalized Output:</span>
+            <span className="block text-1xs text-subtle-muted mb-1">Normalized Output:</span>
             <div className="mt-1 p-2.5 rounded bg-surface-sidebar border border-white/10 font-mono text-emerald-300 min-h-[64px] flex items-center break-all">
               {liveOutput === null ? (
                 <span className="text-subtle-muted italic">null</span>

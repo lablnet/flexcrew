@@ -133,7 +133,7 @@ export function DiagramToolbar({
   onExportFormat,
 }: DiagramToolbarProps) {
   return (
-    <div className="relative z-30 shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] bg-surface-sidebar/95 backdrop-blur-sm">
+    <div className="pane-header relative z-30 shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] bg-surface-sidebar/95 backdrop-blur-sm">
       <div className="flex items-center gap-2 min-w-0">
         {!fullscreen && !chatOpen && onToggleChat && (
           <button
@@ -154,7 +154,7 @@ export function DiagramToolbar({
           </span>
         </div>
 
-        <div className="flex items-center rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
+        <div className="flex shrink-0 items-center rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
           {(
             [
               { id: 'canvas', label: 'Canvas', Icon: Eye },
@@ -166,6 +166,8 @@ export function DiagramToolbar({
               key={id}
               type="button"
               onClick={() => onViewModeChange(id)}
+              aria-label={label}
+              title={label}
               className={cn(
                 'flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium border-0 cursor-pointer transition',
                 viewMode === id
@@ -174,7 +176,7 @@ export function DiagramToolbar({
               )}
             >
               <Icon className="h-3 w-3" />
-              <span>{label}</span>
+              <span className="pane-header-label">{label}</span>
             </button>
           ))}
         </div>
@@ -202,6 +204,7 @@ export function DiagramToolbar({
         <button
           type="button"
           onClick={onLookToggle}
+          aria-label={activeLook === 'handDrawn' ? 'Switch to Classic lines' : 'Switch to Hand-Drawn sketch'}
           title={activeLook === 'handDrawn' ? 'Switch to Classic lines' : 'Switch to Hand-Drawn sketch'}
           className={cn(
             'flex items-center gap-1 rounded-lg px-2 py-1 text-2xs font-medium border cursor-pointer transition',
@@ -211,7 +214,7 @@ export function DiagramToolbar({
           )}
         >
           <PenTool className="h-3 w-3" />
-          <span>{activeLook === 'handDrawn' ? 'Sketch' : 'Classic'}</span>
+          <span className="pane-header-label">{activeLook === 'handDrawn' ? 'Sketch' : 'Classic'}</span>
         </button>
 
         {canFlipDirection && (
@@ -329,22 +332,24 @@ export function DiagramToolbar({
           type="button"
           disabled={!hasSource}
           onClick={onCopyCode}
+          aria-label="Copy Mermaid source"
           title="Copy Mermaid source"
           className="flex items-center gap-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] px-2 py-1 text-2xs text-subtle-light hover:text-white border border-white/[0.06] cursor-pointer transition disabled:opacity-40"
         >
           {copiedKind === 'code' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-          <span>MMD</span>
+          <span className="pane-header-label">MMD</span>
         </button>
 
         <button
           type="button"
           disabled={!hasSource || hasRenderError}
           onClick={onCopyPng}
+          aria-label="Copy high-DPI PNG image"
           title="Copy high-DPI PNG image"
           className="flex items-center gap-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] px-2 py-1 text-2xs text-subtle-light hover:text-white border border-white/[0.06] cursor-pointer transition disabled:opacity-40"
         >
           {copiedKind === 'png' ? <Check className="h-3 w-3 text-emerald-400" /> : <ImageIcon className="h-3 w-3" />}
-          <span>PNG</span>
+          <span className="pane-header-label">PNG</span>
         </button>
 
         <div className="relative">

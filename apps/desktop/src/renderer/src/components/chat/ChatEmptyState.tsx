@@ -52,11 +52,11 @@ export function ChatEmptyState({ activeTab, error }: { activeTab: string; error?
   const issues = useNewChatIssues(activeTab === 'code');
   const incognito = useIncognito();
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+    <div data-chat-start className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-[clamp(0.5rem,6vh,3rem)] text-center">
       {incognito.active && <Ghost className="mb-3 h-8 w-8 text-subtle-light" aria-hidden="true" />}
       <h1 className="m-0 text-2xl font-semibold text-white">{incognito.active ? INCOGNITO_COPY.title : content.title}</h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-subtle">{incognito.active ? INCOGNITO_COPY.notice : content.subtitle}</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <p className="mt-[clamp(0.375rem,1.5vh,0.75rem)] max-w-md text-sm leading-relaxed text-subtle">{incognito.active ? INCOGNITO_COPY.notice : content.subtitle}</p>
+      <div className="mt-[clamp(0.75rem,3vh,1.5rem)] flex flex-wrap justify-center gap-2">
         {content.suggestions.map(text => (
           <button key={text} type="button" onClick={() => dispatchAppCommand({ type: 'prefill-composer', text })}
             className="cursor-pointer rounded-full border border-white/10 bg-transparent px-3.5 py-1.5 text-xs text-subtle-light transition hover:bg-white/[0.06] hover:text-white">

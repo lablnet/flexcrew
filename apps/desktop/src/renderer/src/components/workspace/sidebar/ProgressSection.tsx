@@ -26,7 +26,7 @@ export function TodoList({ todos, className = 'max-h-56 overflow-y-auto space-y-
   return (
     <div className={className}>
       {todos.length === 0 ? (
-        <p className="text-micro text-muted-foreground text-center py-2 m-0">
+        <p className="text-1xs text-muted-foreground text-center py-2 m-0">
           No active plan. Steps appear here when the agent creates a todo list.
         </p>
       ) : (
@@ -42,7 +42,7 @@ export function TodoList({ todos, className = 'max-h-56 overflow-y-auto space-y-
             <TodoStatusIcon status={todo.status} />
             <p
               className={cn(
-                'min-w-0 flex-1 text-micro m-0 leading-snug break-words',
+                'min-w-0 flex-1 text-1xs m-0 leading-snug break-words',
                 todo.status === 'completed' && 'text-muted-foreground line-through',
                 todo.status === 'cancelled' && 'text-muted-foreground line-through',
                 todo.status === 'in_progress' && 'text-white',

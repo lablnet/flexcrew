@@ -17,15 +17,14 @@ export function BrowserAgentBar({ model, narrow }: { model: AgentBarModel; narro
   return (
     <div role="status" className={cn('flex h-9 shrink-0 items-center gap-2 border-b border-white/[0.06] px-3', tone.bar)}>
       <Icon className={cn('h-3.5 w-3.5 shrink-0', model.tone === 'recording' && 'animate-pulse fill-current')} />
-      <span className="min-w-0 flex-1 truncate text-micro" title={model.message}>
+      <span className="min-w-0 flex-1 truncate text-1xs" title={model.message}>
         {narrow ? model.message.split('.')[0] : model.message}
       </span>
       {model.actionLabel && (
         <button
           type="button"
           onClick={model.onAction}
-          // Plain concatenation: tailwind-merge would drop the custom `text-micro` size next to a text colour.
-          className={`shrink-0 cursor-pointer rounded-md border-0 px-2.5 py-1 text-micro font-medium transition ${tone.button}`}
+          className={`shrink-0 cursor-pointer rounded-md border-0 px-2.5 py-1 text-1xs font-medium transition ${tone.button}`}
         >
           {model.actionLabel}
         </button>

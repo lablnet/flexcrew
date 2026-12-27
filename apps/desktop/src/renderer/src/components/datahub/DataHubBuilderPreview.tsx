@@ -127,7 +127,7 @@ export function DataHubBuilderPreview({ editor, hasRecordedTemplates }: DataHubB
           </details>
         </div>
       ) : (
-        <p className="m-0 py-3 text-micro text-subtle-muted">
+        <p className="m-0 py-3 text-1xs text-subtle-muted">
           Preview reopens the source URL and extracts actual records. Nothing is saved until
           you choose Save.
         </p>

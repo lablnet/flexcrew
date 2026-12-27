@@ -34,14 +34,14 @@ export function DiagramCodeEditor({
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface-code">
       <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/[0.06] bg-surface-sidebar/90">
-        <div className="flex items-center gap-2 text-2xs text-subtle">
-          <Code2 className="h-3.5 w-3.5 text-indigo-400" />
-          <span className="font-semibold text-white/90">Mermaid Source</span>
+        <div className="flex min-w-0 items-center gap-2 text-2xs text-subtle">
+          <Code2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+          <span className="min-w-0 truncate font-semibold text-white/90">Mermaid Source</span>
           <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-3xs uppercase tracking-wider text-indigo-300">
             {diagramType}
           </span>
         </div>
-        <div className="flex items-center gap-2 text-2xs">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-2xs">
           {errorCount > 0 && (
             <span className="flex items-center gap-1 text-amber-300">
               <AlertTriangle className="h-3 w-3" />

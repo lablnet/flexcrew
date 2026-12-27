@@ -89,7 +89,7 @@ export function ProjectPickerPanel({
         <h3 className="text-sm font-semibold m-0">
           {projects.length} project{projects.length !== 1 ? 's' : ''}
         </h3>
-        <p className="text-micro text-muted-foreground mt-1 m-0">
+        <p className="text-1xs text-muted-foreground mt-1 m-0">
           Choose or create a Cowork project
         </p>
       </div>

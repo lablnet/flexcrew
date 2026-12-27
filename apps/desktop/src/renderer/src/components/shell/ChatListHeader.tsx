@@ -27,12 +27,12 @@ export function ChatListHeader({ title, detail, hasSwitcher, switcherOpen, onOpe
       {hasSwitcher ? (
         <button type="button" aria-haspopup="menu" aria-expanded={switcherOpen} aria-label={`Project: ${title}. Switch project`} title={detail}
           onClick={event => onOpenSwitcher(...below(event.currentTarget))}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 py-1 text-left text-[13px] font-medium text-white transition hover:bg-white/[0.08]">
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 py-1 text-left text-[0.8125rem] font-medium text-white transition hover:bg-white/[0.08]">
           <span data-project-name className="min-w-0 truncate">{title}</span>
           <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-subtle transition ${switcherOpen ? 'rotate-180' : ''}`} />
         </button>
       ) : (
-        <span data-project-name title={detail} className="min-w-0 flex-1 truncate px-2 py-1 text-[13px] font-medium text-white">{title}</span>
+        <span data-project-name title={detail} className="min-w-0 flex-1 truncate px-2 py-1 text-[0.8125rem] font-medium text-white">{title}</span>
       )}
       <button type="button" aria-haspopup="menu" aria-label="Sort and filter chats" title="Sort and filter chats"
         onClick={event => onOpenViewMenu(...below(event.currentTarget))} className={iconButton}>

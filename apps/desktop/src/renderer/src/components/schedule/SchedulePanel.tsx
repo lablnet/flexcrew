@@ -69,7 +69,7 @@ export function SchedulePanel({
     <div className="flex flex-col h-full min-h-0 text-white">
       <div className="p-4 border-b border-white/[0.06]">
         <h3 className="text-sm font-semibold m-0">Scheduled tasks</h3>
-        <p className="text-micro text-muted-foreground mt-1 m-0">{schedules.length} saved</p>
+        <p className="text-1xs text-muted-foreground mt-1 m-0">{schedules.length} saved</p>
       </div>
 
       <div className="p-3 flex gap-1 border-b border-white/[0.06]">

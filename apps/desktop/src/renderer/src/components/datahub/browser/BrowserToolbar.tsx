@@ -63,7 +63,7 @@ export function BrowserToolbar({
           onClick={onOpenProfileMenu}
           title={`Profile: ${profile.name}`}
           aria-label={`Browser profile: ${profile.name}`}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-1 text-micro text-subtle-light hover:bg-white/[0.08] hover:text-white"
+          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-1 text-1xs text-subtle-light hover:bg-white/[0.08] hover:text-white"
         >
           <span
             className={cn(

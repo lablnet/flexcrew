@@ -2,7 +2,7 @@ import { CircleDot, Split } from 'lucide-react';
 import type { WorktreeState } from '../../../../shared/types/worktree.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 
-const button = 'flex items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-micro font-semibold text-subtle transition cursor-pointer hover:bg-white/[0.06] hover:text-white';
+const button = 'flex items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-1xs font-semibold text-subtle transition cursor-pointer hover:bg-white/[0.06] hover:text-white';
 
 /**
  * Ways to begin a new Code chat besides typing: from an issue, or the same task on several

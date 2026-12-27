@@ -72,7 +72,7 @@ export function DataHubSidebar({
                 type="button"
                 aria-pressed={layout === option}
                 onClick={() => sidebar.setLayout(option)}
-                className={`rounded px-2 py-1 text-micro border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-subtle-muted hover:text-white'}`}
+                className={`rounded px-2 py-1 text-1xs border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-subtle-muted hover:text-white'}`}
               >
                 {LAYOUT_LABELS[option]}
               </button>

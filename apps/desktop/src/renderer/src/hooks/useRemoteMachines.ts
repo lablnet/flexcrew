@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isConnectionEnabled, type RemoteConnection, type RemoteKind } from '@flexcrew/core/services/remote/connection.js';
 import { useTerminalController } from '../contexts/TerminalContext.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { smoothScroll } from '../lib/accessibility/accessibilityController.js';
 
 export interface RemoteForm {
   id?: string;
@@ -71,7 +72,7 @@ export function useRemoteMachines(
 
   useEffect(() => {
     if (!formKey) return;
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: smoothScroll(), block: 'nearest' }));
   }, [formKey]);
 
   const note = useCallback((id: string, text: string, tone: RemoteNoteTone = 'info') => {

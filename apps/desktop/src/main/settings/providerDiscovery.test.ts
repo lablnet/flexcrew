@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
-import { OLLAMA_REQUESTED_CONTEXT, ollamaContextWindow, readOllamaModels } from './providerDiscovery.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { discoverModels, KeyRefusedError, OLLAMA_REQUESTED_CONTEXT, ollamaContextWindow, readOllamaModels } from './providerDiscovery.js';
 
 describe('ollamaContextWindow', () => {
   it('does not take Ollama\'s 4,096 default as the limit', () => {
@@ -46,5 +46,52 @@ describe('readOllamaModels', () => {
       { id: 'big', name: 'big', contextWindow: OLLAMA_REQUESTED_CONTEXT },
       { id: 'small', name: 'small', contextWindow: 2048 },
     ]);
+  });
+});
+
+describe('discoverModels for Anthropic keys', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const anthropic = 'https://api.anthropic.com/v1';
+  const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  // The bodies are what Anthropic answered on 21 Dec 2026 for these cases, without the request ids.
+  const refused = { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } };
+  const badWorkspace = { type: 'error', error: { type: 'invalid_request_error', message: 'anthropic-workspace-id header must be a valid workspace ID.' } };
+
+  it('sends the workspace ID with the model list when one is given', async () => {
+    const seen: Array<Record<string, string>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init?: RequestInit) => {
+      seen.push(init?.headers as Record<string, string>);
+      return answer(200, { data: [{ id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5' }], has_more: false });
+    }));
+    await discoverModels('anthropic', anthropic, 'sk-ant-test', 'wrkspc_abc-123');
+    await discoverModels('anthropic', anthropic, 'sk-ant-test');
+    expect(seen[0]['anthropic-workspace-id']).toBe('wrkspc_abc-123');
+    expect(seen[1]['anthropic-workspace-id']).toBeUndefined();
+  });
+
+  it('refuses a workspace ID that could not be a header value, before any request', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(discoverModels('anthropic', anthropic, 'sk-ant-test', 'my workspace\n')).rejects.toBeInstanceOf(KeyRefusedError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports a refused key and a wrong workspace ID as refusals, in plain words', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(401, refused)));
+    const key = await discoverModels('anthropic', anthropic, 'sk-ant-wrong').catch(error => error);
+    expect(key).toBeInstanceOf(KeyRefusedError);
+    expect(key.message).toContain('Anthropic refused the API key');
+    vi.stubGlobal('fetch', vi.fn(async () => answer(400, badWorkspace)));
+    const workspace = await discoverModels('anthropic', anthropic, 'sk-ant-test', 'wrkspc_wrong').catch(error => error);
+    expect(workspace).toBeInstanceOf(KeyRefusedError);
+    expect(workspace.message).toContain("doesn't recognise the workspace ID");
+  });
+
+  it('does not call a network failure or an overloaded provider a refusal', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    const offline = await discoverModels('anthropic', anthropic, 'sk-ant-test').catch(error => error);
+    expect(offline).not.toBeInstanceOf(KeyRefusedError);
+    vi.stubGlobal('fetch', vi.fn(async () => answer(529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } })));
+    expect(await discoverModels('anthropic', anthropic, 'sk-ant-test').catch(error => error)).not.toBeInstanceOf(KeyRefusedError);
   });
 });

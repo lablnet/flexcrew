@@ -214,13 +214,13 @@ function scrollParent(el: Element | null): Element | null {
   return null;
 }
 
-/** Scroll the highlighted text into view, but only when it is currently off screen. */
-export function revealRangeIfHidden(range: Range): void {
+/** Scroll the highlighted text into view, but only when it is currently off screen. `scroll` follows the motion setting. */
+export function revealRangeIfHidden(range: Range, scroll: ScrollBehavior = 'smooth'): void {
   const rect = range.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return;
   const anchor = range.startContainer.parentElement;
   const scroller = scrollParent(anchor);
   const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
   if (rect.top >= bounds.top && rect.bottom <= bounds.bottom) return;
-  anchor?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  anchor?.scrollIntoView({ block: 'nearest', behavior: scroll });
 }

@@ -96,6 +96,7 @@ Output goes to `native/voice-stt/bin/<platform>/` (gitignored). In development t
 
 | Symptom | Fix |
 |---|---|
+| "Voice input isn’t set up yet" when you press the mic or call button | Nothing can turn speech into text yet. FlexCrew checks this before it starts listening, so nothing you say is lost. Press **Download Whisper Tiny (75 MB)** for free offline speech (progress shows in Settings → Voice), or add an OpenAI or Google Gemini key. A live call (OpenAI or Gemini) does not need it. On Windows and Linux the built-in system speech needs the native helper (§4), so a dev run without it relies on Whisper or a cloud key. |
 | "Microphone blocked" | Allow FlexCrew in your OS privacy settings (macOS: System Settings → Privacy & Security → Microphone), then restart the app. |
 | Microphone test hears nothing | Pick the right microphone in Settings → Voice and check it isn't muted. |
 | Test hears sound but no words | Speak closer and more clearly, or set the language you speak. |

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -11,6 +11,7 @@ import { codeIndexEnabled, codeIndexFor, controlCodeIndex, syncCodeIndexSettings
 import { preferencesSchema } from '../../../src/services/settings/preferences.js';
 import { MemoryStore } from './memoryStore.js';
 import { estimateTokens } from '../../../src/utils/tokens.js';
+import { linkOrSkip } from '../support/links.js';
 
 const roots: string[] = [];
 const services: CodeIndexService[] = [];
@@ -94,7 +95,7 @@ describe('local code index', () => {
     expect((await f.service.search('newName'))[0]?.name).toBe('newName');
   });
 
-  it('honors root/nested ignores, scope, and symlinks', async () => {
+  it('honors root/nested ignores, scope, and symlinks', async (context) => {
     const f = fixture(); const outside = directory();
     writeFileSync(join(outside, 'secret.ts'), 'function secret() {}');
     writeFileSync(join(f.root, '.gitignore'), 'ignored.ts\n');
@@ -102,7 +103,7 @@ describe('local code index', () => {
     mkdirSync(join(f.root, 'nested'));
     writeFileSync(join(f.root, 'nested', '.gitignore'), 'private.ts\n');
     writeFileSync(join(f.root, 'nested', 'private.ts'), 'function secret() {}');
-    symlinkSync(join(outside, 'secret.ts'), join(f.root, 'linked.ts'));
+    linkOrSkip(context, join(outside, 'secret.ts'), join(f.root, 'linked.ts'));
     writeFileSync(join(f.root, 'public.ts'), 'function publicCode() {}');
     expect(await f.service.search('secret')).toEqual([]);
     expect(f.store.rows.map(row => row.path)).toEqual(['public.ts']);

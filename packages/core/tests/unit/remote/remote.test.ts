@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as path from 'node:path';
 import {
   RemoteConnectionError, interactiveShellLine, normalizeConnection, parseConnections, remoteLaunch, shellQuote, sshCommandArgs, sshInteractiveLine,
 } from '../../../src/services/remote/connection.js';
@@ -27,13 +28,14 @@ describe('connections', () => {
     expect(args.slice(-3)).toEqual(['--', 'umer@dev.example.com', `cd '/srv/my app'\\''s dir' && ls -la`]);
     expect(args).toContain('BatchMode=yes');
     expect(args).toEqual(expect.arrayContaining(['-p', '2200', 'ControlMaster=auto']));
-    expect(args.some(arg => arg.startsWith('ControlPath=/tmp/c/'))).toBe(true);
+    expect(args).toContain(`ControlPath=${path.join('/tmp/c', '%C')}`);
   });
 
   it('builds the interactive line for the terminal without batch mode, quoting what needs it', () => {
     const line = sshInteractiveLine(ssh({ identityFile: '/home/u/my keys/id', jumpHost: 'jump' }));
     expect(line.startsWith('ssh ')).toBe(true);
-    expect(line).toContain("'/home/u/my keys/id'");
+    // Typed into this computer's terminal: single quotes for a POSIX shell, double quotes for PowerShell or cmd.exe.
+    expect(line).toContain(process.platform === 'win32' ? '"/home/u/my keys/id"' : "'/home/u/my keys/id'");
     expect(line).not.toContain('BatchMode');
     expect(line.endsWith('-- dev.example.com')).toBe(true);
     expect(interactiveShellLine(normalizeConnection({ kind: 'wsl', name: 'U', host: 'Ubuntu' }))).toBe('wsl.exe -d Ubuntu');

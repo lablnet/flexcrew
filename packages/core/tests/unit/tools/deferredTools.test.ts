@@ -96,5 +96,5 @@ describe('small context windows', () => {
     const { getAllTools } = await import('../../../src/tools/registry.js');
     const known = new Set(getAllTools().map(tool => tool.name));
     expect([...ESSENTIAL_TOOL_NAMES].filter(name => !known.has(name))).toEqual([]);
-  });
+  }, 30_000); // Loads every tool module the first time: slow on a cold Windows run.
 });

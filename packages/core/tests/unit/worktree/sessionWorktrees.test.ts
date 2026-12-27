@@ -122,6 +122,15 @@ describe.runIf(hasGit)('session worktrees (real repository)', () => {
     expect(findSessionWorktree(repo, 'code-chat-1')?.path).toBe(first.path);
   });
 
+  it('still finds a worktree whose file wrote the same folders another way, and answers in this system\'s form', () => {
+    // Earlier versions stored Git's `C:/...` form on Windows; a trailing slash is the same kind of difference everywhere.
+    const first = create();
+    const file = path.join(repo, '.flexcrew', 'worktrees', 'code-chat-1.json');
+    const original = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...original, repoRoot: `${original.repoRoot}/`, path: `${original.path}/` }));
+    expect(findSessionWorktree(repo, 'code-chat-1')).toMatchObject({ repoRoot: first.repoRoot, path: first.path });
+  });
+
   it('gives two chats separate files', () => {
     const one = create('code-chat-1');
     const two = create('code-chat-2');

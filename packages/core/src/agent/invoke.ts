@@ -9,9 +9,12 @@ import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { extractTextContent } from '../utils/messageContent.js';
+import { normalizeToolResult } from '../utils/toolResult.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';
+import { getAgentTools } from './graph/builder.js';
+import { researchNoteFor } from '../services/research/researchMode.js';
 import { createSubagent } from './factory.js';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { saveHistory, persistUserTurn } from './lifecycle/history.js';
@@ -132,6 +135,9 @@ export async function invokeAgent(
   // The pull requests this chat opened or works on, so a later "check the review" finds them (desktop keeps them).
   const pullRequestNote = chatPullRequestsNoteFor(agent);
   if (pullRequestNote) contextBlock = (contextBlock + '\n\n' + pullRequestNote).trim();
+  // Research on for this chat: this turn is answered as a research task (the user turns it on and off).
+  const researchNote = agent.config.research ? researchNoteFor(agent, new Set(getAgentTools(agent).map(tool => tool.name))) : '';
+  if (researchNote) contextBlock = (contextBlock + '\n\n' + researchNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();
@@ -216,7 +222,7 @@ export function getRecentToolActivity(agent: AgentRuntime, limit: number = 5): s
     const m = messages[i];
     if (m.getType() === 'tool') {
       const name = (m as any).name || 'tool';
-      let content = String(m.content);
+      let content = normalizeToolResult(m.content);
       if (content.length > 2000) {
         content = content.slice(0, 2000) + '\n... [truncated]';
       }

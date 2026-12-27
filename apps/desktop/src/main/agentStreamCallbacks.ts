@@ -10,6 +10,16 @@ export function createDesktopModelCallbacks(
 ) {
   let text = '';
   return {
+    /**
+     * The text streamed since the last call, and a fresh start for what follows. A local CLI
+     * writes notes between its tool calls; the host keeps each one where it was written instead of
+     * letting it run into the next.
+     */
+    takeStreamed(): string {
+      const taken = text;
+      text = '';
+      return taken;
+    },
     handleLLMStart() {
       text = '';
       if (streaming) emit('agent:stream-start', {});

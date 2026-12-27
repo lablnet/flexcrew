@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MAIN_COMPOSER_TEXT, canHandOver, handOverProblem, mainChatTakesFiles, suggestedTaskHereAction, textForMainComposer } from './sideChat.js';
+import { MAX_MAIN_COMPOSER_TEXT, MAX_SIDE_CHAT_QUOTE, canHandOver, handOverProblem, mainChatTakesFiles, quoteForSideChat, setSideChatQuestion, suggestedTaskHereAction, takeSideChatQuestion, textForMainComposer } from './sideChat.js';
 
 describe('textForMainComposer', () => {
   it('trims a reply and refuses nothing-to-send', () => {
@@ -37,5 +37,27 @@ describe('handing work to the main chat', () => {
   it('knows which main chats take files', () => {
     expect(mainChatTakesFiles('build')).toBe(true);
     expect(mainChatTakesFiles('finance')).toBe(false);
+  });
+});
+
+describe('quoteForSideChat', () => {
+  it('quotes every line of the reply and leaves room for the question', () => {
+    expect(quoteForSideChat('First line\nSecond line')).toBe('> First line\n> Second line\n\n');
+  });
+
+  it('shortens a long reply and refuses one without text', () => {
+    const quote = quoteForSideChat('x'.repeat(MAX_SIDE_CHAT_QUOTE + 50))!;
+    expect(quote.length).toBeLessThan(MAX_SIDE_CHAT_QUOTE + 10);
+    expect(quote).toContain('…');
+    expect(quoteForSideChat('   ')).toBeNull();
+    expect(quoteForSideChat(42)).toBeNull();
+  });
+});
+
+describe('the question waiting for Side Chat', () => {
+  it('is used once', () => {
+    setSideChatQuestion('> quoted\n\n');
+    expect(takeSideChatQuestion()).toBe('> quoted\n\n');
+    expect(takeSideChatQuestion()).toBeNull();
   });
 });

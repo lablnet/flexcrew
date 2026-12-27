@@ -23,7 +23,8 @@ function wait(manager: TestRunManager, owner: string): Promise<void> {
   return new Promise(resolve => { const off = manager.subscribe(state => { if (state.owner === owner && state.status !== 'running') { off(); resolve(); } }); });
 }
 
-describe('tests on another machine', () => {
+// The fake machine is a POSIX shell script that runs the command with `sh -c`, so these need a POSIX shell.
+describe.runIf(process.platform !== 'win32')('tests on another machine', () => {
   it('runs the command there in the folder, reads the report and keeps the history', async () => {
     const manager = new TestRunManager({ processes: createRemoteProcessFactory(connection), environment: () => ({}), now: () => Date.now(), setTimer: (a, ms) => { const h = setTimeout(a, ms); return () => clearTimeout(h); } });
     const done = wait(manager, 'c');

@@ -75,7 +75,7 @@ export class WebBrowserTool extends CoreTool<typeof webBrowserSchema> {
     }
     if (input.action === 'show') {
       browser.reveal(sessionName);
-      return '[OK] The browser pane is open on the page for the user. You can keep working; if they take over, automation pauses until they press Resume in the pane.';
+      return '[OK] The browser pane is open on the page for the user. You can keep working; if they take control, your next action waits until they give it back.';
     }
     return this.send(browser, sessionName, this.command(input));
   }

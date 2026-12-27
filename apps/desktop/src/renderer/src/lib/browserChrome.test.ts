@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
 import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import {
+  agentHasControl,
   buildAgentBar,
   buildBrowserMenu,
   buildProfileMenu,
@@ -85,10 +86,29 @@ describe('buildAgentBar', () => {
     const manual = buildAgentBar(browserState({ paused: true, pauseReason: 'hidden' }), control);
     expect(manual).toMatchObject({ tone: 'manual', message: 'Agent paused while the browser was hidden.' });
 
-    const ready = buildAgentBar(browserState(), control);
-    expect(ready?.tone).toBe('ready');
-    ready?.onAction?.();
-    expect(control).toHaveBeenLastCalledWith('pause');
+    const agent = buildAgentBar(browserState({ controller: 'agent' }), control);
+    expect(agent).toMatchObject({ tone: 'agent', actionLabel: 'Take control' });
+    agent?.onAction?.();
+    expect(control).toHaveBeenLastCalledWith('take-control');
+
+    const user = buildAgentBar(browserState({ controller: 'user' }), control);
+    expect(user).toMatchObject({ tone: 'manual', actionLabel: 'Give back control' });
+    user?.onAction?.();
+    expect(control).toHaveBeenLastCalledWith('resume');
+  });
+  it('keeps a bar without a button when nobody is working, so the page never changes size', () => {
+    const idle = buildAgentBar(browserState({ controller: 'none' }), vi.fn());
+    expect(idle?.tone).toBe('idle');
+    expect(idle?.actionLabel).toBeUndefined();
+  });
+  it('locks the page controls only while the agent has control; a sign-in stays with the user', () => {
+    const handoff = { kind: 'login', message: 'Sign in', startedAt: 1 } as DataHubBrowserState['handoff'];
+    expect(agentHasControl(browserState({ controller: 'agent' }))).toBe(true);
+    expect(isBrowserLocked(browserState({ controller: 'agent' }), false)).toBe(true);
+    expect(agentHasControl(browserState({ controller: 'agent', handoff }))).toBe(false);
+    for (const controller of ['none', 'user', undefined] as const) {
+      expect(isBrowserLocked(browserState({ controller }), false)).toBe(false);
+    }
   });
 });
 

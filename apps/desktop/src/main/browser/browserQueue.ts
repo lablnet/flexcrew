@@ -10,6 +10,8 @@ interface QueueHooks {
   isCurrent(): boolean;
   isActive(): boolean;
   drain(): Promise<void>;
+  /** Throws when the operation must not start now. Nothing has run at that point. */
+  mayStart(): void;
   pause(reason: DataHubBrowserState['pauseReason']): void;
   publish(): void;
   failure(error: unknown): void;
@@ -59,6 +61,7 @@ export async function queueBrowserOperation<T>(
       if (hooks.isActive() && !entry.state.paused && entry.interactionEpoch === interactionEpoch)
         epoch = entry.epoch;
 
+      hooks.mayStart();
       check();
       entry.state.error = undefined;
       const task = new BrowserRun(() => {

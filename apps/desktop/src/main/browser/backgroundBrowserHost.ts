@@ -43,6 +43,7 @@ export class BackgroundBrowserHost implements BackgroundBrowser {
       url: page.url,
       title: page.title,
       inView: page.open && !this.browser.isBackground(sessionName),
+      controller: page.controller,
       paused: page.paused,
       waitingForUser: page.handoff ? { kind: page.handoff.kind, message: page.handoff.message } : undefined,
     };

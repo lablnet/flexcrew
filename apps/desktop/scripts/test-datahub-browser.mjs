@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -51,7 +52,8 @@ const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const result = spawnSync(require('electron'), [output], {
   cwd: root,
-  env: { ...env, ELECTRON_ENABLE_LOGGING: '1' },
+  // The user's own settings (such as Use my Chrome) must not reach the test.
+  env: { ...env, ELECTRON_ENABLE_LOGGING: '1', FLEXCREW_HOME: mkdtempSync(join(tmpdir(), 'datahub-browser-home-')) },
   stdio: 'inherit',
   timeout: 120000,
 });

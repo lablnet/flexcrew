@@ -25,6 +25,11 @@ describe('backgroundBrowserChip', () => {
     expect(backgroundBrowserChip({ ...base, paused: true })).toMatchObject({ needsAttention: true, label: 'Background browser paused' });
   });
 
+  it('says the agent is waiting when the user has control and the pane is closed', () => {
+    expect(backgroundBrowserChip({ ...base, controller: 'user' })).toMatchObject({ needsAttention: true, label: 'Agent is waiting for the browser' });
+    expect(backgroundBrowserChip({ ...base, controller: 'agent' })!.needsAttention).toBe(false);
+  });
+
   it('copes with a page that has no address yet', () => {
     expect(backgroundBrowserChip({ ...base, url: '' })!.detail).toContain('using the browser out of view');
   });

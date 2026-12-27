@@ -54,6 +54,8 @@ export function registerBrowserHandlers(
   };
 
   // --- Profiles & Backend Mode ---
+  // From the layer above a browser page; which chat it covers is known by the browser service.
+  handle('agent-overlay:take-control', (event) => dataHubBrowser.takeControlFromOverlay(event.sender.id));
   handle('browser:get-snapshot', (_event, profileId?: unknown) =>
     browserProfileManager.store.getSnapshot(optionalProfileId(profileId))
   );

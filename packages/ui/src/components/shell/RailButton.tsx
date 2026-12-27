@@ -13,17 +13,21 @@ interface RailButtonProps {
   onClick?: () => void;
 }
 
-/** Icon-only rail button; the full name appears in a tooltip on hover or keyboard focus. */
+/**
+ * Icon-only rail button; the full name appears in a tooltip on hover or keyboard focus.
+ * In a rail too short for every button at full height, the buttons and the space between them shrink
+ * together (never below a comfortable click target), so the last one is not pushed out of the window.
+ */
 export function RailButton({ icon: Icon, label, active, badge, expanded, onClick }: RailButtonProps) {
   return (
-    <div className={cn('group relative', expanded && 'w-full')}>
+    <div className={cn('group relative flex h-11 min-h-[26px] shrink py-0.5', expanded && 'w-full')}>
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'relative flex h-10 cursor-pointer items-center rounded-xl border-0 transition',
+          'relative flex cursor-pointer items-center rounded-xl border-0 transition',
           expanded ? 'w-full gap-3 px-3' : 'w-10 justify-center',
           active ? 'bg-white/[0.1] text-white' : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white',
         )}

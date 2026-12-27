@@ -399,6 +399,9 @@ export function createDesktopTurns({
 
     session.boot.mcpHost.applyAvailableTools(side?.agent ?? session.boot.agent);
     processing = true;
+    // Until this turn ends, the agent keeps the browser from its first action there.
+    const browserChat = session.config.sessionName;
+    if (browserChat) dataHubBrowser.beginTurn(browserChat);
     sideTurnActive = !!side;
     sideTurnId = side?.id;
     onAccepted?.();
@@ -421,6 +424,7 @@ export function createDesktopTurns({
         pushState();
       } catch (error) {
         processing = false;
+        if (browserChat) dataHubBrowser.endTurn(browserChat);
         sideTurnActive = false;
         sideTurnId = undefined;
         emit('agent:processing', { processing: false });
@@ -490,6 +494,7 @@ export function createDesktopTurns({
         dropUntakenSteering(session.boot.agent);
         endRun();
         processing = false;
+        if (browserChat) dataHubBrowser.endTurn(browserChat);
         emit('agent:processing', { processing: false });
         pushState();
         emit('agent:turn-end', {});
@@ -748,6 +753,7 @@ export function createDesktopTurns({
       endRun();
       localToolTurn = false;
       processing = false;
+      if (browserChat) dataHubBrowser.endTurn(browserChat);
       sideTurnActive = false;
       sideTurnId = undefined;
       if (session.config?.sessionName) {
@@ -763,7 +769,7 @@ export function createDesktopTurns({
   function interruptAgent(side = false): void {
     if (side !== sideTurnActive) return;
     if (session.config?.sessionName) {
-      dataHubBrowser.pause(session.config.sessionName, 'interrupted');
+      dataHubBrowser.interrupt(session.config.sessionName);
       void desktopControlService.pause(session.config.sessionName, 'interrupted');
       // Stop also ends apps launched for testing in this chat (their process trees are killed).
       void closeAppControlForOwner(session.config.sessionName);

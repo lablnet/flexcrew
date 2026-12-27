@@ -31,6 +31,8 @@ function setup(scripts: Record<string, string> = { test: 'vitest run', 'test:wat
   const manager = new TestRunManager({
     processes: factory,
     environment: () => ({ PATH: '/bin' }),
+    // The expected command lines below are POSIX ones; how cmd.exe is quoted is tested in testCommands.test.ts.
+    posixShell: true,
     now: () => (clock += 10),
     setTimer: (action, ms) => { const timer = { action, ms, cancelled: false }; timers.push(timer); return () => { timer.cancelled = true; }; },
   });

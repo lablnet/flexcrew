@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { MessageBranchingProvider, MessageQueueProvider } from '@flexcrew/ui';
 import { FileViewerProvider } from '../../contexts/FileViewerContext.js';
 import { InlinePromptsProvider } from '../../contexts/InlinePromptsContext.js';
+import { IncognitoContext } from '../../contexts/IncognitoContext.js';
 import { MainChatSessionContext } from '../../contexts/InSideChatContext.js';
 import { SessionActivityContext } from '../../contexts/SessionActivityContext.js';
 import { SessionTitlesProvider } from '../../contexts/SessionTitlesContext.js';
@@ -27,6 +28,8 @@ interface AppProvidersProps {
   prompts: ComponentProps<typeof InlinePromptsProvider>['value'];
   branching: ComponentProps<typeof MessageBranchingProvider>['value'];
   queue: ComponentProps<typeof MessageQueueProvider>['value'];
+  /** Whether the open chat is incognito, for its header and empty state. */
+  incognito: ComponentProps<typeof IncognitoContext.Provider>['value'];
   children: ReactNode;
 }
 
@@ -35,7 +38,7 @@ interface AppProvidersProps {
  * each other (the call owns its state; files, terminal and the chat host sit above the chat's
  * own providers). Markup only: `App` builds the values.
  */
-export function AppProviders({ sessionName, voice, sideChatLauncher, files, terminal, canRunCommands, titles, activity, prompts, branching, queue, children }: AppProvidersProps) {
+export function AppProviders({ sessionName, voice, sideChatLauncher, files, terminal, canRunCommands, titles, activity, prompts, branching, queue, incognito, children }: AppProvidersProps) {
   return (
     <VoiceCallProvider {...voice}>
       <SideChatLauncherContext.Provider value={sideChatLauncher}>
@@ -48,7 +51,9 @@ export function AppProviders({ sessionName, voice, sideChatLauncher, files, term
                   <MainChatSessionContext.Provider value={sessionName}>
                     <MessageBranchingProvider value={branching}>
                       <MessageQueueProvider value={queue}>
-                        {children}
+                        <IncognitoContext.Provider value={incognito}>
+                          {children}
+                        </IncognitoContext.Provider>
                       </MessageQueueProvider>
                     </MessageBranchingProvider>
                   </MainChatSessionContext.Provider>

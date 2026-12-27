@@ -124,7 +124,7 @@ export function useDesktopAgent() {
   );
 
   const newSession = useCallback(
-    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode, options?: { keepWorkspace?: boolean }) => {
+    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode, options?: { keepWorkspace?: boolean; incognito?: boolean }) => {
       setError(null);
       setPendingApproval(null);
       setPendingQA(null);

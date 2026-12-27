@@ -72,6 +72,7 @@ import { useTurnAnnouncements } from './hooks/useTurnAnnouncements.js';
 import { replyCount } from './lib/accessibility/turnAnnouncements.js';
 import { useAccessibilityPrefs } from './hooks/useAccessibilityPrefs.js';
 import { LiveAnnouncer } from './components/shell/LiveAnnouncer.js';
+import { useIncognitoChat } from './hooks/useIncognitoChat.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
@@ -114,6 +115,10 @@ export function App() {
     replies: replyCount(agent.state?.messages),
     approvalId: agent.pendingApproval?.id ?? null, questionId: agent.pendingQA?.id ?? null,
   }, accessibility.prefs.announceReplies);
+  const incognito = useIncognitoChat({
+    sessionName: agent.state?.sessionName ?? null, mode: agent.state?.agentMode ?? 'build', incognito: agent.state?.incognito === true,
+    empty: (agent.state?.messages.length ?? 0) === 0, processing: agent.processing, remote: !!agent.state?.remote,
+  }, agent.newSession);
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -426,6 +431,7 @@ export function App() {
       prompts={prompts.inline}
       branching={messageBranching}
       queue={messageQueue}
+      incognito={incognito}
     >
       <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell

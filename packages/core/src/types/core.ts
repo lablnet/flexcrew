@@ -26,6 +26,11 @@ export interface AgentConfig {
   showTokenUsage: boolean;
   sessionName?: string;
   persistHistory: boolean;
+  /**
+   * An incognito chat (see `services/session/incognito.ts`): nothing of it is saved (`persistHistory` is
+   * false), it has no memory, and it cannot pass its words to another chat. Set only by the host.
+   */
+  incognito?: boolean;
   headless: boolean;
   theme: string;
   mcpConfigPath?: string;

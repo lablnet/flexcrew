@@ -337,7 +337,7 @@ export interface AgentApi {
   /** `keepWorkspace` opens the new chat in the folder the current one uses (follow-up tasks, issues). */
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode,
-    options?: { keepWorkspace?: boolean }
+    options?: { keepWorkspace?: boolean; incognito?: boolean }
   ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,

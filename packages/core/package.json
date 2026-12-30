@@ -44,7 +44,7 @@
     "exceljs": "^4.4.0",
     "js-tiktoken": "^1.0.21",
     "jszip": "^3.10.1",
-    "minimatch": "^11.0.1",
+    "minimatch": "^11.0.25",
     "playwright-core": "^1.65.1",
     "typescript": "^6.0.3",
     "web-tree-sitter": "0.27.2",

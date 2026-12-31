@@ -95,3 +95,19 @@ read-only skill mounts.
 
 Skill network access uses a separate one-time human approval. Shell allow rules, Act mode,
 subagent defaults and missing approval handlers cannot grant it.
+
+## Build and install the native runtime
+
+Cowork shell commands and skill scripts run in an isolated guest, never on the host. FlexCrew ships the host adapters for all three desktop platforms; the guest images are built locally for now (signed release downloads are not published yet):
+
+| Host | Runtime | Requirements |
+| --- | --- | --- |
+| macOS (Apple Silicon, macOS 12+) | Apple Virtualization.framework | Xcode command-line tools and Docker to build |
+| Linux x64 / ARM64 | QEMU + KVM | QEMU with KVM, 9p and VirtIO serial; access to `/dev/kvm` |
+| Windows x64 / ARM64 | Dedicated WSL2 distribution | Working WSL2 |
+
+1. Build the package for your OS: macOS uses the three scripts in [native/hypermachine/README.md](../native/hypermachine/README.md); Linux and Windows use `python3 native/hypermachine/scripts/build-portable-runtime.py --platform <linux|win32> --arch <x64|arm64> --output <dir>` ([guide](../native/hypermachine/PORTABLE_RUNTIME.md)).
+2. In the desktop app open **Settings → Virtual machines**, create an **OS native** environment, choose **Install local build** and select the output folder, then **Start & verify**. From the CLI: `pnpm start vm --install-local <dir> --start`.
+3. Optionally run the real acceptance test: `node native/hypermachine/scripts/smoke-native.mjs`.
+
+See [VM_CONFIGURATION.md](../VM_CONFIGURATION.md) for providers (native, Docker, Lima).

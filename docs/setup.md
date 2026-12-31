@@ -6,8 +6,8 @@ This guide details how to configure, set up, and run `flexcrew` across both the 
 
 ## 1. Prerequisites
 
-- **Node.js**: `v20.x` or `v22.x` (LTS recommended)
-- **pnpm**: `v9.x` or higher (`npm install -g pnpm`)
+- **Node.js**: `v22.x` (the version CI uses)
+- **pnpm**: `v10.x` or higher (`npm install -g pnpm`)
 - **Git**: Installed and available in PATH
 - **Model Access**: Either an API key (Anthropic, OpenAI, Gemini, Groq) or a local LLM runner (Ollama, vLLM, LM Studio)
 
@@ -64,11 +64,7 @@ pnpm build
 
 FlexCrew loads its configuration from `.env` in the root of the project or your working directory (via `dotenv`).
 
-Copy the example configuration:
-
-```bash
-cp .env.example .env
-```
+The desktop app does not need this file: it asks for a provider on first launch and keeps keys in its own encrypted settings. For the CLI, create a `.env` file with the settings below. Git ignores it.
 
 ### Essential Settings
 
@@ -76,7 +72,7 @@ cp .env.example .env
 # ==============================================================================
 # Model Selection (Unified format: <provider>:<model-name>)
 # ==============================================================================
-FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-sonnet-5-6
 
 # Temperature (0.0 to 1.0, default 0.2)
 FLEXCREW_TEMPERATURE=0.2
@@ -109,7 +105,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ### B. Anthropic Claude
 
 ```env
-FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-sonnet-5-6
 ANTHROPIC_API_KEY=sk-ant-api03-...
 ```
 
@@ -202,3 +198,16 @@ pnpm start:desktop
   Inspect or reset permission policies in `~/.flexcrew/projects/<slug>/permissions.json` or use `/permissions` inside the agent.
 - **Model not recognized**:
   Ensure the prefix format is exact: `provider:model` (e.g. `anthropic:...`, `openai:...`, `ollama:...`, `google_genai:...`).
+
+### Repairing the desktop runtime
+
+`pnpm dev:desktop` verifies the Electron executable before compiling the app. If the runtime is missing or partially extracted, startup runs Electron's checksum-verified installer. It also checks SQLite under Electron and rebuilds an incompatible native binding. Failed native rebuilds preserve the previous binding. A normal launch does not repeat the download.
+
+To repair the runtime and native modules explicitly:
+
+```sh
+pnpm --filter @flexcrew/desktop rebuild:electron
+pnpm dev:desktop
+```
+
+The repair needs network access to GitHub and free disk space. `ELECTRON_SKIP_BINARY_DOWNLOAD` is respected for build-only installation; unset it before launching desktop. A failed download stops startup with a repair message rather than the generic `Electron uninstall` error.

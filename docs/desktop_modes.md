@@ -40,8 +40,8 @@ The desktop application shell integrates dedicated functional views:
 | View / Tab | Component | Description |
 |------------|-----------|-------------|
 | **Chat / Agent** | [`AgentChatPage`](../apps/desktop/src/renderer/src/pages/AgentChatPage.tsx) | Primary conversational interface with streaming markdown, diff blocks, tool activity, and subagent panels |
-| **Code Workspace** | [`BuildSidebar`](../apps/desktop/src/renderer/src/components/code/BuildSidebar.tsx) | Code file context explorer, project todos tracker, and workspace picker |
-| **Cowork Workspace** | [`RightSidebar`](../apps/desktop/src/renderer/src/components/cowork/RightSidebar.tsx) | Cowork deliverables tray, connected folders manager, and schedule shortcuts |
+| **Code Workspace** | [`WorkspaceDock`](../apps/desktop/src/renderer/src/components/dock/WorkspaceDock.tsx) | The panel beside the chat: files, plan, changes, terminal, tests and more, as tabs |
+| **Cowork Workspace** | [`WorkspaceDock`](../apps/desktop/src/renderer/src/components/dock/WorkspaceDock.tsx) | The same panel, with deliverables and schedules |
 | **Design Canvas** | [`DesignPage`](../apps/desktop/src/renderer/src/pages/DesignPage.tsx) | Interactive visual design canvas with layers panel, inspector, and Figma/XD/SVG export |
 | **Diagram Studio** | [`DiagramPage`](../apps/desktop/src/renderer/src/pages/DiagramPage.tsx) | Codebase-aware Mermaid diagram studio with multi-page workbooks, Monaco editor, sketch mode, history, and SVG/PNG/PDF/MMD exports |
 | **Cowork Projects** | [`ProjectsPage`](../apps/desktop/src/renderer/src/pages/ProjectsPage.tsx) | Dedicated dashboard to create, switch, and manage isolated Cowork project workspaces |

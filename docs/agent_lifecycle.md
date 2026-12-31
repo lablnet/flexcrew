@@ -96,7 +96,7 @@ The primary run-turn method resides in [invokeAgent()](../packages/core/src/agen
 ## 3. Checkpointing and Rewinding
 
 State management utilizes LangGraph checkpointers:
-* **Checkpointers:** Graph transitions are automatically saved via the [FileCheckpointSaver](../packages/core/src/services/fileCheckpointer.ts).
+* **Checkpointers:** Graph transitions are automatically saved via the [FileCheckpointSaver](../packages/core/src/services/session/fileCheckpointer.ts).
 * **Rewinding:** The user can list historical state checkpoints via [listCheckpoints()](../packages/core/src/agent/lifecycle/checkpoints.ts) and roll back the workspace files and prompt history to any checkpoint using [rewind()](../packages/core/src/agent/lifecycle/checkpoints.ts).
 
 ---

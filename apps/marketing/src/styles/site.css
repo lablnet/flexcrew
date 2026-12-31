@@ -49,6 +49,9 @@
 }
 
 @layer base {
+  /* The part of Preflight the site needs: without it a button with no background or border of its
+     own shows the browser's grey fill and raised border. Every other layer still wins over this. */
+  button { appearance: none; border: 0 solid; background-color: transparent; color: inherit; }
   html { scroll-behavior: smooth; scroll-padding-top: 96px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }

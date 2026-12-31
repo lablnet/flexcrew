@@ -75,7 +75,8 @@ function endLog(log: fs.WriteStream): Promise<void> {
 }
 
 /**
- * Start a command in the background. Throws when it cannot be started.
+ * Start a command in the background. The caller must have checked its execution tier, command
+ * policy and shell approval. Throws when it cannot be started.
  *
  * @param request The command, its folder and its chat
  */

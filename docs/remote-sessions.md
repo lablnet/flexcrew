@@ -101,6 +101,7 @@ in `apps/desktop/src/main/remote/`.
 - These work only with a project on this computer: `app_control`, `compare_to_design`,
   `place_reference_image`, the local code index, background commands (`start_background_task` and
   `run_in_background`), and a worktree for a specialist.
+  Background command requests in a remote chat are refused; they never launch on the local computer. Run the command normally on the remote machine instead.
 - A project's own custom specialists are not read from the machine. Your own (`~/.flexcrew/agents/`)
   work.
 - A chat on a machine cannot start a nested chat or a new chat by voice, and it cannot be forked from a

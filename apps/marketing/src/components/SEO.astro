@@ -17,7 +17,7 @@ const {
   noindex = false,
 } = Astro.props;
 
-const siteUrl = Astro.site ?? new URL('https://flexcrew.dev');
+const siteUrl = Astro.site ?? new URL('https://flexcrew.app');
 const canonical = canonicalUrl ? new URL(canonicalUrl, siteUrl).href : new URL(Astro.url.pathname, siteUrl).href;
 const socialImage = new URL(image, siteUrl).href;
 const fullTitle = title.includes('FlexCrew') ? title : `${title} — FlexCrew`;

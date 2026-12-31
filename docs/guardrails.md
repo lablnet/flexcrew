@@ -25,7 +25,7 @@ flowchart TD
 
 Per-role policies in `packages/core/src/agent/roles.ts`:
 
-- **Cowork** — no git, no code edits, no host `run_shell`
+- **Cowork** — no git, no code edits, no host `run_shell` or `start_background_task`
 - **Research** — web + read only
 - **Explore** and **Review** — read + search only
 - **Chat** — read-only tools and the web; no shell, edits or specialists
@@ -39,6 +39,7 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 ### 4. Command policy
 
 `packages/core/src/execution/commandPolicy.ts` blocks dangerous patterns (`rm -rf /`, `curl | sh`, etc.) and Cowork-specific commands (`git push`, `ssh`).
+The same policy applies to newly started background commands (`start_background_task` and `run_in_background`). These are host-only, unavailable to Cowork and never fall back to the local machine from a remote or sandboxed chat.
 
 ### 5. User approval
 
@@ -53,6 +54,7 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 - **Always asked, in every mode** (Plan blocks server changes outright): network access from the VM, connected-app actions, paths outside the workspace, launching an app, the background browser, and changes on a server. These are never remembered.
 - **Act mode also asks** before deleting files and controlling desktop apps.
 - `permissions.json` holds allow and deny patterns per project. A deny rule wins in every mode, and an allow rule cannot get past Plan mode.
+- Background commands use the same `shell` approval as foreground commands. Taking over an already approved running command does not ask again.
 
 The rules live in `packages/core/src/services/agent/approvalPolicy.ts`; an approval kind it does not know is treated as sensitive.
 

@@ -88,6 +88,7 @@ const COWORK_DISALLOWED = [
   'typecheck',
   'lint',
   'run_project_script',
+  'start_background_task',
 ];
 
 const DESIGN_ALLOWED = [

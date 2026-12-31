@@ -129,7 +129,7 @@ export const browser = {
       title: 'Your browsing stays yours',
       paragraphs: [
         'The extension does not collect analytics, show ads, or send data to FlexCrew or anyone else. What it reads from a page goes to the FlexCrew app on your computer, and only while the agent is doing a task you asked for. As with any FlexCrew task, the agent may include that content in requests to the AI model provider you chose; with a local model, it stays on your computer.',
-        'Read the full Chrome extension privacy policy at flexcrew.dev/chrome/privacy/.',
+        'Read the full Chrome extension privacy policy at flexcrew.app/chrome/privacy/.',
       ],
     },
   ],

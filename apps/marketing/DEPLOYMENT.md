@@ -33,7 +33,7 @@ by the Astro checker.
 If build watch paths are configured, include `apps/marketing/*`, `pnpm-lock.yaml`,
 `pnpm-workspace.yaml`, and the root `package.json`.
 
-Attach `flexcrew.dev` under the Pages project's **Custom domains**. If using another
+Attach `flexcrew.app` under the Pages project's **Custom domains**. If using another
 production hostname, update `site` in `astro.config.mjs` so canonicals and the sitemap
 point to it. Clear the build cache before the first deployment after this migration.
 

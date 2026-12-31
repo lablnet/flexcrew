@@ -8,6 +8,7 @@
  * time limit, because nothing there can hand a running command over.
  */
 import { resolveExecutionTier } from '../../execution/executionRouter.js';
+import { evaluateCommandPolicy } from '../../execution/commandPolicy.js';
 import { executeToolCommand, resolveToolAgentConfig } from '../../execution/toolContext.js';
 import { getScopedParentAgentContext } from '../../agent/parentContext.js';
 import { movedToBackgroundText, startedInBackgroundText } from '../../prompts/tools/shell/runShell.js';
@@ -25,7 +26,16 @@ function requestOf(command: string, workspace: Workspace): BackgroundCommandRequ
 
 /** Whether commands of this workspace run on the host, the only place a running command can be handed over. */
 export function runsOnHost(workspace: Workspace): boolean {
-  return resolveExecutionTier(resolveToolAgentConfig(workspace)) === 'host';
+  const config = resolveToolAgentConfig(workspace);
+  return !workspace.remote && config.agentMode !== 'cowork' && config.role !== 'cowork'
+    && resolveExecutionTier(config) === 'host';
+}
+
+/** Reject a new background command before it reaches the host launcher. */
+export function backgroundCommandRejection(command: string, workspace: Workspace, tool: 'run_in_background' | 'start_background_task'): string | null {
+  if (!runsOnHost(workspace)) return `[ERROR] ${tool} is for commands that run on this computer (host only). Run this command normally.`;
+  const policyError = evaluateCommandPolicy(command, resolveToolAgentConfig(workspace));
+  return policyError ? `[POLICY BLOCKED] ${policyError}` : null;
 }
 
 export interface LongCommandOutcome {
@@ -61,7 +71,8 @@ export async function runKeepingLongCommand(command: string, workspace: Workspac
  * @returns What to tell the model
  */
 export async function startInBackground(command: string, workspace: Workspace): Promise<string> {
-  if (!runsOnHost(workspace)) return '[ERROR] run_in_background is for commands that run on this computer. Run this command normally.';
+  const rejection = backgroundCommandRejection(command, workspace, 'run_in_background');
+  if (rejection) return rejection;
   try {
     return startedInBackgroundText((await startBackgroundCommand(requestOf(command, workspace))).id, hostWakesChats());
   } catch (error) {

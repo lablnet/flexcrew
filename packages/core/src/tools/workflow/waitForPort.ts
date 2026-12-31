@@ -12,7 +12,7 @@ export class WaitForPortTool extends CoreTool<typeof waitForPortSchema> {
   name = 'wait_for_port';
   description =
     'Poll a TCP host:port until it accepts connections or a timeout is reached. ' +
-    'Use after start_background_task to confirm a dev server is ready.';
+    'Use to confirm that a dev server is accepting connections.';
   schema = waitForPortSchema;
 
   async _call({

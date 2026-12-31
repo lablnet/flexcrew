@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://flexcrew.dev',
+  site: 'https://flexcrew.app',
   trailingSlash: 'always',
   vite: { plugins: [tailwindcss()] },
   integrations: [

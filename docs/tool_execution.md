@@ -37,7 +37,7 @@ Per-role allowlists: [roles.ts](../packages/core/src/agent/roles.ts). See [guard
 
 ## Shell Execution Routing
 
-**All shell-capable tools** route through a single pipeline in `packages/core/src/execution/`:
+Foreground shell commands route through a single pipeline in `packages/core/src/execution/`:
 
 ```mermaid
 flowchart TD
@@ -54,6 +54,7 @@ flowchart TD
 | Tool | Used by | Tier (default) | Approval |
 |------|---------|----------------|----------|
 | `run_shell` | Build, test-runner (blocked for the Cowork primary agent) | **host** | Yes |
+| `start_background_task` | Build (not Cowork) | **host only** | Yes |
 | `sandboxed_run` | Build, Cowork, test-runner | **vm** (docker when the agent's tier is `docker`) | No |
 | `run_tests`, `lint`, `typecheck`, `run_project_script` | Build, test-runner (blocked in Cowork) | **host** | Yes |
 | `dependency_audit` | Build, Cowork | **host** (Build) / **vm** (Cowork) | Yes |
@@ -71,6 +72,10 @@ Entry points:
 | Chat on another machine | `ssh` (always, whatever else is set) |
 
 Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md) and [guardrails.md](guardrails.md).
+
+### Background shell commands
+
+`start_background_task` and the `run_in_background` option on `run_shell`, `run_tests` and `run_project_script` share host-only and command-policy checks in `tools/workflow/longCommand.ts`. Cowork, SSH/WSL, VM and Docker chats cannot start local background commands. The standalone tool requests `shell` approval after its policy check; the other tools use their existing approval before starting the command. Plan mode and saved deny rules still block execution, while Auto and Act mode use the normal approval rules. A foreground host command that is already running when its time limit expires can be handed over without another approval or start.
 
 ### Background browser (`web_browser`)
 

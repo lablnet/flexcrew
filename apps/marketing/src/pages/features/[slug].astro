@@ -5,6 +5,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import ImageSlot from '../../components/ImageSlot.astro';
 import { features } from '../../../content/features.mjs';
+import { featureStatuses } from '../../../content/status.mjs';
 
 export function getStaticPaths() {
   return features.map((feature) => ({
@@ -34,8 +35,8 @@ const related = feature.related
       <a class="feature-back" href="/features/">← All features</a>
       <div class="feature-detail-meta">
         <span class="eyebrow">{feature.category}</span>
-        <span class={`feature-status ${feature.status === 'planned' ? 'feature-status--planned' : ''}`}>
-          {feature.status === 'planned' ? 'Planned direction' : 'Implemented in the project'}
+        <span class={`feature-status ${featureStatuses[feature.status].badge}`}>
+          {featureStatuses[feature.status].detail}
         </span>
       </div>
       <h1>{feature.title}<span class="orange">.</span></h1>
@@ -74,10 +75,16 @@ const related = feature.related
       <article class="feature-article">
         <section id="overview" class="feature-copy">
           <span class="eyebrow">{feature.eyebrow || 'A CLOSER LOOK'}</span>
-          <h2>{feature.status === 'planned' ? 'An idea taking shape.' : 'A workflow, explained.'}</h2>
+          <h2>{feature.status === 'planned' ? 'An idea taking shape.' : feature.status === 'building' ? 'Taking shape now.' : 'A workflow, explained.'}</h2>
           {feature.intro.map((paragraph: string) => (
             <p>{paragraph}</p>
           ))}
+          {feature.status === 'building' && (
+            <div class="feature-callout">
+              <strong>In progress</strong>
+              <p>We are building this now. You can run what exists from source, but it is not released yet.</p>
+            </div>
+          )}
           {feature.status === 'planned' && (
             <div class="feature-callout">
               <strong>On the roadmap</strong>
@@ -173,8 +180,8 @@ const related = feature.related
           >
             <div class="feature-card-top">
               <span>{String(index + 1).padStart(2, '0')} / {rel.category}</span>
-              <span class={`feature-status ${rel.status === 'planned' ? 'feature-status--planned' : ''}`}>
-                {rel.status === 'planned' ? 'Planned' : 'In the project'}
+              <span class={`feature-status ${featureStatuses[rel.status].badge}`}>
+                {featureStatuses[rel.status].label}
               </span>
             </div>
             <h3>{rel.title}</h3>

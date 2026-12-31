@@ -7,6 +7,7 @@ import { FeatureDirectory } from '../../components/FeatureDirectory.js';
 import { features } from '../../../content/features.mjs';
 
 const current = features.filter((f) => f.status === 'current');
+const building = features.filter((f) => f.status === 'building');
 const planned = features.filter((f) => f.status === 'planned');
 const featured = features[0];
 ---
@@ -26,6 +27,7 @@ const featured = features[0];
         <p>Explore what’s in the project, see how each workflow fits together, and take a closer look at what’s coming next.</p>
         <div class="feature-counts">
           <span><strong>{current.length}</strong> implemented areas</span>
+          <span><strong>{building.length}</strong> in progress</span>
           <span><strong>{planned.length}</strong> roadmap directions</span>
         </div>
       </div>

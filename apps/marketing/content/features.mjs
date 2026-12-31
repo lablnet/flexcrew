@@ -7,6 +7,8 @@ import {desktopCrew} from './crew.mjs';
 import {browser} from './browser.mjs';
 import {codeWorkspace} from './codeWorkspace.mjs';
 import {codeIndex} from './codeIndex.mjs';
+import {cli} from './cli.mjs';
+import {webWorkspace} from './web.mjs';
 import {parallelChats} from './parallel.mjs';
 import {reviewAndShip} from './review.mjs';
 import {specialists} from './specialists.mjs';
@@ -83,11 +85,7 @@ export const features = [datahub, finance, diagrams, voice, desktopCrew, browser
     {id:'plugins',title:'Keep extensions close to their instructions',paragraphs:['Plugins and skills can add reusable workflows and supporting tools. Project-local extension files allow a project to carry its own setup, and plugin reload support lets the agent refresh configured extensions during work. Review what an extension exposes before enabling it for a sensitive project.'],image:{id:'connected-tools',title:'The tools connected to a project',description:'Add an MCP or plugin configuration view using demo service names and redacted credentials.'}},
     {id:'boundaries',title:'An integration does not erase mode boundaries',paragraphs:['Tool access is governed by the selected agent mode and its allowed capabilities. DataHub intentionally excludes general injected plugin/MCP tools from its focused extraction role. First-party product connectors are a separate roadmap item; compatible MCP support should not be confused with a promise that every service already has a native built-in connector.']},
   ],['Configure a compatible server or project extension.','Supply its required access through the appropriate configuration.','Inspect the tools made available in the selected mode.','Call the tool and verify the service’s returned result.']),
-  feature('terminal','Terminal & headless','Ways to work','Use the interface that fits the moment.','Work in the full-screen terminal UI, continue in the desktop, or run focused prompts from a command or script.',[
-    {id:'interactive',title:'A terminal workspace for interactive tasks',paragraphs:['The CLI includes a full-screen terminal interface with scrollable history, multiline input, approval prompts, plan review, and clarifying questions. Its status information keeps the model, project, branch, and context usage visible while you work. This supports a coding workflow without requiring the desktop interface.']},
-    {id:'scripts',title:'Use focused prompts in scripts and pipelines',paragraphs:['Print mode executes a one-shot prompt and exits. Structured JSON output is available for scripts, and stdin can be piped into a request. Headless mode offers an interactive REPL without the full-screen terminal UI. Choose the interface based on whether the task is a conversation, a single command, or part of another workflow.'],example:'cat notes.txt | flexcrew -p "Summarize the action items" --output-format json',image:{id:'terminal',title:'The same engine, from a terminal',description:'Add the full-screen CLI and a harmless example of a structured one-shot response.'}},
-    {id:'context',title:'Carry project context into the invocation',paragraphs:['CLI options support choosing a model, naming a session, continuing recent work, and resuming a selected conversation. Permissions and project context still matter in a scripted workflow. Automatic approval options should be deliberate choices for the environment you are running in, rather than assumptions copied into every command.']},
-  ],['Choose interactive, print, or headless mode.','Set the project, model, and session options you need.','Provide a focused prompt or pipe in source text.','Inspect output and exit behavior before integrating it into a larger script.']),
+  cli,
   specialists,
   feature('virtual-machines','Isolated execution','Control & continuity','Give execution an environment with a clear boundary.','Use configured isolated workspaces for tasks that should run separately from the host project environment.',[
     {id:'environment',title:'Separate the workspace from the host',paragraphs:['The desktop includes an isolated execution path for Cowork and supported shell tasks. This gives project work a defined environment rather than assuming that every command should execute directly on the host. The workspace, mounted files, and available tools define what the task can work with.']},
@@ -101,11 +99,13 @@ export const features = [datahub, finance, diagrams, voice, desktopCrew, browser
   ],['Enable Desktop Computer Use and grant OS permissions in Settings.','Approve the target application when prompted.','Follow progress in the floating HUD or intervene anytime by moving the mouse.','Use the global shortcut or HUD Stop button to end control immediately.']),
 ];
 
+/** Being built now: some of it already runs from source, none of it is released. */
+features.push(webWorkspace);
+
 /** Roadmap entries have their own detail pages without claiming an implementation or release date. */
 const planned = [
   ['documents','Native documents & presentations','Coding & creation','Deliverables that are ready for the next conversation.','Planned native document, presentation, and richer report workflows for work that needs a polished final artifact.',['Word documents','PowerPoint presentations','Styled PDF and richer workbook output'],'The roadmap includes DOCX, PPTX, PDF, richer spreadsheets, and eventually reusable document templates. This is separate from the dataset exports already available in DataHub. Native authoring and rendering should make it possible to inspect the actual deliverable, but format coverage and templates will be defined as implementation develops.'],
   ['connectors','First-party connectors','Automation & extensions','Bring more of your work into the same workspace.','Planned built-in connections for repositories, documents, email, calendars, and other business services.',['Repositories and documents','Email and calendars','Service-specific context and actions'],'These connections would give selected workflows direct access to resources and actions in the services you authorize. Providers, authentication methods, permission scopes, and read/write behavior will be defined per connector. Existing compatible MCP support is available today; it is a separate capability from these planned native integrations.'],
-  ['web-workspace','Hosted web workspace','Ways to work','A place for your crew in the browser.','A planned hosted workspace bringing conversations, projects, specialist workflows, and connected tools to a web interface.',['Browser-based conversations','Connected projects and workflows','Shared service infrastructure'],'The direction includes browser access to Code, Chat, Cowork, Design, and specialist experiences. Hosting, accounts, storage, collaboration, execution environments, and availability will be defined as the work develops. The current desktop and terminal project should not be confused with an already available hosted service.'],
 ];
 for (const [slug,title,category,headline,summary,highlights,description] of planned) {
   features.push(feature(slug,title,category,headline,summary,[

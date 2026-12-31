@@ -29,7 +29,7 @@ The home page hero and cards use real captures from the desktop app in `public/a
 ## Release state
 
 The source is public and installers are not, so the homepage (`src/pages/index.astro`) links to GitHub and shows how to build from source. There is no signup form or announced installer date.
-The homepage links to the feature directory and highlights the implemented DataHub, Finance, and Diagram Studio workspaces, voice (dictation, calls and Read aloud) and the Desktop Crew companion. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports, Diagram Studio exports, and isolated execution are documented as current project capabilities.
+The homepage links to the feature directory and highlights the implemented DataHub, Finance, and Diagram Studio workspaces, voice (dictation, calls and Read aloud) and the Desktop Crew companion. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, first-party connectors, while the web workspace is marked in progress. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports, Diagram Studio exports, and isolated execution are documented as current project capabilities.
 
 ## Deployment
 
@@ -42,6 +42,8 @@ The site now includes `/features/` and a directly loadable page for every listed
 All cards and detail pages remain readable and navigable without JavaScript. Current project
 capabilities and planned directions are labeled separately.
 
+- A feature's `status` is `current`, `building` (in progress) or `planned`; the labels live in `content/status.mjs`.
+- Edit the terminal CLI guide in `content/cli.mjs` (check options against `apps/cli/src/main.ts`) and the web workspace in `content/web.mjs` (source of truth: `docs/web-app.md`).
 - Edit the feature catalog and general feature copy in `content/features.mjs`.
 - Edit the extensive DataHub walkthrough in `content/datahub.mjs`.
 - Edit the Diagram Studio guide in `content/diagrams.mjs` and the Finance Workspace guide in `content/finance.mjs`.

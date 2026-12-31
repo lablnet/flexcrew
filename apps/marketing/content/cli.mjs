@@ -50,9 +50,9 @@ export const cli = {
       title: 'One prompt, one answer, for scripts and CI',
       paragraphs: [
         'With -p the CLI answers one prompt, prints the result and exits. Add --output-format json to get the answer, the model and the session name as JSON, and --attach to hand it files. A failed run exits with an error code, so your script can stop there.',
-        'You can also pipe the whole prompt in, or use --headless for a plain conversation without the full-screen view.',
+        'Pipe text in and it is added to your prompt, so a log, a diff or a file can go straight to the agent. Or use --headless for a plain conversation without the full-screen view.',
       ],
-      example: 'flexcrew -p "Summarize the action items" --output-format json --attach notes.txt',
+      example: 'cat notes.txt | flexcrew -p "Summarize the action items" --output-format json',
       image: {
         id: 'terminal',
         title: 'The same agent, from a script',

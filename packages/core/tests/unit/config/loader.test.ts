@@ -96,6 +96,17 @@ describe('ConfigManager.loadFromEnv', () => {
     expect(config.sessionName).toBe('from-dotenv');
   });
 
+  it('prints nothing while loading .env, because scripts read stdout', () => {
+    fs.writeFileSync(path.join(tmpDir, '.env'), 'FLEXCREW_SESSION_NAME=quiet\n', { encoding: 'utf-8' });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      ConfigManager.loadFromEnv(tmpDir);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('walks up parent directories to find .env (desktop / monorepo layout)', () => {
     const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-parent-'));
     const childDir = path.join(parentDir, 'packages', 'desktop');

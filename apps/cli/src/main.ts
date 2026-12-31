@@ -15,7 +15,8 @@ import {
 import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';
 import { runPrint, OutputFormat } from './print.js';
-import { readStdinPayload } from './stdin.js';
+import { combinePrompt, readPipedText, stdinMayStayOpen } from './stdin.js';
+import { withoutLeadingSeparator } from './argv.js';
 import { resolveAttachPaths } from './attach.js';
 import { registerMcpCommands } from './mcp.js';
 import { registerConnectorCommands } from './connectors.js';
@@ -133,15 +134,18 @@ async function runAgent(options: CliOptions, queryArgs: string[]): Promise<void>
     : options.attach
       ? [options.attach]
       : [];
-  let attachPaths = resolveAttachPaths(explicitAttach, projectRoot);
+  const attachPaths = resolveAttachPaths(explicitAttach, projectRoot);
 
   let query = queryArgs.length > 0 ? queryArgs.join(' ') : '';
-  if (!query) {
-    const stdin = await readStdinPayload(projectRoot);
-    if (stdin.attachPaths.length > 0) {
-      attachPaths = [...attachPaths, ...stdin.attachPaths];
-    } else if (stdin.query) {
-      query = stdin.query;
+  const usesTui = !config.headless && process.stdout.isTTY;
+  // The full-screen app takes no prompt from the command line and needs the terminal's input for itself.
+  if (!query || !usesTui) {
+    try {
+      const piped = await readPipedText({ hasPrompt: query !== '', mayStayOpen: stdinMayStayOpen() });
+      query = combinePrompt(query, piped);
+    } catch (e: unknown) {
+      console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
     }
   }
 
@@ -159,7 +163,7 @@ async function runAgent(options: CliOptions, queryArgs: string[]): Promise<void>
     return;
   }
 
-  if (config.headless || !process.stdout.isTTY) {
+  if (!usesTui) {
     await runHeadless(config, query || undefined, attachPaths);
     return;
   }
@@ -304,5 +308,5 @@ export function main(): void {
 
   registerDataHubCommand(program);
 
-  program.parse(process.argv);
+  program.parse(withoutLeadingSeparator(process.argv));
 }

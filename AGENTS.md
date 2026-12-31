@@ -106,7 +106,7 @@ apps/
 - Global store: `~/.flexcrew/` (override with `FLEXCREW_HOME`). Per-project runtime data: `~/.flexcrew/projects/<project-slug>/` (sessions, langgraph, checkpoints, permissions, global mcp.json, tasks, exports).
 - Project-local: `<project>/.flexcrew/skills/`, `plugins/`, `hooks/`, `mcp.json` (skills in system prompt; local MCP merged with global, local wins on conflicts). `/reload-plugins` hot-reloads without restart.
 - Slash commands include `/compact`, `/resume`, `/init`, `/rewind`, `/permissions`.
-- CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`.
+- CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`. With `-p`, stdout carries only the answer: notices go to stderr. Piped text is added below the prompt (`apps/cli/src/stdin.ts`); a shell pipe is read to its end, a socket nobody writes to is given up on after 3 s so a program that starts the CLI never hangs it. Tests: `pnpm --filter flexcrew test`.
 
 ## Build and Execution
 - Install dependencies: `pnpm install` (from repo root)

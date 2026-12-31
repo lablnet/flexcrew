@@ -48,13 +48,14 @@ function loadEnvFiles(startDirs: string[]): string | null {
     const envPath = findNearestEnvFile(start);
     if (!envPath || loaded.has(envPath)) continue;
 
-    dotenv.config({ path: envPath, override: true });
+    // Quiet: dotenv's own line goes to stdout, where scripts expect only the answer.
+    dotenv.config({ path: envPath, override: true, quiet: true });
     loaded.add(envPath);
     if (!primary) primary = envPath;
   }
 
   if (loaded.size === 0) {
-    dotenv.config();
+    dotenv.config({ quiet: true });
   }
 
   return primary;

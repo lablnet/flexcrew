@@ -117,7 +117,7 @@ See the **[Skills getting-started guide](docs/skills.md)** for examples, custom 
 ### Scripting & headless
 - `-p` / `--print` — one-shot query, print response, exit
 - `--output-format json` — structured output for scripts
-- Pipe stdin: `cat file | flexcrew -p "summarize this"`
+- Pipe stdin: `cat file | flexcrew -p "summarize this"` sends the prompt with the piped text below it; without a prompt the piped text is the question (up to 5 MB)
 - `--headless` — interactive REPL without TUI
 - `--yes` — auto-approve all actions
 

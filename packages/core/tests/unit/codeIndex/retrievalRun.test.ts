@@ -10,6 +10,13 @@ import { cleanupKits, kit, realParser } from './kit.js';
 afterEach(cleanupKits);
 
 describe('retrieval benchmark', () => {
+  it('scores both searchers within the same ten-result budget', async () => {
+    const target = { name: 'loadSession', path: 'session.ts' };
+    const paths = Array.from({ length: 10 }, (_, i) => `other${i}.ts`);
+    const report = await measureSearcher([target], [], async () => [...paths, target.path], 0);
+    expect(report.variants.exact!.stats).toMatchObject({ top10: 0, mrr: 0 });
+  });
+
   it('scores the index and the regex search against the files a generated project declares', async () => {
     const k = kit({ parse: realParser() });
     const project = generateProject(60).filter(file => file.language === 'typescript');
@@ -50,6 +57,26 @@ describe('retrieval benchmark', () => {
     // A regression on those same queries still fails even if the full sample looks strong.
     expect(retrievalFailures({ ...matched, pairedIndex: strong }).join('\n')).toMatch(/inside: the index/);
     expect(retrievalFailures({ ...matched, index: weak }).join('\n')).toMatch(/words recall@10/);
+
+    // Twenty substring queries are too few to distinguish a small rank shift from sample noise.
+    // Retain the strict whole-name gate and reject a material loss even on the partial sample.
+    const repeat = (count: number, rank: number) => Array<number>(count).fill(rank);
+    const regexInside = row([...repeat(15, 1), ...repeat(3, 2), 3, 0]);
+    const indexInside = row([...repeat(14, 1), ...repeat(4, 2), 10, 10]);
+    const partial = {
+      ...matched,
+      baselineTargets: 20,
+      pairedIndex: { ...paired, variants: { ...paired.variants, inside: indexInside } },
+      baseline: { ...easier, variants: { ...easier.variants, inside: regexInside } },
+    };
+    expect(retrievalFailures(partial)).toEqual([]);
+    const worse = row([...repeat(12, 1), ...repeat(8, 3)]);
+    expect(retrievalFailures({ ...partial, pairedIndex: { ...partial.pairedIndex, variants: { ...partial.pairedIndex.variants, inside: worse } } }).join('\n')).toMatch(/inside: the index/);
+    expect(retrievalFailures({ ...partial, pairedIndex: { ...partial.pairedIndex, variants: { ...partial.pairedIndex.variants, exact: indexInside } }, baseline: { ...partial.baseline, variants: { ...partial.baseline.variants, exact: regexInside } } }).join('\n')).toMatch(/exact: the index/);
+    // The same gap over a larger paired sample must still fail the original 0.02 margin.
+    const largeRegex = row([...repeat(75, 1), ...repeat(15, 2), ...repeat(5, 3), ...repeat(5, 0)]);
+    const largeIndex = row([...repeat(70, 1), ...repeat(20, 2), ...repeat(10, 10)]);
+    expect(retrievalFailures({ ...partial, baselineTargets: 100, pairedIndex: { ...partial.pairedIndex, variants: { ...partial.pairedIndex.variants, inside: largeIndex } }, baseline: { ...partial.baseline, variants: { ...partial.baseline.variants, inside: largeRegex } } }).join('\n')).toMatch(/inside: the index/);
   });
 });
 

@@ -34,7 +34,13 @@ export function retrievalFailures(comparison: RetrievalComparison): string[] {
   need(index.ambiguousRecall >= 0.8, `an ambiguous name finds ${(index.ambiguousRecall * 100).toFixed(0)}% of its declarations in the first ten results`);
   for (const variant of QUERY_VARIANTS) {
     if (variant === 'typo' || !pairedIndex.variants[variant] || !baseline.variants[variant]) continue;
-    need(mrr(pairedIndex, variant) >= mrr(baseline, variant) - 0.02, `${variant}: the index (MRR ${mrr(pairedIndex, variant).toFixed(2)}) is worse than the regex search (${mrr(baseline, variant).toFixed(2)})`);
+    // Partial names can legitimately match several declarations. With only 20 paired queries,
+    // one query can move MRR by 0.05. Allow that resolution (capped at 0.05 for smaller samples),
+    // while retaining the existing 0.02 margin for whole names and larger paired samples.
+    const tolerance = variant === 'prefix' || variant === 'inside'
+      ? Math.max(0.02, Math.min(0.05, 1 / pairedIndex.variants[variant].stats.asked))
+      : 0.02;
+    need(mrr(pairedIndex, variant) >= mrr(baseline, variant) - tolerance, `${variant}: the index (MRR ${mrr(pairedIndex, variant).toFixed(2)}) is worse than the regex search (${mrr(baseline, variant).toFixed(2)}), beyond the ${tolerance.toFixed(3)} margin`);
   }
   need(mrr(pairedIndex, 'other style') - mrr(baseline, 'other style') >= 0.2, 'another naming style is not clearly better than the regex search');
   return failures;
@@ -54,7 +60,7 @@ export function retrievalMarkdown(comparison: RetrievalComparison): string {
   return [
     `## Finding a symbol: index vs regex search (${comparison.repository})`, '',
     `${comparison.targets} declarations asked for in each way with the index, ${comparison.baselineTargets} with the regex search (it reads the whole project on every query). The answer for each is the file it is declared in, taken by parsing the sources directly, not from the index.`, '',
-    'Each cell: recall@1 / recall@10 / MRR / median ms per query. Ranking comparisons use the paired index and regex results on the same targets; coverage gates use the full index sample.', '',
+    'Each cell: recall@1 / recall@10 / MRR@10 / median ms per query. Ranking comparisons use the paired index and regex results on the same targets, limited to ten results on both sides; coverage gates use the full index sample. The paired MRR margin is 0.02, or up to 0.05 for partial names on small samples.', '',
     '| Way of asking | Asked (index) | Index | Asked (paired) | Index (paired) | Regex search (paired) |', '|---|---:|---|---:|---|---|',
     ...QUERY_VARIANTS.map(row).filter((line): line is string => !!line), '',
     `Names that exist nowhere returned a result: index ${pct(comparison.index.falsePositives)}, paired index ${pct(comparison.pairedIndex.falsePositives)}, paired regex search ${pct(comparison.baseline.falsePositives)}.`,

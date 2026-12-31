@@ -2,6 +2,8 @@ import { performance } from 'node:perf_hooks';
 import { rankOf, rankStats, summarizeLatency, type LatencySummary, type RankStats } from './metrics.js';
 import { absentNames, askedVariants, QUERY_VARIANTS, type QueryVariant } from './queryVariants.js';
 
+const RESULT_LIMIT = 10;
+
 /** A declaration someone could be looking for. The answer is where it is, and it comes from outside the index. */
 export interface RetrievalTarget { name: string; path: string }
 
@@ -39,7 +41,8 @@ export async function measureSearcher(
       const elapsed = performance.now() - started;
       allTimes.push(elapsed);
       (times.get(variant) ?? times.set(variant, []).get(variant)!).push(elapsed);
-      (ranks.get(variant) ?? ranks.set(variant, []).get(variant)!).push(rankOf(paths, path => path === target.path));
+      // MRR must use the same result budget even if a searcher returns more candidates.
+      (ranks.get(variant) ?? ranks.set(variant, []).get(variant)!).push(rankOf(paths.slice(0, RESULT_LIMIT), path => path === target.path));
     }
   }
   const variants: SearcherReport['variants'] = {};
@@ -57,7 +60,7 @@ export async function measureSearcher(
   }
   let recallSum = 0;
   for (const item of ambiguous) {
-    const top = new Set((await search(item.name)).slice(0, 10));
+    const top = new Set((await search(item.name)).slice(0, RESULT_LIMIT));
     recallSum += item.paths.filter(path => top.has(path)).length / item.paths.length;
   }
   return { variants, latency: summarizeLatency(allTimes), absentLatency: summarizeLatency(absentTimes), falsePositives: absent.length ? falsePositives / absent.length : 0, ambiguousRecall: ambiguous.length ? recallSum / ambiguous.length : 1 };

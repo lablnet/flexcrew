@@ -1,9 +1,11 @@
 ---
+import { repoUrl } from '../../content/project.mjs';
+
 /** Shared footer: brand line, every top-level page and the honest release note. */
 const cols = [
   { title: 'Product', links: [['/features/', 'All features'], ['/compare/', 'Compare'], ['/features/code-index/', 'Code index'], ['/features/parallel-chats/', 'Parallel chats']] },
   { title: 'Workspaces', links: [['/features/code/', 'Code'], ['/features/cowork/', 'Cowork'], ['/features/design/', 'Design'], ['/features/datahub/', 'DataHub']] },
-  { title: 'More', links: [['/features/browser/', 'Chrome bridge'], ['/features/voice/', 'Voice'], ['/chrome/privacy/', 'Privacy']] },
+  { title: 'More', links: [[repoUrl, 'GitHub'], ['/features/browser/', 'Chrome bridge'], ['/features/voice/', 'Voice'], ['/chrome/privacy/', 'Privacy']] },
 ];
 ---
 
@@ -15,7 +17,7 @@ const cols = [
         <span>FlexCrew<span class="text-brand">.</span></span>
       </a>
       <p class="mt-4 font-display text-lg font-semibold tracking-tight text-ink">Your models. Your tools. Your crew.</p>
-      <p class="mt-3 max-w-sm text-[13px] leading-relaxed text-muted">The public release is coming soon. What these pages describe is built and working in the project today, and anything still planned is labeled as planned.</p>
+      <p class="mt-3 max-w-sm text-[13px] leading-relaxed text-muted">FlexCrew is open source. Ready-made installers are not out yet, so for now you build it from source. Anything still planned is labeled as planned.</p>
     </div>
     {cols.map((c) => (
       <div>
@@ -29,6 +31,6 @@ const cols = [
     ))}
   </div>
   <div class="border-t border-line">
-    <p class="mx-auto w-[min(1200px,calc(100%-40px))] py-5 text-xs text-muted md:w-[min(1200px,calc(100%-64px))]">© {new Date().getFullYear()} FlexCrew. All rights reserved.</p>
+    <p class="mx-auto w-[min(1200px,calc(100%-40px))] py-5 text-xs text-muted md:w-[min(1200px,calc(100%-64px))]">© {new Date().getFullYear()} FlexCrew. Open source under the MIT license.</p>
   </div>
 </footer>

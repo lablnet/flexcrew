@@ -3,9 +3,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import Verdict from '../../components/Verdict.astro';
+import GitHubIcon from '../../components/GitHubIcon.astro';
 import { categories, tools, sources, checkedOn } from '../../../content/compare.mjs';
+import { repoUrl } from '../../../content/project.mjs';
 
-type Verdicts = 'yes' | 'partial' | 'no' | 'unclear' | 'soon' | 'text';
+type Verdicts = 'yes' | 'partial' | 'no' | 'unclear' | 'text';
 interface Cell { v: Verdicts; n?: string }
 
 const eyebrow = 'text-[11px] font-semibold uppercase tracking-[0.18em] text-moss';
@@ -14,13 +16,13 @@ const serif = 'font-serif font-normal italic tracking-[-0.04em]';
 const h2 = 'm-0 mt-4 font-display text-[clamp(30px,4.2vw,50px)] font-semibold leading-[1.06] tracking-[-0.045em]';
 
 /** Number used for "who is ahead": unclear and text rows never count for either side. */
-const score = (v: Verdicts): number | null => (v === 'yes' ? 1 : v === 'partial' ? 0.5 : v === 'no' || v === 'soon' ? 0 : null);
+const score = (v: Verdicts): number | null => (v === 'yes' ? 1 : v === 'partial' ? 0.5 : v === 'no' ? 0 : null);
 
 const rows = categories.flatMap((c) => c.rows.map((r) => ({ ...r, category: c.id })));
 const scored = rows.filter((r) => (r.cells as Record<string, Cell>).flexcrew.v !== 'text');
 
 const summary = tools.map((t) => {
-  const counts = { yes: 0, partial: 0, no: 0, unclear: 0, soon: 0 };
+  const counts = { yes: 0, partial: 0, no: 0, unclear: 0 };
   for (const r of scored) counts[(r.cells as Record<string, Cell>)[t.id].v as keyof typeof counts]++;
   return { ...t, counts };
 });
@@ -68,7 +70,6 @@ const rivals = tools.filter((t) => !t.us);
           <span class="inline-flex items-center gap-2"><Verdict v="partial" size="sm" />Partly</span>
           <span class="inline-flex items-center gap-2"><Verdict v="no" size="sm" />No</span>
           <span class="inline-flex items-center gap-2"><Verdict v="unclear" size="sm" />Not clearly documented</span>
-          <span class="inline-flex items-center gap-2"><Verdict v="soon" />Planned</span>
         </div>
       </div>
     </section>
@@ -200,10 +201,11 @@ const rivals = tools.filter((t) => !t.us);
         <div>
           <p class={`m-0 ${eyebrow}`}>Is it for you?</p>
           <h2 class={h2}>Choose FlexCrew <span class={`${serif} text-brand`}>if you want…</span></h2>
-          <p class="mt-5 max-w-md text-sm leading-relaxed text-muted">FlexCrew is an agent workspace, not a code editor, and it does not host agents for you. Rows marked “FlexCrew trails here” in the table show exactly where.</p>
+          <p class="mt-5 max-w-md text-sm leading-relaxed text-muted">FlexCrew is an agent workspace, not a code editor. It does not host agents for you and has no models of its own. Rows marked “FlexCrew trails here” in the table show exactly where.</p>
         </div>
         <ul class="m-0 grid list-none gap-3 p-0">
           {[
+            ['Code you can read and change', 'FlexCrew is open source. Build it yourself, see what it does with your files, and adapt it.'],
             ['Any model, any time', 'Cloud, local or a vendor CLI you already pay for, switched per chat with no vendor account.'],
             ['Several tasks at once, safely', 'Parallel chats in their own worktrees, and a model race when you are not sure which model fits.'],
             ['Control you can feel', 'Five permission modes with a safety-checked Auto, spending limits that pause a chat, and rewind.'],
@@ -251,7 +253,10 @@ const rivals = tools.filter((t) => !t.us);
           <h2 class="m-0 font-display text-3xl font-semibold leading-tight tracking-[-0.045em]">See what each piece actually does.</h2>
           <p class="m-0 mt-3 text-[15px] leading-relaxed text-muted">Every capability above has a guide with screenshots and the details of how it works.</p>
         </div>
-        <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper transition hover:-translate-y-0.5">Explore the features <span aria-hidden="true">→</span></a>
+        <div class="flex flex-wrap gap-3">
+          <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper transition hover:-translate-y-0.5">Explore the features <span aria-hidden="true">→</span></a>
+          <a href={repoUrl} class="inline-flex items-center gap-3 rounded-full border border-ink/15 px-6 py-3.5 text-sm font-semibold text-ink transition hover:-translate-y-0.5 hover:border-brand/60"><GitHubIcon />View on GitHub</a>
+        </div>
       </div>
     </section>
   </main>

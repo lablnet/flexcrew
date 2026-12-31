@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {access,readFile,readdir} from 'node:fs/promises';
+import {access,readFile} from 'node:fs/promises';
 import {features} from '../content/features.mjs';
 import {categories,tools,sources} from '../content/compare.mjs';
+import {repoUrl,buildSteps} from '../content/project.mjs';
 
 const read=path=>readFile(new URL(`../${path}`,import.meta.url),'utf8');
 const exists=path=>access(new URL(`../${path}`,import.meta.url));
@@ -59,7 +60,7 @@ test('the homepage links to skills and the repository has a discoverable user gu
 });
 
 test('the comparison data is complete: every row answers for every tool, with a valid verdict',()=>{
-  const verdicts=['yes','partial','no','unclear','soon','text'];
+  const verdicts=['yes','partial','no','unclear','text'];
   const ids=tools.map(tool=>tool.id);
   assert.equal(ids[0],'flexcrew');
   const rowIds=new Set();
@@ -72,12 +73,26 @@ test('the comparison data is complete: every row answers for every tool, with a 
   assert(sources.length&&sources.every(source=>/^https:\/\//.test(source.href)));
 });
 
-test('FlexCrew is closed source, so no page or guide claims otherwise',async()=>{
-  const claim=/open[- ]source|MIT licen[sc]ed|open repository|github\.com\/lablnet\/(flexcrew|agentbuild)(?!\/issues)/i;
-  const files=['src/pages/index.astro','src/pages/compare/index.astro','src/components/SiteHeader.astro','src/components/SiteFooter.astro','content/compare.mjs'];
-  for(const name of await readdir(new URL('../content/',import.meta.url))) files.push(`content/${name}`);
-  for(const file of new Set(files)) {
-    const text=(await read(file)).replace(/closed source, so there is no open-source row\./,'');
-    assert.doesNotMatch(text,claim,file);
+test('the site links to the public repository and does not promise a download',async()=>{
+  for(const file of ['src/pages/index.astro','src/pages/compare/index.astro','src/components/SiteHeader.astro','src/components/SiteFooter.astro']) {
+    assert.match(await read(file),/href=\{repoUrl\}|\[repoUrl,/,file);
+  }
+  const home=await read('src/pages/index.astro');
+  assert.match(home,/[Rr]eady-made installers are not out yet/);
+  assert.doesNotMatch(home,/\/releases|\.dmg|\.exe|\.AppImage/);
+  // The site names the license, so the repository must really carry it.
+  assert.match(home,/MIT license/);
+  assert.match(await readFile(new URL('../../../LICENSE',import.meta.url),'utf8'),/^MIT License/);
+  assert.equal(buildSteps[0],`git clone ${repoUrl}.git`);
+  // Every pnpm step on the home page must be a real script of the repository.
+  const {scripts}=JSON.parse(await readFile(new URL('../../../package.json',import.meta.url),'utf8'));
+  for(const step of buildSteps.filter(step=>step.startsWith('pnpm ')&&step!=='pnpm install')) assert(scripts[step.slice(5)],step);
+});
+
+test('FlexCrew has no models of its own, and the site does not announce any',async()=>{
+  const row=categories.flatMap(category=>category.rows).find(row=>row.id==='own-models');
+  assert.equal(row.cells.flexcrew.v,'no');
+  for(const file of ['src/pages/index.astro','content/compare.mjs']) {
+    assert.doesNotMatch(await read(file),/FlexCrew models|FlexCrew’s own in-house models/,file);
   }
 });

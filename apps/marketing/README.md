@@ -21,14 +21,15 @@ The home page hero and cards use real captures from the desktop app in `public/a
 ## Styling and the comparison page
 
 - The Astro pages are styled with **Tailwind CSS v4** (`@tailwindcss/vite`, theme tokens in `src/styles/site.css`). The older hand-written CSS (feature guides, privacy page, 404) lives in a lower `legacy` layer in the same file, so a Tailwind class always wins over it. Preflight is deliberately not loaded. Use Tailwind for anything new.
-- Shared chrome: `src/components/SiteHeader.astro` and `SiteFooter.astro`. `Verdict.astro` draws the yes / partly / no / unclear / planned icons.
+- Shared chrome: `src/components/SiteHeader.astro` and `SiteFooter.astro`. `Verdict.astro` draws the yes / partly / no / unclear icons.
 - `/compare/` is generated from `content/compare.mjs`: tools, rows, verdicts and sources. Edit that file to change a cell. FlexCrew's column must match the repository; other columns come from vendor documentation, and a cell we cannot confirm is `unclear`, never a guess. Update `checkedOn` when you re-verify. The home page's comparison teaser reads the same data.
-- FlexCrew is closed source: do not add open-source or license claims. FlexCrew's own in-house models are planned, so they are marked `soon`, never as available.
+- FlexCrew is open source under the MIT license (`LICENSE` in the repository root). The repository address and the build steps shown on the site live in `content/project.mjs`. No installers are published yet: say so, and do not add download links until they are.
+- FlexCrew has no models of its own and none are planned: that row is a plain `no`.
 
-## Coming soon mode
+## Release state
 
-The public homepage is currently the FlexCrew coming-soon page, authored in `src/pages/index.astro`. It keeps the brand, tagline, icons, and a responsive preview of current features; there is no signup form or announced release date. 
-The coming-soon page links to the feature directory and highlights the implemented DataHub, Finance, and Diagram Studio workspaces, voice (dictation, calls and Read aloud) and the Desktop Crew companion. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports, Diagram Studio exports, and isolated execution are documented as current project capabilities.
+The source is public and installers are not, so the homepage (`src/pages/index.astro`) links to GitHub and shows how to build from source. There is no signup form or announced installer date.
+The homepage links to the feature directory and highlights the implemented DataHub, Finance, and Diagram Studio workspaces, voice (dictation, calls and Read aloud) and the Desktop Crew companion. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports, Diagram Studio exports, and isolated execution are documented as current project capabilities.
 
 ## Deployment
 
@@ -39,7 +40,7 @@ See `DEPLOYMENT.md`: Cloudflare Pages builds the Astro site and serves `dist`. `
 The site now includes `/features/` and a directly loadable page for every listed capability at
 `/features/<slug>/`. The directory has progressive search, status filters, and category filters.
 All cards and detail pages remain readable and navigable without JavaScript. Current project
-capabilities and planned directions are labeled separately; the public homepage remains coming soon.
+capabilities and planned directions are labeled separately.
 
 - Edit the feature catalog and general feature copy in `content/features.mjs`.
 - Edit the extensive DataHub walkthrough in `content/datahub.mjs`.
@@ -89,7 +90,7 @@ pnpm --filter @flexcrew/marketing test:browser
 ```
 
 `test` validates the content modules (unique slugs, image placeholders, the comparison data, the skills
-guide and that no page claims FlexCrew is open source). `check` type-checks the Astro pages.
+guide, the GitHub links and that no page promises a download). `check` type-checks the Astro pages.
 `test:browser` builds the site and reuses the desktop workspace's Electron installation to check real
 navigation, filters, image fallbacks and desktop/mobile overflow; it needs no extra browser package.
 

@@ -2,6 +2,7 @@
   "name": "flexcrew-monorepo",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "FlexCrew monorepo — CLI and desktop coding agent",
   "scripts": {
     "build": "pnpm -r run build",

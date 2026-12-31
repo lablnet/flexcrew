@@ -1,4 +1,7 @@
 ---
+import GitHubIcon from './GitHubIcon.astro';
+import { repoUrl } from '../../content/project.mjs';
+
 /** Shared top bar, styled only with Tailwind utilities. `current` marks the visitor's page. */
 interface Props {
   current?: 'home' | 'features' | 'compare';
@@ -27,8 +30,8 @@ const link = 'rounded-full px-3.5 py-2 text-[13px] font-medium text-ink/70 trans
       {links.map((l) => (
         <a href={l.href} aria-current={current === l.id ? 'page' : undefined} class={link}>{l.label}</a>
       ))}
-      <a href="/compare/" class="ml-2 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_20px_-8px_rgb(237_99_60/0.7)] transition hover:-translate-y-0.5 hover:bg-[#f0714d] max-md:ml-0 max-md:justify-center">
-        FlexCrew vs the rest <span aria-hidden="true">→</span>
+      <a href={repoUrl} class="ml-2 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_20px_-8px_rgb(237_99_60/0.7)] transition hover:-translate-y-0.5 hover:bg-[#f0714d] max-md:ml-0 max-md:justify-center">
+        <GitHubIcon />GitHub
       </a>
     </nav>
 

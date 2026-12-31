@@ -112,6 +112,6 @@ export const datahub = {
     'Explicitly save the verified template, then run it or schedule it.',
     'Inspect datasets, compare runs visually, export changes or full datasets to Excel/CSV/JSON, and review repairs when the source changes.',
   ],
-  notes: ['DataHub is implemented in the desktop project; the public product remains in its coming-soon stage.', 'Website structure, access controls, dynamic content, and supported template steps affect extraction reliability.', 'Browser tabs are retained while the app runs; the dataset catalog and saved templates persist across sessions.'],
+  notes: ['DataHub is part of the desktop app, which you build from source for now. Ready-made installers are not out yet.', 'Website structure, access controls, dynamic content, and supported template steps affect extraction reliability.', 'Browser tabs are retained while the app runs; the dataset catalog and saved templates persist across sessions.'],
   related: ['models','schedules','permissions','sessions'],
 };

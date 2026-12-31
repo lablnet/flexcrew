@@ -1,11 +1,11 @@
 ---
 /** One comparison verdict as an icon plus a screen-reader word. */
 interface Props {
-  v: 'yes' | 'partial' | 'no' | 'unclear' | 'soon' | 'text';
+  v: 'yes' | 'partial' | 'no' | 'unclear' | 'text';
   size?: 'sm' | 'md';
 }
 const { v, size = 'md' } = Astro.props;
-const words = { yes: 'Yes', partial: 'Partly', no: 'No', unclear: 'Not clearly documented', soon: 'Planned', text: '' } as const;
+const words = { yes: 'Yes', partial: 'Partly', no: 'No', unclear: 'Not clearly documented', text: '' } as const;
 const box = size === 'sm' ? 'size-5' : 'size-6';
 ---
 
@@ -30,11 +30,5 @@ const box = size === 'sm' ? 'size-5' : 'size-6';
 {v === 'unclear' && (
   <span class={`inline-grid ${box} place-items-center rounded-full border border-dashed border-ink/30 text-[11px] font-bold text-ink/45`}>
     ?<span class="sr-only">{words[v]}</span>
-  </span>
-)}
-{v === 'soon' && (
-  <span class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">
-    <span class="size-1.5 animate-pulse-dot rounded-full bg-brand"></span>Soon
-    <span class="sr-only">{words[v]}</span>
   </span>
 )}

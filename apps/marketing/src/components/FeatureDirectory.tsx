@@ -136,7 +136,7 @@ export const FeatureDirectory = ({ initialFeatures }: FeatureDirectoryProps) => 
         <section data-feature-group aria-labelledby="current-title">
           <div className="feature-group-heading">
             <h2 id="current-title">In the project</h2>
-            <p>Capabilities implemented in the current desktop and terminal project. Public release is still coming soon.</p>
+            <p>Capabilities implemented in the current desktop and terminal project. Build it from source today; ready-made installers are not out yet.</p>
           </div>
           <div className="feature-grid">
             {currentFeatures.map((feature, idx) => (

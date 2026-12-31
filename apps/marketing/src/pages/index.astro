@@ -3,8 +3,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import Verdict from '../components/Verdict.astro';
+import GitHubIcon from '../components/GitHubIcon.astro';
 import { categories, tools } from '../../content/compare.mjs';
 import { chromeStoreUrl } from '../../content/browser.mjs';
+import { buildSteps, repoUrl } from '../../content/project.mjs';
 
 // Shared class strings keep the markup below readable.
 const eyebrow = 'text-[11px] font-semibold uppercase tracking-[0.18em] text-moss';
@@ -41,7 +43,7 @@ const modes = [
 
 // The comparison teaser reuses the real data so it can never drift from the compare page.
 const teaserTools = ['flexcrew', 'codex', 'claude', 'cursor', 'antigravity'].map((id) => tools.find((t) => t.id === id)!);
-const teaserRowIds = ['providers', 'local', 'private-mode', 'worktrees', 'race', 'modes', 'index', 'design', 'voice', 'own-models'];
+const teaserRowIds = ['open-source', 'providers', 'local', 'private-mode', 'worktrees', 'race', 'modes', 'index', 'design', 'voice', 'own-models'];
 const teaserRows = categories.flatMap((c) => c.rows).filter((r) => teaserRowIds.includes(r.id))
   .sort((a, b) => teaserRowIds.indexOf(a.id) - teaserRowIds.indexOf(b.id));
 
@@ -63,10 +65,11 @@ const beyond = [
 ];
 
 const faqs = [
-  { q: 'Is FlexCrew available to download?', a: 'Not yet. The public release is coming soon and we have not announced a date. Everything described on this site is built and working in the project today, and anything still planned is labeled as planned.' },
+  { q: 'Is FlexCrew available to download?', a: 'Not as a ready-made installer yet, and we have not announced a date for one. The source code is public on GitHub, so you can build and run the desktop app and the terminal CLI yourself today.' },
+  { q: 'Is FlexCrew open source?', a: 'Yes. The desktop app, the terminal CLI and the agent core are in one public repository on GitHub, under the MIT license. You can read the code, build it, report problems and suggest changes.' },
   { q: 'Do I need a FlexCrew account?', a: 'No. You bring your own model key, or run a local model with Ollama. Keys stay on your computer and sessions are stored in a local database.' },
   { q: 'How is this different from Claude Code or Codex?', a: 'They are agents tied to one vendor’s models. FlexCrew works with any model, can drive those CLIs as well, and adds a workspace around the agent: parallel chats, a model race, review and pull requests, plus Cowork, Design, Diagram, DataHub and Finance.' },
-  { q: 'Will FlexCrew have its own models?', a: 'Yes, that is planned. FlexCrew models would sit beside the models you already use, the way Cursor and Windsurf offer their own. Nothing is released yet and there is no performance claim to make.' },
+  { q: 'Does FlexCrew have its own models?', a: 'No. You bring the model: a cloud provider with your own key, a local model, or a vendor CLI you already pay for.' },
   { q: 'Is it only for coding?', a: 'No. Code is the deepest workspace, but Cowork handles documents and connected apps, Design and Diagram produce visual work, DataHub extracts web data and Finance analyses cash.' },
   { q: 'Where does my code go?', a: 'Files, search and the code index stay on your computer. Model requests go to your selected provider. Desktop Private mode requires a configured local model and blocks browser and shell internet by default, with separate exceptions you control. Internet-enabled tools can transmit data.' },
   { q: 'Can I work without internet?', a: 'Yes, with a local model and the required files and dependencies already installed. Settings → Privacy verifies your configured local model before enabling Private mode. You can keep the built-in browser and shell offline, allow chosen browser websites, or grant shell internet separately. Unsupported integrations are disabled; chat history is a separate setting.' },
@@ -75,7 +78,7 @@ const faqs = [
 
 <BaseLayout
   title="FlexCrew — Your models. Your tools. Your crew."
-  description="FlexCrew is a coding and work agent for desktop and terminal. Use any model, run chats in parallel, race models on one task, review and ship, and work beyond code. Public release coming soon."
+  description="FlexCrew is a coding and work agent for desktop and terminal. Use any model, run chats in parallel, race models on one task, review and ship, and work beyond code. Open source on GitHub."
   bodyClass="bg-paper font-sans text-ink antialiased"
 >
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
@@ -91,9 +94,9 @@ const faqs = [
       </div>
 
       <div class={`${wrap} pb-6 pt-14 text-center md:pt-20`}>
-        <a href="/compare/" class="inline-flex items-center gap-2.5 rounded-full border border-line bg-card/80 py-1.5 pl-2 pr-4 text-xs font-medium text-ink/80 shadow-sm backdrop-blur transition hover:border-brand/50">
+        <a href={repoUrl} class="inline-flex items-center gap-2.5 rounded-full border border-line bg-card/80 py-1.5 pl-2 pr-4 text-xs font-medium text-ink/80 shadow-sm backdrop-blur transition hover:border-brand/50">
           <span class="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">New</span>
-          See how FlexCrew compares with Codex, Claude, Cursor and more <span aria-hidden="true">→</span>
+          FlexCrew is open source. Read the code on GitHub <span aria-hidden="true">→</span>
         </a>
 
         <h1 class="mx-auto m-0 mt-7 max-w-[15ch] font-display text-[clamp(46px,8vw,104px)] font-semibold leading-[0.98] tracking-[-0.06em] text-ink">
@@ -107,12 +110,12 @@ const faqs = [
           <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper shadow-[0_14px_30px_-12px_rgb(36_39_32/0.6)] transition hover:-translate-y-0.5">
             Explore the features <span aria-hidden="true">→</span>
           </a>
-          <a href="/compare/" class="inline-flex items-center gap-3 rounded-full border border-ink/15 bg-card px-6 py-3.5 text-sm font-semibold text-ink transition hover:-translate-y-0.5 hover:border-brand/60">
-            Compare with others
+          <a href={repoUrl} class="inline-flex items-center gap-3 rounded-full border border-ink/15 bg-card px-6 py-3.5 text-sm font-semibold text-ink transition hover:-translate-y-0.5 hover:border-brand/60">
+            <GitHubIcon />View on GitHub
           </a>
         </div>
         <p class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-muted">
-          <span class="inline-flex items-center gap-2"><span class="size-1.5 animate-pulse-dot rounded-full bg-moss"></span>Public release coming soon</span>
+          <span class="inline-flex items-center gap-2"><span class="size-1.5 animate-pulse-dot rounded-full bg-moss"></span>Build from source today, installers later</span>
           <span>No account needed</span>
           <span>Desktop and terminal</span>
         </p>
@@ -315,25 +318,22 @@ const faqs = [
       </div>
     </section>
 
-    <!-- IN-HOUSE MODELS (planned) -->
-    <section class="py-24">
+    <!-- OPEN SOURCE -->
+    <section id="open-source" class="scroll-mt-20 py-24">
       <div class={wrap}>
         <div class="relative overflow-hidden rounded-[32px] border border-line bg-card p-8 md:p-14">
           <div class="pointer-events-none absolute -right-24 -top-24 size-[380px] rounded-full bg-[radial-gradient(closest-side,rgb(237_99_60/0.22),transparent)]" aria-hidden="true"></div>
-          <div class="relative grid items-center gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-            <div>
-              <span class="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand"><span class="size-1.5 animate-pulse-dot rounded-full bg-brand"></span>On the roadmap</span>
-              <h2 class={h2}>Bring any model. <span class={`${serif} text-brand`}>Soon, bring ours.</span></h2>
-              <p class="mt-5 max-w-xl text-base leading-relaxed text-muted">We plan to offer FlexCrew’s own in-house models, tuned for this agent and its tools, the way other agent apps ship theirs. They would sit beside the models you already use, never instead of them. Nothing is released yet, so there are no benchmark claims here.</p>
+          <div class="relative grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+            <div class="min-w-0">
+              <p class={`m-0 ${eyebrow}`}>Open source</p>
+              <h2 class={h2}>Read it. Build it. <span class={`${serif} text-brand`}>Make it yours.</span></h2>
+              <p class="mt-5 max-w-xl text-base leading-relaxed text-muted">The desktop app, the terminal CLI and the agent core live in one public repository under the MIT license. See exactly what the agent does with your files, report a problem or send a change.</p>
+              <a href={repoUrl} class="mt-8 inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper transition hover:-translate-y-0.5"><GitHubIcon />View on GitHub</a>
             </div>
-            <div class="rounded-3xl border border-line bg-paper p-5">
-              <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">One model picker</p>
-              <ul class="m-0 mt-4 flex list-none flex-col gap-2 p-0 text-sm">
-                {['Your OpenAI, Anthropic or Gemini key', 'A local Ollama model', 'A vendor CLI you already pay for'].map((x) => (
-                  <li class="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3"><Verdict v="yes" size="sm" />{x}</li>
-                ))}
-                <li class="flex items-center gap-3 rounded-xl border border-dashed border-brand/50 bg-brand-soft/50 px-4 py-3 font-medium"><Verdict v="soon" />FlexCrew models</li>
-              </ul>
+            <div class="min-w-0 rounded-3xl border border-forest-line bg-forest p-6 text-[#eff1e7]">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9eae8d]">Run the desktop app from source</p>
+              <pre class="m-0 mt-4 overflow-x-auto font-mono text-[13px] leading-7" tabindex="0" aria-label="Commands to build FlexCrew from source"><code>{buildSteps.join('\n')}</code></pre>
+              <p class="m-0 mt-4 text-[13px] leading-relaxed text-[#a6b09c]">You need Git, Node.js and pnpm. Ready-made installers are not out yet.</p>
             </div>
           </div>
         </div>
@@ -374,7 +374,7 @@ const faqs = [
           </table>
         </div>
         <p class="mt-4 text-sm leading-relaxed text-muted"><a href="/features/private-mode/" class="font-semibold text-ink underline-offset-4 hover:text-brand hover:underline">Offline private mode ↗</a> keeps FlexCrew’s AI local and blocks internet access by default. Only the browser, shell, and web tool exceptions you choose can go online.</p>
-        <p class="mt-3 text-xs text-muted">Read from public documentation in December 2026. Where we could not confirm a cell it says so with a “?”. FlexCrew is behind on inline completions and hosted cloud agents, and the full page says so.</p>
+        <p class="mt-3 text-xs text-muted">Read from public documentation in December 2026. Where we could not confirm a cell it says so with a “?”. FlexCrew is behind on inline completions and hosted cloud agents and has no models of its own, and the full page says so.</p>
       </div>
     </section>
 
@@ -420,12 +420,12 @@ const faqs = [
         </div>
         <div class="relative">
           <h2 class="m-0 mx-auto max-w-3xl font-display text-[clamp(36px,6vw,72px)] font-semibold leading-[1.02] tracking-[-0.055em]">
-            Your next crew <span class={`${serif} text-[#e6aa7a]`}>is almost here.</span>
+            Your next crew <span class={`${serif} text-[#e6aa7a]`}>is open source.</span>
           </h2>
-          <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#a6b09c]">The public release is coming soon. Until then, read how each part works and how it compares.</p>
+          <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#a6b09c]">Read the code, build it and run it today. Ready-made installers will follow.</p>
           <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
             <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Explore the features <span aria-hidden="true">→</span></a>
-            <a href="/compare/" class="inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-white/50">See the comparison</a>
+            <a href={repoUrl} class="inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-white/50"><GitHubIcon />View on GitHub</a>
           </div>
         </div>
       </div>

@@ -5,9 +5,10 @@
  * The other columns come from each vendor's public documentation and announcements,
  * read in December 2026. Products change quickly, so a cell we could not confirm is
  * marked "unclear" rather than guessed. Verdict values:
- *   yes | partial | no | unclear | soon   (and `text` rows carry plain wording instead)
- * FlexCrew is closed source, so there is no open-source row.
+ *   yes | partial | no | unclear   (and `text` rows carry plain wording instead)
  */
+import { repoUrl } from './project.mjs';
+
 export const checkedOn = 'December 2026';
 
 export const tools = [
@@ -24,7 +25,6 @@ const y = (n) => ({ v: 'yes', n });
 const p = (n) => ({ v: 'partial', n });
 const no = (n) => ({ v: 'no', n });
 const u = (n = 'Not clearly documented. Check the vendor.') => ({ v: 'unclear', n });
-const soon = (n) => ({ v: 'soon', n });
 
 /** Categories → rows. `win: true` marks a row where FlexCrew is behind, shown with a small flag. */
 export const categories = [
@@ -33,6 +33,20 @@ export const categories = [
     title: 'Models & openness',
     blurb: 'Whose models you can use, where they run and who can read the code.',
     rows: [
+      {
+        id: 'open-source',
+        label: 'Open source',
+        help: 'The code of the app you run is public, so you can read it, build it and change it.',
+        cells: {
+          flexcrew: y('Desktop app, terminal CLI and the agent core are all in one public repository, under the MIT license.'),
+          codex: p('The CLI and SDK are open source. The IDE extension and Codex cloud are not.'),
+          claude: no('Claude Code’s repository is public, but its license reserves all rights.'),
+          cursor: no(),
+          antigravity: no('The CLI has a public repository, without an open-source license.'),
+          windsurf: u(),
+          copilot: p('The VS Code chat extension is open source. The Copilot CLI is not.'),
+        },
+      },
       {
         id: 'providers',
         label: 'Use models from several vendors',
@@ -105,10 +119,11 @@ export const categories = [
       },
       {
         id: 'own-models',
+        win: true,
         label: 'Its own in-house coding models',
         help: 'Models the vendor trains and tunes for its own agent, usually faster and cheaper than frontier models.',
         cells: {
-          flexcrew: soon('Planned. FlexCrew models are on the roadmap and will sit beside the models you bring.'),
+          flexcrew: no('FlexCrew has no models of its own. You bring the model: cloud, local or a vendor CLI.'),
           codex: y('OpenAI’s Codex models.'),
           claude: y('Anthropic’s Claude models.'),
           cursor: y('Composer, trained for Cursor’s agent.'),
@@ -635,6 +650,12 @@ export const categories = [
 ];
 
 export const sources = [
+  { label: 'FlexCrew source code', href: repoUrl },
+  { label: 'Codex: open-source components', href: 'https://learn.chatgpt.com/docs/open-source' },
+  { label: 'Claude Code license', href: 'https://github.com/anthropics/claude-code/blob/main/LICENSE.md' },
+  { label: 'Antigravity CLI repository', href: 'https://github.com/google-antigravity/antigravity-cli' },
+  { label: 'VS Code repository, with the Copilot chat extension', href: 'https://github.com/microsoft/vscode/tree/main/extensions/copilot' },
+  { label: 'Copilot CLI license', href: 'https://github.com/github/copilot-cli/blob/main/LICENSE.md' },
   { label: 'Codex local-model integration and online-service limits', href: 'https://docs.ollama.com/integrations/chatgpt' },
   { label: 'Cursor: data use and Privacy Mode', href: 'https://prod.cursor.com/en-US/data-use' },
   { label: 'Claude Cowork: cloud execution and connection requirements', href: 'https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork' },

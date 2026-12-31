@@ -534,7 +534,7 @@ See [VM_CONFIGURATION.md](VM_CONFIGURATION.md) for providers (native, Docker, Li
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Upgrading from AgentBuild
 

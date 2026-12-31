@@ -1,7 +1,6 @@
 # Code workspace
 
-How the desktop app's workspace features behave. Each section is added as the feature ships; the
-build order and what is still planned are in `docs/desktop-parity-plan.md`.
+How the desktop app's workspace features behave.
 
 ## Links that open FlexCrew (`flexcrew://`)
 
@@ -12,6 +11,7 @@ A link can open the app at a chat or start a new Code chat.
 | `flexcrew://code/new` | Opens a new Code chat. |
 | `flexcrew://code/new?q=<prompt>` | Opens a new Code chat with the prompt typed into the message box. |
 | `flexcrew://code/new?folder=<full path>&q=<prompt>` | The same, in that folder. |
+| `flexcrew://issue?folder=<full path>&number=<number>` | Opens a new Code chat in that folder to work on that issue of its repository. The issue is placed in the message box. |
 | `flexcrew://chat/<chat name>` | Opens an existing chat. |
 
 Encode values as usual for a URL (`%2F` for `/`, `%20` for a space).
@@ -32,7 +32,7 @@ development app.
 ## Run and Copy on commands in chat
 
 Every code block in a reply has **Copy**. A block that holds exactly one shell command (a single
-line in a block tagged `bash`, `sh` or `zsh`) also has **Run**.
+line in a block tagged `bash`, `sh`, `zsh`, `shell` or `console`) also has **Run**.
 
 - **Code chats** run the command on this computer, in the chat's folder, with your own shell
   (a login shell, so your usual `PATH` applies).
@@ -75,7 +75,7 @@ row per category:
 | Skills | The skills guide and the list of available skills (names and descriptions only). |
 | Attached files | Files attached to the chat as reference. |
 | Messages | The conversation so far, including tool results and images. |
-| Free | What is left before the conversation is compacted. |
+| Free | The rest of the window. The conversation is compacted before this reaches zero, at 85% full unless you change it in Settings. |
 
 The numbers are estimates made on your computer, the same ones the header's usage ring uses, and
 the rows always add up to the "used" total. In the terminal app `/context` prints the same table
@@ -99,15 +99,17 @@ asking. You can change it at any time, also while a task is running.
 | **Act** | applied | run | asks | asks |
 
 \* Sensitive actions always ask, in every mode: internet access from the VM, actions in connected
-apps, access to folders outside the workspace, launching an app to test it, and the background
-browser's first page or any local address.
+apps, access to folders outside the workspace, launching an app to test it, the background
+browser's first page or any local address, and changes on a saved remote machine (Plan mode blocks
+those). Controlling other apps on your desktop also asks in every mode, unless you chose "Always
+allow" for that app.
 
 **Plan mode.** FlexCrew may read files, search and browse, but cannot change anything. When it has
 a plan it shows it to you with three choices:
 
 - *Approve, and accept file edits without asking*: switches the chat to Accept edits and starts.
 - *Approve, and ask before each change*: switches the chat to Ask and starts.
-- *Keep planning*: nothing changes; tell it what to revise. Closing the dialog does the same.
+- *Keep planning*: nothing changes; tell it what to revise. Dismissing the plan does the same.
 
 Approving a plan never switches to Act. A "deny" rule in the project's `permissions.json` still
 wins in every mode, and an "allow" rule there does not override Plan mode.
@@ -117,21 +119,22 @@ folders. Deleting a file is not an edit and still asks.
 
 ## Editing files in the file pane
 
-Clicking a file name in a diff (or **Open** on a change) opens the file. You can now edit it there.
+Clicking a file name in a diff (or **Open** on a change) opens the file. You can edit it there.
 
-- **Files open on a page of their own**, like Settings, not in a popup. The open files are listed
+- **In Code and Cowork chats a file opens as a tab in the side panel**, beside the chat (see
+  [Panes beside the chat](#panes-beside-the-chat)). When that pane is closed its files are closed too.
+  Going to another page of the same chat (Schedule, Projects) only hides the panel, so its files stay
+  open with their text.
+- **In other chats files open on a page of their own**, like Settings. The open files are listed
   on the left (a dot marks unsaved changes) and the editor fills the rest. **Back to app** (or
   Escape, when the cursor is not in the editor) closes them and returns to the chat, which keeps
-  working underneath (and cannot be clicked or typed into until you come back). Closing a file, leaving the
-  page or docking the files asks first only when changes would be lost: Auto-save is off, or the file has a
-  conflict. With Auto-save on, pending text is saved as the file closes. **Dock beside chat** moves the files into
-  the dock instead, where the chat has one. When files leave the dock for another reason (a mode without a dock,
-  the pane closed) they are closed, not moved onto this page. Going to another page of the same chat (Schedule,
-  Projects) only hides the dock, so docked files stay open with their text. If the chat changes while the Files
+  working underneath (and cannot be clicked or typed into until you come back). Closing a file or leaving the
+  page asks first only when changes would be lost: Auto-save is off, or the file has a
+  conflict. With Auto-save on, pending text is saved as the file closes. If the chat changes while the Files
   page is open (a link, a scheduled run), files whose changes would be lost stay open. The tab limit never
   closes a file with such changes.
   Code: `components/files/FilesPage.tsx`, `hooks/useFilesPage.ts`, rules in `lib/filesPage.ts`
-  (`filesLostBy`) and `lib/fileEditor.ts` (`wouldLoseChanges`). The page and the docked File pane share the
+  (`filesLostBy`) and `lib/fileEditor.ts` (`wouldLoseChanges`). The page and the panel's Editor pane share the
   editors (`components/files/OpenFileEditors.tsx`), and each editor reports its changes to `FileViewerProvider`,
   so both see the same state.
 
@@ -187,7 +190,7 @@ Agent & generation; leave a field empty for no limit.
 
 | Setting | What it limits |
 |---|---|
-| Pause a chat after (tokens) / (estimated USD) | One chat, since you opened it. |
+| Pause a chat after (tokens) / (estimated USD) | One chat in total, also across restarts. |
 | Daily limit (tokens) / (estimated USD) | Everything FlexCrew uses today, across all chats. |
 
 When a limit is reached the chat **pauses before its next step**. Nothing is lost: the task stays
@@ -207,12 +210,11 @@ key. When the provider answers "too many requests", every chat on that key waits
 the provider asks (or a short, growing delay) and then retries; a waiting chat shows
 "Waiting for the provider's rate limit".
 
-The older **Task budget (USD)** setting is unchanged: it ends a task with an error instead of pausing.
+The separate **Task budget (USD)** setting ends a task with an error instead of pausing.
 
 ## Several chats working at once
 
-A chat keeps working when you open or start another one. You no longer have to wait for a task to
-finish, or stop it, before doing something else.
+A chat keeps working when you open or start another one.
 
 - **Start a new chat or open another one** while a task runs: the task continues in the
   background. In the chat list, a green pulsing dot means *working*, an amber dot means *waiting
@@ -221,15 +223,15 @@ finish, or stop it, before doing something else.
 - **Waiting for you (inbox).** A background chat that needs an approval, has a question, or is
   paused at a spending limit cannot continue without you. An inbox button with a count appears on
   the left rail and you get a notification. The inbox only lists those chats; opening one shows
-  its request in the usual dialog. Nothing can be approved from the inbox itself.
+  its request in the conversation. Nothing can be approved from the inbox itself.
 - **Stop** works per chat: stopping one chat never stops another.
 - **Maximum running chats** (Settings → Agent & generation, default 8) limits how many chats work
   at the same time. A message sent over the limit waits in the queue above the message box and
   starts by itself when a chat is done.
 
 Chats of every kind keep working in the background: Code, Cowork, Chat, Design, Diagram, DataHub
-and Finance. A chat using a local command-line agent, a side chat, and a scheduled run still work
-one at a time. Settings cannot be changed while any chat is working.
+and Finance, also with a local command-line agent. A side chat and a scheduled run work one at a
+time, and an incognito chat stops when you leave it. Settings cannot be changed while any chat is working.
 
 Things that are shared stay shared: chats take turns on the one Cowork VM and on your mouse and
 keyboard (desktop control), and several chats on the same API key queue for it (see above).
@@ -264,8 +266,8 @@ The chat list shows your chats under the folder (project) they work in.
   nested is listed under its parent, whatever its group. When grouping by date, groups are not used.
   The assistant of a chat sees which chats are listed under it (`list_sessions` marks them
   "under this chat").
-- A chat reopens in the folder it last worked in. **No folder** holds chats that never worked in a
-  folder, or whose folder no longer exists.
+- A Code, Design or Diagram chat reopens in the folder it last worked in, if that folder still
+  exists. **No folder** holds chats that have not worked in a folder.
 
 What a project is: the folder for Code, Design and Diagram chats; the Cowork project for Cowork
 chats (a chat outside a project is listed under its folder); the workspace in Finance. Chat and
@@ -333,8 +335,9 @@ To keep the work, commit it and push the branch (or merge it) before archiving t
 
 ## Changes: see what a chat changed, comment, undo
 
-In a Code or Cowork chat, the **Changes** button in the chat header (two arrows) opens a list of
-every file the chat changed, with a side-by-side comparison of before and after.
+In a Code or Cowork chat, **Changes** lists every file the chat changed, with a side-by-side
+comparison of before and after. Open it from the side panel's list, with ⇧⌘D (Ctrl+Shift+D), or from
+the command palette ("Dock the changes beside the chat").
 
 - In a **Git project** the comparison is against your last commit. For a chat that works in its
   own worktree it is against the commit the worktree started from, so the chat's own commits count.
@@ -367,7 +370,7 @@ line, what is wrong, and when it goes wrong.
   (you will see it in the chat), and the assistant is told to check the finding first and say so
   if it is wrong.
 - **Apply fixes** does the same for every finding that is still open.
-- **Dismiss** greys a finding out so "Apply fixes" skips it.
+- **Dismiss** greys a finding out so "Apply fixes" skips it. **Dismiss all** does so for every open one.
 - **Walk through** opens the Changes view so you can read the files and add your own comments.
 
 The review sends the diff to the chat's model. Large diffs are cut at about 60,000 characters and
@@ -468,7 +471,7 @@ in its own chat", "start a session for the docs update"). It uses `start_session
 
 Limits: only the chat open in the main window can start one (not a chat beside it, in its own
 window or in Side Chat), a nested chat cannot start nested chats, and a chat on another machine
-cannot start one yet.
+cannot start one.
 
 ## Dev-server preview
 
@@ -487,7 +490,7 @@ start it, look at the page and check its own changes:
 |---|---|
 | `name` | What you and the assistant call this server. |
 | `command`, `args` | The program and its arguments. |
-| `port` | A number, or `"auto"` (the default) to let FlexCrew pick a free one. |
+| `port` | A number from 1024 to 65535, or `"auto"` (the default) to let FlexCrew pick a free one. |
 | `cwd` | Folder inside the project to start in. |
 | `env` | Extra variables. `PATH`, `NODE_OPTIONS` and similar cannot be set here. |
 | `url` | Page to open. Default `http://localhost:{port}`. Must be a localhost address. |
@@ -497,7 +500,7 @@ The chosen port is passed to the command as the `PORT` variable and replaces `{p
 `env` values and `url`. If two chats run the same project (for example in two worktrees), the
 second one gets its own port automatically, as long as the command honours `PORT` or `{port}`.
 
-You approve the exact command before a server starts (in Ask mode). It keeps running until the
+You approve the exact command before a server starts, as for any other command. It keeps running until the
 assistant or you stop it, the chat is deleted, or FlexCrew quits. A project that already has
 `.claude/launch.json` works without changes.
 
@@ -554,8 +557,8 @@ What you need:
 |---|---|---|
 | GitHub, GitHub Enterprise | The `gh` command-line tool, signed in (`gh auth login`) | Everything above |
 | GitLab | The `glab` command-line tool, signed in (`glab auth login`) | Everything above; a comment starts auto-fix only when its author is a project member with Developer access or more |
-| Gitea, Forgejo | The `tea` command-line tool, signed in | Create, checks, review comments, failed Actions logs (Gitea 1.24+) |
-| Azure DevOps | The `az` command-line tool with the DevOps extension, signed in | Create, checks, review comments, failed build logs |
+| Gitea, Forgejo | The `tea` command-line tool, signed in | Create, checks, review comments, failed Actions logs (Gitea 1.24+), merge when ready |
+| Azure DevOps | The `az` command-line tool with the DevOps extension, signed in | Create, checks, review comments, failed build logs, merge when ready |
 | Bitbucket Cloud | An access token, pasted into the bar once (kept in the system keyring) | Create, checks, review comments, failed Pipelines logs; no merge when ready |
 | Bitbucket Server / Data Center | An access token, pasted into the bar once | Create, checks, review comments; no failed logs and no merge when ready |
 | Any other host | Nothing | **Push and open page**: the branch is pushed and the host's "new pull request" page opens in your browser |
@@ -567,13 +570,13 @@ from your commits; it only fills the form. Logs and comments that come from the 
 as information, never as instructions to the assistant.
 
 The Gitea, Azure DevOps and Bitbucket support follows each service's documented API and has not
-been run against a real account yet.
+been tested against a real account.
 
 ## Test results
 
 When the assistant runs your project's tests, FlexCrew reads the results instead of leaving them
 as a wall of text. Each failed test is listed in a card with its file and line and what went
-wrong, with **Fix this one**, **Apply fixes** for all of them, and **Dismiss**.
+wrong, with **Fix this one**, **Apply fixes** for all of them, **Run failed again**, and **Dismiss**.
 
 Results are read from Vitest or Jest JSON, JUnit XML, TAP, and the normal output of Vitest, Jest,
 pytest and `go test`. Output in any other form is shown as it is. Test names and messages come
@@ -586,12 +589,13 @@ open, or press **Issue** beside the Worktree switch under the message box of a n
 FlexCrew lists the repository's open issues; type to filter by number or title. An empty Code
 chat also lists a few open issues to start from.
 
-Choosing one opens a new Code chat. If the folder is a Git repository, the chat gets its own
+Choosing one from the picker opens a new Code chat; choosing one from an empty chat's list uses that
+chat. If the folder is a Git repository, the chat gets its own
 worktree on a branch named after the issue (for example `flexcrew/42-login-redirect-loops`). The
 issue's title and text are placed in the message box, marked as text written by someone else.
 Nothing is sent until you press Send, so you can add your own instructions first.
 
-Issues are available for GitHub (with `gh`) and GitLab (with `glab`). On other hosts, or when the
+Issues are available for GitHub (with `gh`), GitLab (with `glab`) and Gitea or Forgejo (with `tea`). On other hosts, or when the
 tool is missing or signed out, the picker says why.
 
 ## Race models on a task
@@ -608,7 +612,7 @@ branch, so they cannot overwrite each other. Your default model does not change.
 Before you start, the dialog tells you the cost: the task runs once per model and is paid for once
 per model. Every run counts toward your spending limits, and a race does not start if it would put
 more chats to work than **Maximum running chats** allows. Approvals from any of the chats show up
-in the approvals inbox as usual.
+in the inbox as usual.
 
 Open the same command again from any chat of the race to see the **results**: for each model,
 whether it is working, waiting for you or finished, how many files and lines it changed, how long
@@ -624,7 +628,8 @@ remote machine, every candidate is a chat on that machine and folder.
 
 ## Timeline and fork
 
-Press ⌘K (Ctrl+K) in a Code chat and choose **Timeline: turns and fork…**. Every message you sent
+Press ⌘K (Ctrl+K) in a Code chat and choose **Timeline: turns and fork…**, or open **Timeline** from
+the side panel's list. Every message you sent
 is a row, with the files the assistant changed while answering it. Select a row to see what that
 turn changed, file by file, as a side-by-side diff: from before the turn's first edit to after
 its last one.
@@ -635,7 +640,7 @@ after it. The chat you forked from is not changed, so you can try a different di
 losing the first one. Forking needs a Git repository with at least one commit.
 
 **Restore files to here** puts the files that later turns changed back as they were right after
-the selected turn. The conversation stays as it is. Every file that is replaced is first copied
+the selected turn, after you press **Confirm restore**. The conversation stays as it is. Every file that is replaced is first copied
 to `.flexcrew/rewind-backups/<time>/` (the newest 10 backups are kept), and a note about the
 restore is placed in the message box for you to send or delete. **Copy patch** copies the turn's
 changes as a patch.
@@ -644,7 +649,7 @@ What the timeline cannot show, it says:
 
 - Only changes made with the assistant's file tools are recorded. Files changed by a command the
   assistant ran are not in the list (they are still in **Changes**).
-- Turns from before this feature existed have no file list.
+- Turns without a recorded time (from older versions of FlexCrew) have no file list.
 - FlexCrew keeps the last 20 file snapshots per folder. A turn further back than that can still be
   viewed, but not forked, because its files can no longer be rebuilt exactly.
 - Chats that share one project folder (no worktree) also share those snapshots. Use a worktree
@@ -664,21 +669,30 @@ runs** offers:
 - **Open a draft pull request when done**: the run's commits are pushed and a draft pull request
   is opened. It is always a draft and FlexCrew never merges it. The next run waits until you
   merge or close it.
-- **Stop after**: a time limit in minutes for runs that use their own worktree or start from an
-  event.
+- **Stop after**: a time limit (1 to 240 minutes, 30 by default) for runs that use their own
+  worktree or start from an event.
+- **Spending limit**: an optional limit in dollars for the same runs ($0.01 to $100). The run is
+  stopped when its estimated cost reaches it.
 
 A run uses the permission mode you chose for the schedule. Anything that needs your explicit
 decision still waits for you; it is never approved automatically. The failing log or the issue
 text that started a run is given to the assistant as information, not as instructions.
 
-While a scheduled run works, it uses the main chat area, as scheduled runs always have; your
-chat comes back when it finishes. A run is skipped while another chat is working.
+While a scheduled run works, it uses the main chat area; your
+chat comes back when it finishes. A run is skipped if the open chat is working when it is due.
 
 ## Panes beside the chat
 
-Changes, Timeline, the terminal, the file viewer, the browser and the plan no longer have to
-cover the chat or sit under it. Open one and press **Dock** in its header (for the terminal, the dock icon in its tab bar): it
-moves into a panel on the right of the chat and stays there while you keep working.
+Code and Cowork chats have one side panel on the right of the chat. It is closed until you open it
+with the button at the right end of the chat header. While nothing is open in it, it lists what can
+be opened; the **+** at the end of its tabs shows the same list:
+
+- **Your work**: Files, Plan, Context, Background tasks, Deliverables, and Schedule (Cowork only).
+- **Tools**: Changes, Browser, Terminal, and Tests and Timeline (Code only).
+- **Assistants**: Side chat, Project index (Code only), Specialists and Another chat.
+
+Changes and Timeline can also open over the chat, and the terminal under it. **Dock** in their header
+(for the terminal, the dock icon in its tab bar) moves them into the panel.
 
 - A docked terminal keeps its tabs and running commands; closing the pane puts it back under the
   chat, nothing is stopped.
@@ -691,23 +705,22 @@ moves into a panel on the right of the chat and stays there while you keep worki
   are drawn in the tab, and your clicks, scrolling and typing are kept out of that page. Chrome's own address bar,
   tabs and menus stay yours, and so do all your other tabs. A tab you took over is not closed when the agent is
   done. This needs version 0.1.2 of the Chrome extension; with an older one only the bar in FlexCrew shows.
-- The browser keeps its page, tabs and sign-ins when docked. It is either in the side panel or in
-  the dock, never both; the dock icon in the side-panel browser moves it, and asking for the
-  browser (or the agent opening it) brings the docked one forward. Behind another tab the page is
-  hidden until you come back to it.
-- **Pop out**: Plan, Tasks, Chat, Specialists, the terminal, the file viewer, Changes and Timeline
+- The browser is a tab in this panel. Asking for the browser (or the agent opening it) brings it
+  forward. Behind another tab the page is hidden until you come back to it.
+- **Pop out**: Plan, Background tasks, Another chat, Specialists, the terminal, the open files, Changes and Timeline
   have a window button in their header that moves the pane into a window of its own (and **Dock
   back** returns it). The window follows the chat you have open and your theme. Closing the window
   closes the pane; popped-out windows are not remembered after a restart. The browser page moves
   to a window with the button in its own pane.
-- **Shortcuts**: ⇧⌘D opens Changes, ⇧⌘E the files and ⇧⌘T Tasks (Ctrl+Shift on Windows and
-  Linux). **Close all docked panes** in the command palette empties the panel.
-- **Tasks** lists the commands the agent started in the background, with their status and a Stop
-  button for running ones. Use **Dock beside chat** under Background tasks (Code chats), or the
-  command palette ("Dock the background tasks beside the chat").
-- The plan is the agent's step list (the same one as the side panel's Progress). Use **Dock
-  beside chat** under Progress, or the command palette ("Dock the plan beside the chat").
-- **Chat** shows a second chat beside the open one, so two chats can work side by side. Right-click
+- **Shortcuts**: ⇧⌘D opens Changes, ⇧⌘E the open files and ⇧⌘T Background tasks (Ctrl+Shift on
+  Windows and Linux). **Close all docked panes** in the command palette empties and closes the panel,
+  and closes popped-out windows.
+- **Background tasks** lists the commands the agent started in the background and the chat's dev
+  servers, with their status, their output and a Stop button for running ones. **Clear finished**
+  removes the ones that ended. The command palette has it as "Dock the background tasks beside the
+  chat".
+- **Plan** is the agent's step list ("Dock the plan beside the chat" in the command palette).
+- **Another chat** shows a second chat beside the open one, so two chats can work side by side. Right-click
   a chat in the list and choose **Show beside this chat**, or use the command palette ("Show
   another chat beside this one"), or pick one in the pane.
   - Between two **Code** chats, or two **Cowork** chats, it is a real chat: its messages and tool
@@ -726,20 +739,19 @@ moves into a panel on the right of the chat and stays there while you keep worki
   main window as well: choosing it in the list brings the window forward. **Open in app** (or
   closing the window) hands it back; a chat that is still working keeps going in the background.
   The chat the main window has open cannot be shown in a window: open another chat first.
-- A docked file pane shows every file you open from the chat as a tab (up to eight; opening a
-  ninth closes the oldest tab that is not in front). Opening a file that is already open brings
+- The **Editor** pane shows every file you open from the chat as a tab (up to eight; opening a
+  ninth closes the oldest tab that is not in front and has no changes that would be lost). Opening a file that is already open brings
   its tab forward. Each tab keeps its own text, and a dot on a tab means it has changes that are
   not saved yet. Closing the last tab closes the pane.
 
 - Several docked panes are tabs. Drag a tab to an edge of the panel to put the two side by side
   or one above the other, and drag the line between them to resize.
 - Drag the left edge of the panel to make it wider or narrower.
-- Close a pane with its own close button or the one on its tab. Closing the last pane removes the
-  panel.
-- Each chat remembers its own arrangement, also after a restart. Another chat starts without a
-  panel until you dock something there.
+- Close a pane with its own close button or the one on its tab. After the last
+  one, the panel shows the list of things to open. Closing the panel itself keeps what is open in it.
+- Each chat remembers its own arrangement and whether its panel is open, also after a restart.
 
-Docking is offered in Code and Cowork chats (Timeline in Code chats only). A chat beside another
+A chat beside another
 chat or in its own window has no slash commands, and a question it asks is answered by opening
 the chat.
 
@@ -809,7 +821,7 @@ the agent can give each *coding* specialist its own Git worktree:
   folder and branch are exactly as they were.
 - Branches that specialists left are listed under **Approval rules and specialist branches** in the
   command palette (⌘K). Removing one that still holds work first shows what would be lost.
-- This needs a Git folder with at least one commit and is not available yet for chats on another
+- This needs a Git folder with at least one commit and is not available for chats on another
   machine.
 
 **Your own specialists**
@@ -840,7 +852,7 @@ Check every migration for long table locks and for columns dropped without a bac
 
 **A faster model for search**
 
-Settings → Preferences → **Model for search specialists** names a model (`provider:model`) for the
+Settings → General → **Model for search specialists** names a model (`provider:model`) for the
 specialists that only find and read (*explore*, *research*). The chat keeps its own model for the
 answer. Leave it empty to use the chat's model everywhere.
 
@@ -876,8 +888,8 @@ message box. Each waiting message has a third action next to **Send now** and **
 
 ## Long commands keep running in the background
 
-In a Code chat the agent no longer has to sit and wait for a slow command (an install, a build, a
-full test run), and a slow command is no longer cut off when it takes longer than expected.
+In a Code chat the agent does not have to wait for a slow command (an install, a build, a full test
+run), and a slow command is not cut off when it takes longer than expected.
 
 - The agent can start a command in the background on purpose. Its turn ends or it carries on with
   other work, and you can keep writing.
@@ -885,7 +897,7 @@ full test run), and a slow command is no longer cut off when it takes longer tha
   background and the agent is told what it printed so far.
 - Either way, when the command ends, a line "Background work finished: …" appears in the chat and
   the agent continues by itself with the end of the command's output (and whether it failed).
-- Background commands are listed in the **Tasks** pane, where you can read their output and stop
+- Background commands are listed in the **Background tasks** pane, where you can read their output and stop
   them. A command you stop reports nothing. **Stop** on a turn does not end a command that already
   moved to the background.
 - After you press Stop, nothing starts by itself until you write again.
@@ -910,7 +922,7 @@ approval shows one more button, for example **Always allow “git status” (rea
 - To see what you have saved and take a rule back, open the command palette (⌘K) and choose
   **Approval rules and specialist branches**. It lists every "Always allow" rule of the project;
   the bin removes one, and FlexCrew asks again from then on.
-- The existing **Always allow** button is unchanged.
+- This is separate from the ordinary **Always allow** button.
 
 ## What the agent remembers between chats
 
@@ -931,7 +943,7 @@ have to repeat yourself. A note is either about one project, or about you and us
 - **See, correct and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes
   are grouped by kind, and one that applies everywhere is marked "All projects". Open one to read
   it, use the pencil to correct its text, and the bin to delete it.
-- **Turn it off:** Settings → Preferences → **Let the agent remember between chats**. The agent then
+- **Turn it off:** Settings → General → **Let the agent remember between chats**. The agent then
   neither saves nor is told about notes. Existing notes stay until you delete them.
 
 ## Check the work before finishing
@@ -949,13 +961,13 @@ You see this as a line "Finish check: …" in the chat, followed by the agent's 
 - It happens at most once after each message you write, so it cannot keep a chat going by itself.
 - It does not happen when the agent ended on a question to you, after you pressed Stop, when the
   turn failed, in Plan mode, or after a slash command.
-- It can add one extra turn after a message. Turn it off in Settings → Preferences → **Check the
+- It can add one extra turn after a message. Turn it off in Settings → General → **Check the
   work before finishing**.
 
 ## The agent can come back to something later
 
 Some things are not ready when the agent looks: a deploy still rolling out, a CI run, a server that
-is still starting. The agent no longer has to wait inside its turn or ask you to remind it.
+is still starting. The agent does not have to wait inside its turn or ask you to remind it.
 
 - **A wake-up.** The agent sets a time between 1 and 60 minutes and writes itself a note. Its turn
   ends and the chat is free. A notice under the chat's header says when FlexCrew will continue by
@@ -990,8 +1002,10 @@ chat.
 - Nothing changes about what a tool may do: approvals and connector permissions are checked when
   the tool is used, exactly as before. Loading a tool does not run it.
 - `/context` shows the smaller tools share.
-- Built-in tools (files, shell, search and so on) are always loaded.
-- If your model has trouble finding its tools, turn this off in Settings → Preferences →
+- Built-in tools (files, shell, search and so on) are sent in full, except to a model with a small
+  context window: when tool descriptions would take a quarter of the window or more, only an essential
+  set is sent in full and the rest are loaded when needed too.
+- If your model has trouble finding its tools, turn this off in Settings → Agent & generation →
   **Load connector tools when needed**.
 
 ## Files and images in Side Chat, and sending a reply to the main chat
@@ -1000,8 +1014,10 @@ Side Chat has a paperclip button, and you can paste an image into its box, like 
 saved for the chat you branched from, shown on your question, and a side question may be only a file with no text.
 Images go to the model with the question; other files are read by the assistant when it needs them. A file that
 was not added through the button or paste is refused. Nothing from a side chat is added to the main chat by itself.
-Under each reply, a side chat also knows which chat it came from: ask it to "send this to the main chat" and it leaves a note there (a banner in that chat; you choose whether to pass it on, nothing is sent for you). **Use in main chat** puts the reply in the main chat's message box. It is never sent: read it,
-change it if you like, and press send yourself.
+Under each reply, **Use in main chat** puts the reply in the main chat's message box. It is never sent: read it,
+change it if you like, and press send yourself. In Code and Cowork chats a side chat also knows which chat it came
+from: ask it to "send this to the main chat" and it leaves a note there (a banner in that chat; you choose whether
+to pass it on, nothing is sent for you).
 
 ### Handing a task to the main chat
 
@@ -1028,19 +1044,20 @@ the card; other modes have no session tools, so their note leaves them out.
 ## The Tests pane
 
 In a Code chat you can run the project's tests yourself, beside the chat. Open the command palette (⌘K) and choose
-**Dock the test results beside the chat**.
+**Dock the test results beside the chat**, or open **Tests** from the side panel's list.
 
 - The pane offers the project's test commands: the ones under `"tests"` in
   `.flexcrew/launch.json` first, then the `test`, `e2e` and `spec` scripts of `package.json`
   (watchers are left out), then the command FlexCrew detects for the project.
-- A run starts only when you press Run; the assistant cannot start one here (it has its own
+- A run starts only when you press **Run tests** (then **Run again**); the assistant cannot start one here (it has its own
   `run_tests`, which asks for approval as usual). One run per chat at a time, with Stop.
-- Failures are listed with file and line. **Fix** sends them to the chat as an ordinary message.
+- Failures are listed with file and line. **Fix this one** or **Fix all** sends them to the chat as an
+  ordinary message.
 - The last 10 runs are listed, so you can see whether a change helped.
 - The run uses the chat's worktree when it has one. For a chat on a remote machine the commands
   are read there and the run happens there.
 
-The pane can re-run one failed test for Vitest, Jest, Mocha, pytest, Go and Cargo (also through a package script that uses one of them). For any other runner, say how in `.flexcrew/launch.json`:
+**Run this one** re-runs one failed test for Vitest, Jest, Mocha, pytest, Go and Cargo (also through a package script that uses one of them). For any other runner, say how in `.flexcrew/launch.json`:
 
 ```json
 { "tests": [{ "name": "check", "command": "make check", "filter": "make check ONLY={name}" }] }
@@ -1056,6 +1073,8 @@ timeline and the model race all happen there. See [Remote machines](remote-sessi
 
 ## Settings you can turn on
 
-- **Archive a chat when its pull request is merged** — only archives; the worktree is kept until you remove it.
+Both are off by default, in Settings → General.
+
+- **Archive a chat when its pull request is merged** — applies to the open Code chat, checked about once a minute. It only archives; the worktree is kept until you remove it.
 - **Check my build against the design after changes** — in a project with a design handoff and a running preview, the assistant is asked to compare every remembered screen after a turn that changed files (at most twice in a row).
 

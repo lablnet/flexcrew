@@ -2,7 +2,7 @@
 
 **Settings → Code indexing → Enable code indexing** is the global master switch. It works without opening a chat or choosing a project. It defaults to off; turning it on lets Code chats index their projects automatically.
 
-Open a Code chat and click **Project** in the chat header to see and manage its index in the right-side dock. The pane has two cards.
+Open a Code chat and choose **Project index** in the panel beside it (from the **+** at the end of its tabs, or the list an empty panel shows) to see and manage its index. The pane has two cards.
 
 - **Code index**: a state pill (Ready, Indexing with a progress bar and "1,200 of 2,500 files", Paused, Off in Settings, Error with the message, Not available for remote projects), the project folder, when the index was last updated, the project switch, three tiles (files, symbols, size of the cache on disk), a bar per language with its file count and a **Full** or **Basic** label, the files that were skipped or could not be parsed with the reason for each (a list you open), **Rebuild index**, and **Delete index**, which asks first because it also pauses indexing for the project.
 - **Find a symbol**: a box that finds functions, classes and types by name in any style (`pauseQueue`, `pause_queue` and `pause queue` are the same search), with filters for kind, language and exported-only. Pressing a result opens its file.
@@ -46,7 +46,7 @@ One file per language in `services/codeIndex/parsing/treeSitter/languages/` hold
 
 When a build has no grammar file for a language (the optional package is not installed), that language is read by the structural fallback instead and its symbols carry `parser: structural`. Indexing never stops because a grammar is missing.
 
-The desktop app bundles core into one file, so its build copies the engine and every installed grammar into `out/main/code-index-grammars/` (the `codeIndexGrammars` plugin in `electron.vite.config.ts`, about 28 MB) and its parse worker tells core to look there.
+The desktop app bundles core into one file, so its build copies the engine and every installed grammar into `out/main/code-index-grammars/` (the `codeIndexGrammars` plugin in `electron.vite.config.ts`, about 33 MB) and its parse worker tells core to look there.
 
 To add a language: add its grammar package (it must ship a `.wasm` that the installed `web-tree-sitter` can load), write its file in `languages/`, register it in `languages/index.ts`, set `parser: 'tree-sitter'` in the catalog, add a marked sample file and run the accuracy benchmark. Swift and Dart have no npm package that ships a `.wasm` the engine loads, so their grammars are compiled from the grammars' own generated sources and committed in `packages/core/grammars/` (`GrammarSource.bundled`); `grammars/README.md` records each source version and checksum and how to rebuild, and a test fails when a file no longer matches. R uses the `.wasm` its npm package ships. Dart's grammar keeps a method's body beside its signature, so its queries end in `@extent` and the declaration runs to the end of the body.
 
@@ -54,14 +54,14 @@ To add a language: add its grammar package (it must ship a `.wasm` that the inst
 
 Structural indexing uses a local tokenizer with balanced delimiters, indentation and keyword-block boundaries. Comments and strings are skipped, including supported raw strings, Python triple quotes, Lua long strings and Ruby/PHP heredocs. It extracts common named functions, methods, classes, structs, interfaces and enums. Results carry `parser: structural`: they are navigation hints, not a full language grammar, type checker or reference resolver. Macros, metaprogramming, operator definitions and unusual declaration forms may be omitted; use ordinary search when a declaration is missing. Ambiguous `.h` files are treated as C; `.hpp`/`.hh`/`.hxx` use C++. Haskell literate sources and embedded PHP templates are not advertised as fully parsed languages.
 
-Turning global indexing off cancels work, closes live watchers and databases across projects, and routes symbol lookup through the existing search adapter. It does not delete caches. A project's pause switch only affects that project. **Delete project index** removes its cached metadata and pauses that project. **Rebuild index** replaces that project's cache. Remote projects continue using ordinary search. Project controls are bound to their chat: a delayed request cannot be redirected into a newly opened chat's project.
+Turning global indexing off cancels work, closes live watchers and databases across projects, and routes symbol lookup through the existing search adapter. It does not delete caches. A project's pause switch only affects that project. **Delete index** removes its cached metadata and pauses that project. **Rebuild index** replaces that project's cache. Remote projects continue using ordinary search. Project controls are bound to their chat: a delayed request cannot be redirected into a newly opened chat's project.
 
 The CLI uses `FLEXCREW_CODE_INDEX_ENABLED=true` for its global gate; the desktop reads the saved preference. Benchmark commands set their own isolated global gate and never change the application's saved preference.
 
 ## Retrieval and freshness
 
 - `symbol_search` returns concise symbol ids, signatures and locations for supported source when enabled. An empty or failed index falls back to ordinary search.
-- `code_index` supports `status`, `outline`, `source` and `context`. The context action adds types mentioned in the signature, import module names and likely test paths within `max_tokens`, counted with cl100k_base. Relationships are lexical and filename hints, not compiler-resolved references. Large implementations return an explicit budget warning rather than an incomplete function.
+- `code_index` supports `status`, `outline`, `definition`, `source`, `context`, `imports`, `importers` and `references`. `definition` takes a name and returns the best match with its source, and says where else the name is declared. The context action adds types mentioned in the signature, import module names and likely test paths within `max_tokens`, counted with cl100k_base. Relationships are lexical and filename hints, not compiler-resolved references. Large implementations return an explicit budget warning rather than an incomplete function.
 - `text_search` and `read_file` remain available for configuration, literals, unsupported languages and wider context.
 
 ### Storage and search
@@ -101,7 +101,7 @@ On this repository (about 2,500 source files): 5,999 TypeScript import edges are
 
 There are two kinds of pass, and only one runs at a time.
 
-- **A full pass** walks the project and looks at every file. It runs the first time a project is used, when an ignore file changes, when a query finds nothing (a file nobody was told about may hold the answer), when more than 200 paths changed at once (a branch switch), and as a safety net every 30 seconds of use with a live watcher (every 5 seconds without one).
+- **A full pass** walks the project and looks at every file. It runs the first time a project is used, when an ignore file changes, when a query finds nothing (a file nobody was told about may hold the answer), when more than 200 paths changed at once (a branch switch), and as a safety net every 30 seconds of use with a live watcher (on every query when the folder cannot be watched).
 - **A path pass** looks only at the paths a file system event named. Events are collected for 300 ms first, so a save that writes twice is one look. A folder that appeared is sent to a full pass; one that went takes its files with it. Events inside hidden or generated folders (`.git`, `node_modules`, `dist`, `build`) are ignored, so a git operation costs nothing. A result that a search finds out of date is also followed by a path pass, not a full one.
 
 A file is read only when its stat cannot vouch for it. The index stores each file's size and modification time with the time its content was read. When size and time still match, and the file had been still for more than two seconds when it was read, nothing is read. (An edit in the same timestamp tick with the same size would otherwise look unchanged, so a file edited within two seconds of being read is read again and re-stamped.) An unchanged project therefore costs a walk and one stat per file. On this repository (about 2,500 source files) that went from about 6 s to about 0.65 s, and the first full index from about 8 s to about 3.7 s.
@@ -201,9 +201,9 @@ Measured here with the pinned targets: finding and reading a function returns 43
 
 The first version of the function lookup used `symbol_search` and then `code_index source`, which returned five ranked matches to read one and saved 19%. `code_index definition` takes the name, reads the best match and adds only a line saying where else the name is declared (or that the match was the closest, not exact); that is the call the system prompt now tells the agent to use for a name it knows.
 
-The targets are pinned in `scripts/code-index-token-targets.json` (names only), so a later run asks the same questions and a change in the figures is the index's. The answers are read from the sources as they are at run time; a pinned name that no longer exists is reported, and the run fails when more than a fifth are gone (`--update-targets` chooses again). The regex baseline's own output varies a little between runs (a few tokens in thousands).
+The targets are pinned in `packages/core/scripts/code-index-token-targets.json` (names only), so a later run asks the same questions and a change in the figures is the index's. The answers are read from the sources as they are at run time; a pinned name that no longer exists is reported, and the run fails when more than a fifth are gone (`--update-targets` chooses again). The regex baseline's own output varies a little between runs (a few tokens in thousands).
 
-The first run of this benchmark showed the index returning 20% more tokens for "where is this used". The agent-facing output of `references` is now grouped by file and drops what is the usual case (`referencesForAgent` in `indexing/queryHelpers.ts`; the service's own result is unchanged). Gates (`tokenFailures`): the index is never less complete than the baseline, is complete for at least 90% of targets, and never returns more than 10% more tokens in total for a job. These are model-free; they do not say what an agent saves in a whole task, which needs the paid runs below.
+The first run of this benchmark showed the index returning 20% more tokens for "where is this used". The agent-facing output of `references` is now grouped by file and drops what is the usual case (`referencesForAgent` in `indexing/queryHelpers.ts`; the service's own result is unchanged). Gates (`tokenFailures`): the index is never less complete than the baseline, is complete for at least 90% of targets, and never returns more than 10% more tokens in total for a job. These are model-free; they do not say what an agent saves in a whole task, which needs the paid agent runs described above.
 
 ### Scale
 

@@ -42,11 +42,15 @@ describe('doctor', () => {
     expect(checks.find(c => c.name === 'Project root')?.ok).toBe(true);
   });
 
-  it('flags missing build output', () => {
-    const checks = runDoctor(tmpDir, 'anthropic:claude-3-5-sonnet');
-    const build = checks.find(c => c.name === 'Build output');
-    expect(build?.ok).toBe(false);
-    expect(build?.detail).toContain('pnpm build');
+  it('says how to create a missing .env, which is optional', () => {
+    const env = runDoctor(tmpDir, 'anthropic:claude-sonnet-5-6').find(c => c.name.startsWith('.env file'));
+    expect(env?.ok).toBe(false);
+    expect(env?.name).toContain('optional');
+    expect(env?.detail).toContain('FLEXCREW_MODEL');
+  });
+
+  it('does not look for a FlexCrew build in the user\'s project', () => {
+    expect(runDoctor(tmpDir, 'ollama:llama3').some(c => c.name === 'Build output')).toBe(false);
   });
 
   it('formats a readable report', () => {

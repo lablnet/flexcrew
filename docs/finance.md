@@ -13,7 +13,8 @@ Open it from **Finance** in the sidebar.
 
 ## Workspaces
 
-A workspace holds one imported dataset in a single currency, plus its budgets and scenarios.
+A workspace holds one imported dataset in a single currency, plus its budgets,
+scenarios and investment holdings.
 
 - **Explore sample business** loads fictional data so you can try everything safely.
 - **Import CSV / XLSX** starts a new workspace draft. Map the columns (date, amount, and
@@ -24,7 +25,8 @@ A workspace holds one imported dataset in a single currency, plus its budgets an
 - Supported currencies are USD, PKR, EUR, GBP, CAD and AUD. Each workspace has one currency
   that every figure is shown in. A file with rows in several of them can still be imported
   (see below).
-- Limits: 5 MB per file, 20,000 transactions, 2,000 budgets and 50 scenarios per workspace.
+- Limits: 5 MB per file, 20,000 transactions, 2,000 budgets, 50 scenarios and 200 holdings
+  per workspace.
 
 ### Transactions in several currencies
 
@@ -57,8 +59,8 @@ workspaces, import, or ask the agent.
 ### Deleting a workspace
 
 Open the workspace menu in the header and choose **Delete workspace…**. Confirm in the
-dialog. Deletion is permanent and removes the transactions, budgets and scenarios; your
-original import file is not touched. It is refused if the workspace changed since you opened
+dialog. Deletion is permanent and removes the transactions, budgets, scenarios and
+holdings; your original import file is not touched. It is refused if the workspace changed since you opened
 it, or while the agent is answering. Past Finance chats stay in Recents, but their proposals
 can no longer be approved. Afterwards the next saved workspace opens, or a fresh
 conversation if none remain.
@@ -86,7 +88,7 @@ row's number is never reused.
 ## Asking Finance
 
 Questions are answered against the **saved** revision shown under the message box; save or
-discard a draft first. The agent uses two tools:
+discard a draft first. The agent uses three tools (it can also ask you a multiple-choice question):
 
 - `finance_analyze` reads summaries, filtered transactions, budget variance, scenario
   calculations and the saved holdings, always for the bound saved revision.
@@ -109,7 +111,7 @@ The agent cannot change your data. Proposals appear as cards in the conversation
 
 Every proposal is validated before its card is shown, and again when you approve it, using
 the same rules as manual edits and saving. Approving a correction or deletion is also refused,
-with an explanation, if that row was edited in the draft after the proposal was made.
+with an explanation, if that row or holding was edited in the draft after the proposal was made.
 
 ## Markets and portfolio
 
@@ -179,8 +181,9 @@ refused rather than guessed.
 ### Valuation
 
 The Portfolio tab values each holding as quantity × latest price, then converts it into the
-workspace currency with the latest exchange rate. Each figure shows the price provider and
-price date, and converted holdings also show the rate and its date.
+workspace currency with the latest exchange rate. Each holding shows its price and
+price date, and converted holdings also show the rate and its date. The line under the total names
+the price provider and the exchange rate source.
 
 - Money is calculated with exact decimals and rounded once to the cent.
 - A holding that cannot be valued (unknown symbol, no rate, or the provider prices it in a
@@ -221,8 +224,8 @@ What you get depends on your plan (checked on the providers' pages, 26 Nov 2026)
 Anything your plan does not include is listed under the details as "not included in your plan",
 and nothing is filled in for it. That answer is remembered for 6 hours, so asking again does not
 use up your plan's requests; a new API key is asked again straight away. One lookup makes two
-requests (Alpha Vantage) or three (Twelve Data), and they count towards the per-minute pacing. The Finance agent can read the same details (`finance_market`
-operation `fundamentals`).
+requests (Alpha Vantage) or three (Twelve Data, where they count towards the per-minute pacing).
+The Finance agent can read the same details (`finance_market` operation `fundamentals`).
 
 ### Portfolio risk
 
@@ -267,7 +270,8 @@ because the symbols show what you hold). Deleting that file only means prices ar
 
 - Core services: `packages/core/src/services/finance/`
   - `analysis.ts` (import validation, monthly totals), `planning.ts` (budgets, scenarios),
-    `mappedImport.ts` / `importFile.ts` (CSV/XLSX mapping, host-only parsing)
+    `mappedImport.ts` / `importFile.ts` (CSV/XLSX mapping, host-only parsing),
+    `currencyImport.ts` (converting foreign rows), `holdingsImport.ts` (brokerage statements)
   - `edits.ts` — every draft edit, shared by the UI, the proposal tool and approval
   - `proposals.ts` (proposal parsing and card status), `forms.ts` (form text ↔ minor units),
     `exports.ts` (CSV exports), `store.ts` (persistence), `context.ts` (per-turn snapshot binding)
@@ -276,7 +280,8 @@ because the symbols show what you hold). Deleting that file only means prices ar
     validation), `ports.ts` and `adapters/` (Twelve Data, Alpha Vantage, Frankfurter),
     `cache.ts`, `service.ts` (validated, cached, shared lookups), `runtime.ts` (host-supplied
     settings and key; disabled until turned on), `portfolio.ts` / `valuation.ts` (valuation),
-    `risk.ts` (historical risk) and `requests.ts` (renderer request validation)
+    `risk.ts` (historical risk), `portfolioRisk.ts` (portfolio risk), `fundamentals.ts`
+    (company details) and `requests.ts` (renderer request validation)
   - Holdings edits live in `edits.ts` with the other draft edits.
 - Agent: `agent/FinanceAgent.ts`, tools in `tools/finance/` (`finance_market` is given only to
   the Finance agent, never to other modes), role prompt in `prompts/tools/roles/finance.ts`.
@@ -285,8 +290,9 @@ because the symbols show what you hold). Deleting that file only means prices ar
   components under `components/finance/` are presentational.
 - Desktop: the Portfolio tab is `FinancePortfolio` with `usePortfolioValuation` and
   `useHoldingEditor`; Settings → Market data is `MarketDataSettings` with
-  `useMarketDataSettings`. The host routes `finance:portfolio-valuation` and
-  `finance:market-risk` in `main/ipc/financeHandlers.ts`; the key is resolved by
+  `useMarketDataSettings`. The host routes `finance:portfolio-valuation`,
+  `finance:portfolio-risk`, `finance:market-risk`, `finance:fundamentals` and
+  `finance:convert-import` are in `main/ipc/financeHandlers.ts`; the key is resolved by
   `DesktopSettingsService.marketDataConfig()`.
 - Tests: `pnpm --filter @flexcrew/core test` (finance unit tests under `tests/unit/finance/`,
   market tests under `tests/unit/finance/markets/`, and `tests/finance*.test.ts`) and

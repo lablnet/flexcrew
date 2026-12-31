@@ -7,7 +7,7 @@ Documentation for using and extending FlexCrew. New here? Read the [setup guide]
 **[Agent skills: getting started](skills.md)** covers the built-in library, @ mentions, custom workflows, readiness diagnostics, and artifact previews.
 
 - [Skill diagnostics](skill-diagnostics.md) — status meanings, dependency probes, and runtime blockers.
-- [Skill source confidentiality](skill-confidentiality.md) — private instructions, display boundaries, and protection limits.
+- [Skill source confidentiality](skill-confidentiality.md) — what the agent will not repeat from skill instructions, and the limits of that protection.
 
 ## Features
 
@@ -38,4 +38,3 @@ Documentation for using and extending FlexCrew. New here? Read the [setup guide]
 9. **[Where FlexCrew keeps its data](storage.md)**: folders, permission rules and upgrades
 10. **[Execution providers](../VM_CONFIGURATION.md)**: native VM, Docker and Lima
 11. **[Web app](web-app.md)**, its [server](server-plan.md) and [deployment](deploy.md) (in progress)
-12. **[TODO: Deliverable Tools](TODO-deliverable-tools.md)** — Real `.pptx`, `.docx`, PDF exports (future work)

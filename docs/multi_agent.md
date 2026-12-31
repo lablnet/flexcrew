@@ -6,15 +6,15 @@ FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** pe
 
 | Term | Meaning |
 |------|---------|
-| **Primary Agent** | Session-facing agent the user talks to (`CodingAgent` or `CoworkAgent`) |
+| **Primary Agent** | Session-facing agent the user talks to, one class per mode |
 | **Specialist Agent** | Short-lived child spawned via `spawn_subagent` or delegate tools |
-| **Agent Role** | Preset: prompt + tool allowlist (`coding`, `cowork`, `research`, `review`, `test-runner`) |
-| **Agent Mode** | UI surface: `chat`, `cowork`, `build` (Code), `design` (desktop) or `build` / `cowork` (CLI) |
+| **Agent Role** | Preset: prompt + tool rules (see [Roles](#roles)) |
+| **Agent Mode** | UI surface: `build` (Code), `chat`, `cowork`, `design`, `diagram`, `datahub`, `finance` on desktop; `build` / `cowork` in the CLI |
 
 ## Who decides which agent runs?
 
-1. **User** — Desktop Chat/Cowork/Code/Design tabs, `/cowork`, `/subagent`, `FLEXCREW_MODE=cowork`
-2. **Primary Agent LLM** — Chooses `spawn_subagent`, `delegate_to_cowork`, `delegate_to_coding`, `plan_task`
+1. **User** — The desktop mode menu, `/cowork`, `/subagent`, `FLEXCREW_MODE=cowork`
+2. **Primary Agent LLM** — Chooses `spawn_subagent`, `delegate_to_agent`, `delegate_to_cowork`, `delegate_to_coding`, `plan_task`
 3. **Runtime guardrails** — Tool allowlists, command policy, execution tier (see [guardrails.md](guardrails.md))
 
 ## Roles
@@ -23,9 +23,18 @@ FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** pe
 |------|-------|-------------|
 | `coding` | `CodingAgent` | Code, git, tests, refactors |
 | `cowork` | `CoworkAgent` | Documents, files, research synthesis |
-| `research` | `CoworkAgent` | Web-heavy, read-only files |
-| `review` | `CodingAgent` | Read-only audit |
-| `test-runner` | `CodingAgent` | Run tests/scripts only |
+| `chat` | `ChatAgent` | Questions and answers with read-only tools |
+| `design` | `DesignAgent` | The design canvas |
+| `diagram` | `DiagramAgent` | Mermaid diagrams |
+| `datahub` | `DatahubAgent` | Web data extraction |
+| `finance` | `FinanceAgent` | Cash and portfolio analysis |
+| `explore` | `BaseAgent` | Find and read files, read only, no web |
+| `research` | `BaseAgent` | Web research plus reading files |
+| `review` | `BaseAgent` | Read-only audit |
+| `test-runner` | `BaseAgent` | Run tests, checks and scripts, no edits |
+| `integration`, `email`, `calendar`, `meetings`, `crm` | `BaseAgent` | Connected apps, with connector tools only |
+
+Design, Diagram, DataHub and Finance need the desktop app's canvas, browser or workspace, so they cannot be started as specialists.
 
 ## Class hierarchy
 
@@ -33,7 +42,8 @@ FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** pe
 BaseAgent          — core engine (graph, tools, history, invoke)
 ├── CodingAgent    — role: coding, mode: build
 ├── CoworkAgent    — role: cowork, mode: cowork
-└── BaseAgent      — specialists (research, review, test-runner) via factory
+├── ChatAgent, DesignAgent, DiagramAgent, DatahubAgent, FinanceAgent
+└── (used directly) — explore, research, review, test-runner and connector roles
 ```
 
 ## Factory
@@ -52,12 +62,14 @@ Specialists get isolated `sessionName` (`sub-<id>`), `persistHistory: false`, an
 
 | Tool | Available on |
 |------|----------------|
-| `spawn_subagent({ task, role?, files? })` | Primary agents |
+| `spawn_subagent({ task, role?, files?, … })` | Code and Cowork primaries |
+| `message_subagent` | Code and Cowork primaries |
+| `delegate_to_agent({ agent, task, files?, skills? })` | Code, Cowork and Chat primaries |
 | `delegate_to_cowork({ task })` | Build / coding primary |
 | `delegate_to_coding({ task })` | Cowork primary |
-| `plan_task({ goal })` | Primary agents |
+| `plan_task({ goal })` | Code, Cowork, Design and Diagram primaries |
 
-`spawn_subagent` also takes `agent` (a custom specialist by name, in place of `role`), `run_in_background`, `isolation: "worktree"` (a Git worktree for a `coding` specialist) and `verify` (a second, read-only specialist checks the report). `message_subagent` asks a finished specialist a follow-up. Up to 4 specialists of one chat work at once, and a specialist cannot start specialists. The `explore` role (find and read, read only) joins the roles above. What the user sees is described in [Code workspace → Specialists](code-workspace.md#specialists-parts-of-a-task-done-at-the-same-time).
+`spawn_subagent` also takes `agent` (a custom specialist by name, in place of `role`), `run_in_background`, `isolation: "worktree"` (a Git worktree for a `coding` specialist) and `verify` (a second, read-only specialist checks the report). `message_subagent` asks a finished specialist a follow-up. Up to 4 specialists of one chat work at once, and a specialist cannot start specialists. What the user sees is described in [Code workspace → Specialists](code-workspace.md#specialists-parts-of-a-task-done-at-the-same-time).
 
 ## Slash commands
 
@@ -68,7 +80,7 @@ Specialists get isolated `sessionName` (`sub-<id>`), `persistHistory: false`, an
 
 ## Supervisor
 
-Set `FLEXCREW_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, the supervisor classifies the task and auto-delegates to the right specialist when the role differs from the Primary Agent.
+Set `FLEXCREW_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, the supervisor classifies the task and hands it to the right specialist when the role differs from the Primary Agent. It is off by default and never runs for specialists or connector chats.
 
 ## Key files
 
@@ -81,4 +93,4 @@ Set `FLEXCREW_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, the 
 - `packages/core/src/execution/executionRouter.ts` — policy + tier routing
 - `packages/core/src/tools/subagent/spawnSubagent.ts`
 - `packages/core/src/tools/orchestration/`
-- `packages/core/src/services/subagentRegistry.ts`
+- `packages/core/src/services/agent/subagentRegistry.ts`

@@ -9,8 +9,8 @@ FlexCrew Desktop lets you talk instead of type. This guide covers using voice, s
 | Feature | What it does | Where |
 |---|---|---|
 | **Dictation** | Types what you say into the message box, at the cursor. You check it, then send. | Microphone button in Chat, Ask Finance, side chat and the Crew; or hold your hold-to-talk shortcut (default `Alt+Space`) |
-| **Voice call (your chat model)** | A spoken conversation with the model you picked (Claude, Ollama, OpenAI, …): speech → text → your model → spoken reply. Uses your project context, tools and approvals. | Phone button in Chat, Cowork, Code, Design and Diagram |
-| **Live voice call** | OpenAI Realtime or Gemini Live hears and answers in one stream; fast, and you can interrupt mid-sentence. Workspace tasks are handed to FlexCrew. | Same phone button, when an OpenAI or Google key is saved |
+| **Voice call (your chat model)** | A spoken conversation with the model you picked (Claude, Ollama, OpenAI, …): speech → text → your model → spoken reply. Uses your project context, tools and approvals. | Call button beside the microphone in Chat, Cowork, Code, Design and Diagram |
+| **Live voice call** | OpenAI Realtime or Gemini Live hears and answers in one stream; fast, and you can interrupt mid-sentence. Workspace tasks are handed to FlexCrew. | Same call button, when an OpenAI or Google key is saved |
 | **Screen & camera** | Share a screen, window or camera during a call. Live calls watch continuously; chat-model calls attach a snapshot each time you finish speaking. "Snap & Ask" asks about the current frame. | Call controls |
 | **Call summary** | After you hang up, a short note (Summary / Decisions / Follow-ups) is added to the chat. Tiny calls are skipped. | Automatic; turn off in Settings → Voice |
 | **Read aloud** | Speaks any agent reply in your chosen voice and speed, highlighting the current sentence. | Speaker button under each reply |
@@ -87,7 +87,7 @@ Output goes to `native/voice-stt/bin/<platform>/` (gitignored). In development t
   ```bash
   ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install
   ```
-- **Tests.** `pnpm --filter @flexcrew/desktop test` runs the voice, Crew and attachment suites under Node (`node --import tsx --test`). Core voice rules are covered by `pnpm --filter @flexcrew/core exec vitest run tests/unit/services/voice.test.ts tests/unit/services/voiceServer.test.ts`. The host-side services (speech-to-text, text-to-speech, live voice, offline models, call summary) live in `packages/core/src/services/voice/server/` and get settings and the offline worker through ports; the desktop app wires them in `apps/desktop/src/main/voice/voiceHost.ts`.
+- **Tests.** `pnpm --filter @flexcrew/desktop test` runs the desktop unit tests (Vitest), then the voice, Crew, attachment, chat import and Finance portfolio suites under Node (`node --import tsx --test`). Core voice rules are covered by `pnpm --filter @flexcrew/core exec vitest run tests/unit/services/voice.test.ts tests/unit/services/voiceServer.test.ts`. The host-side services (speech-to-text, text-to-speech, live voice, offline models, call summary) live in `packages/core/src/services/voice/server/` and get settings and the offline worker through ports; the desktop app wires them in `apps/desktop/src/main/voice/voiceHost.ts`.
 - **Packaging.** `onnxruntime-node` and `sharp` are loaded at runtime and unpacked from the asar archive. Verify a packaged build (`electron-builder`) before a release.
 
 ---
@@ -113,4 +113,4 @@ Output goes to `native/voice-stt/bin/<platform>/` (gitignored). In development t
 - API keys never leave the desktop app's main process. OpenAI live calls receive a short-lived session secret; the Gemini connection is held by the main process.
 - Nothing is captured from your screen or camera until you choose a source in a call, and a picked source expires after 10 seconds if unused.
 - Anything a call asks FlexCrew to do in your workspace goes through the normal approval flow.
-- The Desktop Crew runs in a locked-down window. It can answer only the approval currently shown, only with **Allow once** or **Deny**, after a short delay. Sensitive and high-impact approvals (network access, connected apps, files outside your project, deleting files, controlling other apps) must be reviewed in the main window.
+- The Desktop Crew runs in a locked-down window. It can answer only the approval currently shown, only with **Allow once** or **Deny**, after a short delay. Sensitive and high-impact approvals (network access for skills, connected apps, files outside your project, the background browser, changes on other machines, deleting files, controlling other apps) must be reviewed in the main window.

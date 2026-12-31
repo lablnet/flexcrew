@@ -18,9 +18,9 @@ For example:
 Explain the findings and suggest charts without filling in missing values.
 ```
 
-You can also describe a task naturally and let the agent discover a relevant skill. In the CLI, `/skills` lists the skills designated for the current role and `/skills <name>` displays public metadata. These commands do not print private instructions or execute the skill.
+You can also describe a task naturally and let the agent discover a relevant skill. In the CLI, `/skills` lists the skills designated for the current role and `/skills <name>` shows that skill's source, location and full instructions in your terminal. Neither command executes the skill.
 
-When a skill is loaded, activity displays a short receipt such as **Reading data-analysis skill**. Instructions are supplied privately to the configured model rather than displayed as a tool result.
+When a skill is loaded, activity displays a short receipt such as **Reading data-analysis skill**. The instructions go to the configured model and are not shown as a tool result.
 
 ## What is in the library?
 
@@ -47,22 +47,22 @@ Open **Settings → Skills**, search for a skill, and select it.
 | Status | Meaning | Next step |
 | --- | --- | --- |
 | Instructions only | No bundled executable operations, or this agent can read guidance but cannot run its scripts. | Use its guidance with permitted tools, or choose an appropriate agent for execution. |
-| Not checked | Dependencies have not been verified. | Run checks when a supported native VM is configured. |
+| Not checked | Dependencies have not been verified. | Run checks once a native VM is installed and configured. |
 | Ready | All bundled operations passed their declared interpreter and dependency checks. | Execute the requested operation, then validate its result. A readiness check does not run the script. |
 | Partly ready | Some operations passed while others remain blocked or unverified. | Inspect the per-operation report. Creation and rendering may need different dependencies. |
 | Blocked | Permissions, transport, dependencies, or runtime availability prevent execution. | Read the blocker and repair guidance before retrying. |
 
 Opening the catalog does not start the VM. **Run checks** may start a configured native VM for a bounded dependency probe. It does not run the skill scripts, install packages, access the network, or share host folders. Check timestamps help you decide when to recheck after changing the runtime.
 
-## Runtime availability in this release
+## Runtime availability
 
-**The skills foundation is implemented; completing the bundled native VM runtime is separate follow-up work.** A stock installation may therefore report **VM Offline** or block executable operations. The catalog, instruction-based workflows, mentions, diagnostics interface, and artifact viewer do not imply that VM-backed scripts are ready to run.
+Skills with scripts need FlexCrew's native VM runtime, which exists for macOS (Apple Silicon), Linux and Windows and is **installed separately** from the app: see [Build and install the native runtime](vm_execution.md#build-and-install-the-native-runtime). Until it is installed and started, FlexCrew reports **VM offline** and blocks executable operations. The catalog, instruction-based workflows, mentions, diagnostics, and the artifact viewer work without it.
 
 Bundled scripts require a verified native VM with guest command transport, workspace mounts, and the necessary dependencies. They never fall back to the host or Docker. Script network access requires explicit, one-time approval; passing diagnostics or enabling automatic shell approval does not grant it.
 
 When the VM is unavailable, use instruction-based workflows with your agent’s permitted tools. Do not fabricate dependency results, add an unverified capability descriptor, or bypass the runtime checks. See [VM execution](vm_execution.md) and [detailed diagnostics](skill-diagnostics.md).
 
-External CLI agents cannot load private skill instructions without a private content transport. Use a built-in model-backed agent for that workflow. Finance and DataHub do not gain general skill tools through the diagnostics screen.
+External CLI agents (such as Claude Code or Codex CLI) do not receive the text of a loaded skill. Use an API or Ollama model when you want to work with skills. Finance and DataHub do not gain general skill tools through the diagnostics screen.
 
 ## Review generated artifacts
 
@@ -77,7 +77,7 @@ The artifact viewer can inspect existing files even when skill-script execution 
 
 ## Add your own workflow
 
-Use your editor to create a `SKILL.md` file in either location:
+Use your editor to create a `SKILL.md` file in either location. You can also run `/skillify <name>` to start a project skill, or, in the desktop app, open the command palette and choose **Record a skill…** to draft a personal one from something you do on screen.
 
 | Scope | Location |
 | --- | --- |
@@ -117,13 +117,13 @@ Hooks are separate: use a skill for reusable task guidance and a hook for checks
 
 ## Privacy and troubleshooting
 
-Names, descriptions, readiness metadata, and original task deliverables can be displayed. Private skill bodies and reference/source files are kept out of normal tool results and exports. Activated instructions still reach your configured model provider, so this is not a claim of offline-only processing or protection against the local machine’s owner. See [skill source confidentiality](skill-confidentiality.md).
+Names, descriptions, readiness metadata, and original task deliverables can be displayed. Skill bodies and reference/source files are kept out of normal tool results and exports. The source of the built-in skills is public in the FlexCrew repository; these controls only limit what an agent repeats. Activated instructions still reach your configured model provider, so this is not a claim of offline-only processing or protection against the local machine’s owner. See [skill source confidentiality](skill-confidentiality.md).
 
 | Symptom | What to check |
 | --- | --- |
 | Every skill says Chat agent | That is the selected diagnostic context. Choose **Code** or **Cowork** when the task needs their tools. |
 | A skill is instruction-only | Check its bundled operations and the current role’s permissions; this can be normal. |
-| The VM is offline | Read the runtime’s blocker. Native VM completion is separate work; adding a descriptor alone does not implement it. |
+| The VM is offline | Read the runtime’s blocker, then install and start the native runtime. See [VM execution](vm_execution.md#build-and-install-the-native-runtime). |
 | Creation works but rendering is blocked | Inspect dependencies for that individual operation, such as LibreOffice or a PDF rasterizer. |
 | No skill appears after editing | Check the location/frontmatter, refresh Settings, and reopen the workspace. Verify precedence if another package has the same name. |
 | A dependency check says Ready but a task fails | Read the operation error and validate its inputs. Diagnostics inspect declared dependencies, not complete runtime behavior. |

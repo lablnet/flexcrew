@@ -10,7 +10,7 @@ Open Cowork, choose its workspace, then configure services under **Settings → 
 flexcrew --mode cowork --project /path/to/workspace "Summarize this week's meetings"
 ```
 
-Use `FLEXCREW_MODE=cowork` for environment-based configuration. Earlier `--mode integration` / `FLEXCREW_MODE=integration` invocations alias Cowork. Existing `integration-*` conversations appear in Cowork recents and reopen without renaming or discarding history. Select the same workspace folder to reuse its workspace-specific connector configuration and credentials.
+Use `FLEXCREW_MODE=cowork` for environment-based configuration. Earlier `--mode integration` / `FLEXCREW_MODE=integration` invocations alias Cowork. Existing `integration-*` conversations appear in Cowork recents and reopen without renaming or discarding history. Select the same workspace folder to reuse its project-local connectors and its credentials.
 
 API/Ollama models and supported desktop local CLI tool bridges can use the configured connector tools. Local CLI providers without the bridge can still perform their normal Cowork tasks but do not gain connector tools; bridge restrictions may omit subagent delegation.
 
@@ -36,9 +36,9 @@ Ask Cowork to use an `email`, `calendar`, `meetings` or `crm` helper for focused
 
 ## API credentials
 
-Connector configuration can live in the per-user workspace store or in a project-local override. Desktop API credentials are stored with OS encryption; configuration files contain opaque references. New references are bound to the workspace, and legacy references are bound on first use. Copying a bound reference into another workspace does not grant access. Re-enter credentials there instead.
+Connector configuration lives in `~/.flexcrew/mcp.json`, which every project uses, or in a project-local `<project>/.flexcrew/mcp.json`, which wins when both name the same connector. Desktop API credentials are stored with OS encryption; configuration files contain opaque references. New references are bound to the workspace, and legacy references are bound on first use. Copying a bound reference into another workspace does not grant access. Re-enter credentials there instead.
 
-Changing a connector endpoint or executable requires re-entering credentials rather than silently forwarding existing values. Removing/replacing a desktop configuration cleans up unused credential references while retaining references shared by either config scope. The CLI's explicit environment/header credentials remain in owner-only workspace configuration files; do not commit secrets in project-local configuration.
+Changing a connector endpoint or executable requires re-entering credentials rather than silently forwarding existing values. Removing/replacing a desktop configuration cleans up unused credential references while retaining references shared by either config scope. The CLI's explicit environment/header credentials are stored as written in those configuration files, which FlexCrew saves readable by you only; do not commit secrets in project-local configuration.
 
 ## HTTP/SSE OAuth
 
@@ -86,4 +86,4 @@ pnpm --filter @flexcrew/desktop typecheck
 
 Native service tests require Node 22.18+ and exercise actual token persistence, endpoint validation, refresh behavior, disconnect races, and policy intersections. The browser callback test requires a localhost listener and reports a skip if the environment blocks it. Unit tests cover file approvals, symlink escapes, ignored/private paths, connector/Git decisions, helper restrictions, deny rules, and bypass prevention.
 
-Before release, manually verify desktop mode switching, new sessions/recents, local-file attachments, denial/approval prompts, helper tool calls, and sign-in/refresh/disconnect against a real configured provider. Current consolidation verification: the monorepo build, core build, desktop type checks, focused Cowork connector/approval tests and native history/policy checks pass. The native OAuth callback test is skipped where localhost listeners are blocked. The broader core suite reported four storage migration/schedule assertion failures; those are tracked separately from the Cowork connector checks. Manual desktop/provider verification still requires an environment with the Electron native binding and localhost access.
+Before release, manually verify desktop mode switching, new sessions/recents, local-file attachments, denial/approval prompts, helper tool calls, and sign-in/refresh/disconnect against a real configured provider. This needs an environment with the Electron native binding and localhost access.

@@ -41,14 +41,13 @@ From the **flexcrew repo root** (not `example/`):
 ```bash
 pnpm install
 pnpm build
-cp .env.example .env
 ```
 
-Edit `.env`:
+Create a `.env` file:
 
 ```env
 # Remote model (pick one provider)
-FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-sonnet-5-6
 ANTHROPIC_API_KEY=sk-ant-...
 
 # OR local Ollama (no API key)

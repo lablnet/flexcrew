@@ -1,14 +1,14 @@
 # Desktop settings
 
-Open the user avatar menu at the bottom of the sidebar and choose **Settings**.
-The collapsed sidebar also has a Settings button. First launch opens provider setup
+Choose **Settings** at the bottom of the icon rail, or press ⌘, (Ctrl+, on Windows and Linux).
+Settings opens as a full page over the app. First launch opens provider setup
 when there is no configured default provider/model. Setup can be skipped; starting
 a conversation without a configured provider opens it again.
 
-Provider cards retain their own in-memory drafts while the Settings dialog remains open.
+Provider cards retain their own in-memory drafts while Settings remains open.
 Switching cards does not discard entered keys, discovered models, or enabled selections.
-Save an individual provider without closing setup, or use **Save all & finish setup**
-to save every edited provider before leaving. The first saved provider becomes the default
+Save an individual provider on its card, or use **Save all & close** to save every edited
+provider before leaving (**Save and continue** in first-launch setup). The first saved provider becomes the default
 unless another provider is explicitly selected as the default.
 
 The temporary-key checkbox is off by default when secure storage is available. Leaving it
@@ -55,7 +55,7 @@ Replacement keys can be saved directly without first forgetting the previous key
 
 The Anthropic card's **Workspace ID** is needed only for a key made for a whole organization. Such a key gets a 400 asking for the `anthropic-workspace-id` header on every request until the ID is entered. A key made inside a workspace leaves it empty.
 
-Saving the Anthropic, OpenAI or Gemini card with a new key (or, for Anthropic, a changed Workspace ID) first asks the provider for its model list, the same free request **Refresh models** makes, and sends the Workspace ID with it. A key the provider refuses, an organization key without a workspace and a workspace ID the provider does not recognise are not saved, and the card says which it was. When the provider cannot be reached the key is saved as before, so being offline never blocks Settings (`checkCredentials` in `settingsService.ts`, `KeyRefusedError` in `providerDiscovery.ts`).
+Saving the Anthropic, OpenAI or Gemini card with a new key (or, for Anthropic, a changed Workspace ID) first asks the provider for its model list, the same free request **Test connection & refresh models** makes, and sends the Workspace ID with it. A key the provider refuses, an organization key without a workspace and a workspace ID the provider does not recognise are not saved, and the card says which it was. When the provider cannot be reached the key is saved as before, so being offline never blocks Settings (`checkCredentials` in `settingsService.ts`, `KeyRefusedError` in `providerDiscovery.ts`).
 
 When a turn fails because of the provider, the chat shows one plain sentence instead of the provider's raw reply. This covers a refused key, a key that needs a workspace, no credits, a model the key cannot use, rate limits, overload, and saved keys that cannot be unlocked. When the fix is in Settings, the error card has an **Open settings** button. The rules live in core `services/llm/providerErrors.ts` (`describeProviderError`, `turnErrorMessage`, `errorOpensModelSettings`) and read only the status, the error type and a few known markers. The provider's own text is never shown. They apply to every mode, Side Chat, chats beside the open one and in their own window, and schedule runs. Unknown errors keep their own message. The hint added when a model cannot be created is host-specific (`setModelSetupHint`): the CLI names the environment variables, and the desktop points to Settings.
 
@@ -73,11 +73,11 @@ Search matches display names and model IDs. Arrow keys, Enter and Escape are sup
 disabled models are excluded and both controls are disabled during an active turn.
 
 **Effort.** When the chosen model supports it, an effort menu sits next to the model picker in the composer: Default, Low, Medium, High, Extra high and Max. It saves the **Effort** preference in Settings → Agent & generation, so, like the model, it applies to every chat and mode. It is sent as each provider's own control (core `services/llm/effort.ts`):
-- Claude models from 4.5 on get `output_config.effort`, with adaptive thinking turned on for Opus 4.6 to 4.8 and Sonnet 4.6, which do not think by default.
+- Claude Opus from 4.5 on, Sonnet from 4.6 on and the Claude 5 models get `output_config.effort`, with adaptive thinking turned on for Opus 4.6 to 4.8 and Sonnet 4.6, which do not think by default.
 - OpenAI reasoning models (o-series, GPT-5 family) get `reasoning.effort` (Low to High).
 - Claude Code gets `--effort`.
 
-A level a model lacks is sent as the nearest lower one (Max on GPT-5 is High). Models without a control (Gemini, Ollama, OpenAI-compatible servers, other CLIs, older Claude models) hide the menu. Effort no longer changes the temperature. `/effort <level>` changes it for the open chat until settings change.
+A level a model lacks is sent as the nearest lower one (Max on GPT-5 is High). Models without a control (Gemini, Ollama, OpenAI-compatible servers, other CLIs, older Claude models) hide the menu. Effort does not change the temperature. `/effort <level>` changes it for the open chat until settings change.
 
 Assistant replies show their captured model ID beside FlexCrew, including during streaming.
 The provider-qualified ID is available on hover. Model provenance is stored in assistant
@@ -91,8 +91,8 @@ by this request preparation, and incomplete unsigned Claude thinking is not sent
 
 The context badge estimates tokens in the conversation, system instructions and tool schemas;
 it is not billing usage. Its limit follows the selected model: a Settings override takes priority,
-then saved provider metadata (Anthropic max_input_tokens, Gemini inputTokenLimit, compatible context_length, or Ollama's
-running allocation from /api/ps), then built-in model defaults. Unknown/local limits are explicitly
+then saved provider metadata (Anthropic max_input_tokens, Gemini inputTokenLimit, compatible context_length, or for Ollama
+the model's maximum capped at 32,768 tokens, or its running allocation from /api/ps when that is larger), then built-in model defaults. Unknown/local limits are explicitly
 marked as estimates. Refresh models and save the provider to update discovered limits. Switching
 models recalculates the percentage without clearing the conversation. The tooltip identifies
 the active model and limit source. For reported or overridden Ollama windows, numCtx is passed
@@ -114,12 +114,15 @@ FlexCrew can detect and connect existing command-line coding agents installed on
 - **Cursor Agent (`cursor-cli`)**: Uses `agent` or `cursor-agent` CLI binary.
 - **Antigravity CLI (`antigravity-cli`)**: Uses the `agy` CLI binary.
 - **Codex CLI (`codex-cli`)**: Uses the `codex` CLI binary with full tool bridging and image input support.
+- **Grok Build (`grok-cli`)**: Uses the `grok` or `grok-build` CLI binary.
+
+Cursor, Antigravity and Grok Build connections are chat only, with text input and no FlexCrew tools.
 
 ### Discovery & Environment
-The desktop settings service scans standard paths across macOS, Windows, and Linux (including `/usr/local/bin`, `/opt/homebrew/bin`, `~/.local/bin`, `AppData`, and application resource bundles). When installed, local agents can be connected with a single click in **Settings > Local Agents** or configured as the active provider.
+The desktop settings service scans standard paths across macOS, Windows, and Linux (including `/usr/local/bin`, `/opt/homebrew/bin`, `~/.local/bin`, `AppData`, and application resource bundles). When installed, local agents can be connected with a single click under **Use an installed agent** in **Settings → Models & providers** or configured as the active provider.
 
 ### Ephemeral Turn-Level MCP Tool Bridge
-For CLI agents supporting tools (such as Claude Code and Codex), FlexCrew spins up a lightweight ephemeral loopback MCP server (`TurnServer`) scoped strictly per turn. This exposes FlexCrew's active workspace tools (file read/write/edit, text search, diffs, terminal execution) to the local CLI subprocess, with process-tree cleanup and session deadlines ensuring clean termination on stop or timeout.
+For the CLI agents that support tools (Claude Code and Codex), FlexCrew spins up a lightweight ephemeral loopback MCP server (`openTurnToolServer` in core `services/mcp/turnServer.ts`) scoped strictly per turn. This exposes FlexCrew's active workspace tools (file read/write/edit, text search, diffs, terminal execution) to the local CLI subprocess, with process-tree cleanup and session deadlines ensuring clean termination on stop or timeout.
 
 How a CLI turn behaves:
 - **No fixed time limit.** A turn stops only when the CLI has been quiet for five minutes, with no output and no tool call. A running FlexCrew tool (a long test run) does not count as quiet. The turn also stops after an hour of work, and time spent answering an approval does not count (`localAgents/deadline.ts`). The error says what happened, and "continue" picks the work up again.
@@ -127,11 +130,11 @@ How a CLI turn behaves:
 - **Reads run in parallel.** The CLI may run several tools that only read at the same time (the read-only specialist's set, `EXPLORE_ALLOWED`). Anything that writes, runs a command or asks you still runs alone.
 - **No hidden helpers.** Tools that start another FlexCrew agent (`spawn_subagent`, `delegate_to_*`) are not offered through the bridge, because that agent would have no workspace tools there.
 - **Other chats stay usable.** A chat whose CLI turn is running keeps working in the background when you open another chat, like any other chat. Changing that chat's own folder or mode still waits for the turn.
-- **Windows.** Shell commands are refused while protected skill folders exist, because Windows has no sandbox adapter yet (`execution/protectedCommand.ts`). This applies to every model, not only CLIs, and is a known open item.
+- **Windows.** Shell commands are refused while protected skill folders exist, because FlexCrew has no sandbox for Windows (`execution/protectedCommand.ts`). This applies to every model, not only CLIs.
 
 ## Preferences
 
-General, Agent & generation, Permissions & workspace, Browser & network, and Advanced
+General, Agent & generation, Permissions & workspace, Browser & network, and Virtual machines
 sections expose saved configuration for generation limits, context compaction, instruction
 prompts, tool allow/block lists, workspace access, browser timeouts, encrypted proxy
 authentication, and native VM paths. Generation changes apply between turns. Workspace
@@ -204,16 +207,18 @@ Plugins reuse `PluginManager` and its reload lifecycle. Add a trusted plugin fol
 and enable/disable installed plugins. Disabling removes its registered commands/tools on reload.
 Plugin preference scope is app-wide; plugin discovery still uses the current workspace.
 
-Connectors are the remote-service view of MCP configuration, not a separate duplicate store
-or an OAuth catalog. HTTP, SSE, and local executable servers use the existing MCP services.
-User configuration remains scoped per project under the global home; project-local MCP
-entries override it. Editing an existing server preserves its scope. Newly entered headers
+Connectors are the remote-service view of MCP configuration, not a separate duplicate store.
+Add one from the searchable **Connector Catalog** or with **Add Custom MCP**. Connectors that
+use OAuth have **Sign in / reconnect** and **Disconnect account** buttons.
+HTTP, SSE, and local executable servers use the existing MCP services.
+User configuration lives in `$FLEXCREW_HOME/mcp.json` and applies to every project; project-local
+entries (`<project>/.flexcrew/mcp.json`) override it. Editing an existing server preserves its scope. Newly entered headers
 and environment values are encrypted and referenced from MCP configuration. Existing
 plaintext MCP credentials are preserved until explicitly replaced.
 
 MCP references require the desktop credential resolver; the CLI fails clearly on such
 references rather than treating an opaque ID as a credential. Reload executes explicitly
-configured local server commands. No marketplace or automatic plugin installation is added.
+configured local server commands. There is no plugin marketplace, and plugins are never installed automatically.
 
 Desktop startup does not wait for MCP discovery. Connections initialize in the background
 with at most five handshakes in progress. Settings refreshes their queued, connecting,

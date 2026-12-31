@@ -51,7 +51,7 @@ test('the homepage links to skills and the repository has a discoverable user gu
   assert(page.includes('href="/features/skills/"'));
   assert(page.includes('href="/features/skills/#getting-started"'));
   const guide=await readFile(new URL('../../../docs/skills.md',import.meta.url),'utf8');
-  assert.match(guide,/completing the bundled native VM runtime is separate follow-up work/);
+  assert.match(guide,/native VM runtime.*\*\*installed separately\*\*/);
   for(const [,file] of guide.matchAll(/\]\(([^)#]+\.md)(?:#[^)]*)?\)/g)) {
     await access(new URL(`../../../docs/${file}`,import.meta.url));
   }

@@ -12,11 +12,29 @@
 ├── langgraph/           # LangGraph checkpoints
 ├── checkpoints/         # Auto-snapshots before file edits
 ├── permissions.json     # Allow/deny rules for approvals
-├── mcp.json             # User/global MCP overrides
+├── connector-auth/      # Connector sign-in tokens (OAuth)
+├── memory/              # Notes the agent keeps for this project
 ├── tasks/               # Background task logs
 ├── exports/             # Session exports
 ├── input_history.json   # Prompt input history
 └── llm_debug.json       # LLM debug log
+```
+
+Data shared by all projects sits directly in `~/.flexcrew/`, for example:
+
+```
+~/.flexcrew/
+├── mcp.json             # User/global MCP servers
+├── skills/              # Personal skills
+├── plugins/             # Personal plugins
+├── hooks/               # Hooks that run in every project
+├── agents/              # Custom specialists
+├── memory/              # Notes the agent keeps for every project
+├── attachments/         # Files added to chats
+├── datahub/             # DataHub templates and datasets (datahub.sqlite)
+├── finance/workspaces/  # Finance workspaces
+├── models/voice/        # Downloaded offline speech models
+└── vm/                  # Native VM runtime
 ```
 
 **Project-local config** (`<project>/.flexcrew/` — stays in the repo):
@@ -25,8 +43,9 @@
 .flexcrew/
 ├── skills/              # Project skills — metadata catalog; instructions load on demand
 ├── plugins/             # Plugin packages
-├── hooks/               # pre-tool, post-tool, post-edit scripts
-└── mcp.json             # Project MCP servers (merged with global store)
+├── agents/              # Custom specialists for this project
+├── hooks/               # pre-tool, post-tool, post-edit scripts (run only in trusted workspaces)
+└── mcp.json             # Project MCP servers (merged with ~/.flexcrew/mcp.json; the project's entry wins)
 ```
 
 ## Permission rules
@@ -50,7 +69,7 @@ Force re-import (overwrites existing SQLite rows from legacy JSON):
 pnpm --filter @flexcrew/core migrate:sqlite -- --force
 ```
 
-Migration runs automatically on first app launch when legacy JSON is found. Legacy files are kept as backup.
+Migration also runs automatically the first time a project's sessions or schedules are opened and legacy JSON is found. Legacy files are kept as backup.
 
 **Desktop dev:** Electron uses a different Node ABI than the CLI. After `pnpm install` or core changes, rebuild the SQLite native module:
 

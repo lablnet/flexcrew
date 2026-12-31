@@ -1,8 +1,5 @@
 # Remote machines in Code and Cowork (server tools)
 
-Status: on `feat/server-agent` (PR 86). Reworked 2026-12-04 after review: there is no separate
-Server mode any more. Written 2026-12-02.
-
 ## What it is for
 
 Code and Cowork chats can look after the user's remote machines: a VPS or server over SSH, or a
@@ -11,16 +8,18 @@ and check the service came up", "install PostgreSQL 16 there" or "tell me when t
 of memory error". The agent reads what it needs on the machine, explains what it found, and changes
 things only after you approve each change.
 
-A Code chat that works in a project folder on a machine (`docs/remote-sessions.md`) is a different
-thing and is unchanged. The server tools work on the machine itself (services, packages, logs,
-config files under `/etc`) from any Code or Cowork chat, and each call names the machine.
+A Code chat that works in a project folder on a machine ([Remote machines: SSH and
+WSL](remote-sessions.md)) is a different thing. The server tools work on the machine itself (services,
+packages, logs, config files under `/etc`) from any Code or Cowork chat, and each call names the
+machine.
 
 ## Using it
 
 - **Save a machine.** Tell the agent the address, the user and the key file, for example "connect to
   203.0.113.7 as ubuntu with the key ~/.ssh/Flexcrew.pem". It proposes saving the machine. You approve
   it on a card in the chat, and FlexCrew tests the connection once. Machines can also be added, edited
-  and tested under **Remote machines** in the command palette.
+  and tested under **Remote machines** in the command palette or in Settings. A machine that is
+  switched off there is hidden from the agent.
 - **Passwords and keys are taken out of messages.** When a message holds a password for a machine
   or a pasted private key, FlexCrew replaces it with `******` before the message goes anywhere, sends
   the rest, and says so in the conversation. The model and the saved chat never see it. If the
@@ -45,11 +44,12 @@ config files under `/etc`) from any Code or Cowork chat, and each call names the
   you to run that step in your own terminal.
 - **Log watches.** Ask "tell me when nginx on my web server logs an error" and the agent proposes a
   watch (a service's journal or a log file, a few phrases, an interval from 5 minutes to a day).
-  After you approve, the app checks only the new lines at that interval while it is open, without
-  using the model, and shows a notification when a line contains one of the phrases. "Log watches and
-  alerts…" in the command palette (or a click on the notification) lists them. Pause, resume or
-  remove a watch there. **Look into it** opens a new chat with the alert in the message box, naming
-  the machine. Nothing is sent until you send it.
+  After you approve, the app checks only the new lines at that interval (15 minutes unless you say
+  otherwise) while it is open, without using the model, and shows a notification when a line contains
+  one of the phrases. "Log watches and alerts…" in the command palette, a click on the notification, or
+  **Settings → Remote machines** lists them. Pause, resume or remove a
+  watch there. **Look into it** opens a new chat with the alert in the message box, naming the machine.
+  Nothing is sent until you send it.
 - **Checks on a schedule.** A schedule (Scheduled in the rail) can run a Code or Cowork prompt such
   as "check the nginx and API logs on my web server for errors since yesterday and tell me what you
   find" every night at 2 AM. Reading needs no approval, so it runs unattended; any change it wants to
@@ -61,8 +61,8 @@ You need a machine that runs `sshd`. On a Mac, Remote Login (System Settings →
 is enough to try the tools against the Mac itself (no systemd there, so the service and journal
 tools say so). For the whole set, a Linux machine with systemd is best:
 
-1. **Windows:** a WSL distribution with systemd and `sshd` on port 2222. This is what the PR was
-   tested with:
+1. **Windows:** a WSL distribution with systemd and `sshd` on port 2222. The server tools were tested
+   with this setup:
    ```
    wsl --import FlexCrewTest H:\wsl\flexcrew-test ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz
    ```
@@ -83,17 +83,18 @@ Then, in a Code chat:
    card shows the difference), the config test and the reload. The old file is in `~/.flexcrew-backups/`.
 5. "Restart nginx", then deny it. Nothing changes.
 6. "Tell me when /var/log/nginx/error.log has 'emerg' in it." Approve the watch. Write a matching line
-   on the machine; within a minute or two a notification appears.
+   on the machine; the notification appears at the next check (5 minutes at the soonest). To check
+   sooner, pause and resume the watch.
 7. Send "ssh to my test server as root, the password is Hunter2! and check the disk". The message
    goes out as "… the password is ****** and check the disk", and a note in the conversation says a
    password was taken out.
 
-## Design
+## How it works
 
-| Question | Decision | Why |
+| Part | How | Why |
 |---|---|---|
-| Where it lives | Tools in the global list (`tools/server/`), so Code and Cowork agents have them; roles with their own allow list (Chat, Design, Diagram, Finance, DataHub, read-only specialists) do not. No separate mode, role or chats | One place to work in; a deploy and the code it ships are the same conversation |
-| Which machine | Every tool takes `machine`, a saved name. Core finds it through the `ServerMachines` port (`services/server/machines.ts`, desktop `main/server/serverMachines.ts` over `remoteHost`); an unknown name is refused with the saved names | Same machines as Remote machines; core never reads the file itself |
+| Where it lives | Tools in the global list (`tools/server/`), so Code and Cowork agents have them; roles with their own allow list (Chat, Design, Diagram, Finance, DataHub, read-only specialists) do not. There is no separate mode, role or chat for servers | One place to work in; a deploy and the code it ships are the same conversation |
+| Which machine | Every tool takes `machine`, a saved name. Core finds it through the `ServerMachines` port (`services/server/machines.ts`, desktop `main/server/serverMachines.ts` over `remoteHost`); an unknown name is refused with the saved names, and a machine that is switched off is left out | Same machines as Remote machines; core never reads the file itself |
 | Saving a machine | `remote_machines` (`list`, `add`): fields checked by `normalizeConnection`, no password field, the user approves on a card, then one connection test | The user gives the address and key path in their own words |
 | Passwords | `redactPasswordShare` (`services/server/passwordShare.ts`) takes machine passwords and private key blocks out of a message in the host (`turns.ts`: send, add to this turn, Side Chat) and sends the rest with `******`. A password is kept only in memory (`main/server/removedSecrets.ts`, per chat, ten minutes, handed out once) for `remote_machines` with `password_from_message`, which puts it in the keyring | A password in the chat would go to the model provider, but the user should not have to send the message again |
 | Working folder | The user's home on the machine (`homeFolderOf`, read once per machine address) | Commands run there; backups go under it |
@@ -117,11 +118,12 @@ Then, in a Code chat:
   `server_run`, `server_watch_logs`, sharing `serverTool.ts`. Descriptions in `prompts/tools/server/`;
   `SERVER_TOOLS_GUIDE` (`serverGuide.ts`) is added to the Code and Cowork role prompts.
 - Desktop host: `main/server/serverMachines.ts`, `main/server/logWatchHost.ts` and `logWatchRuntime.ts`
-  (one-minute timer, notifications), the password refusal in `main/agentHost/turns.ts`, IPC
-  `server:watches`, `server:watch-enabled`, `server:watch-remove`, `server:alert-dismiss`, events
+  (one-minute timer, notifications), `removedSecrets.ts` and the password removal in
+  `main/agentHost/turns.ts`, IPC `server:watches`,
+  `server:watch-enabled`, `server:watch-remove`, `server:alert-dismiss`, events
   `server:watches-changed` and `server:open-watches`.
-- Renderer: `LogWatchesDialog` + `useLogWatches` + `lib/logWatches.ts`, the `open-log-watches` app
-  command and palette entry.
+- Renderer: `LogWatchesDialog` and `RemoteMachinesSettings` over `useLogWatches` and
+  `lib/logWatches.ts`, the `open-log-watches` app command and palette entry.
 
 ## Tests
 
@@ -133,14 +135,22 @@ Then, in a Code chat:
   machine (`user@host:port` and `FLEXCREW_TEST_SSH_KEY` a key file) it runs against that real `sshd`;
   without it, it checks what needs no machine.
 
-## Not done
+## Limits
 
-- Web app (no SSH there) and CLI (no saved machines yet).
-- Fleet work (one task on many machines), container platforms as their own tools, Windows servers.
+- Only the desktop app has the server tools' machines: the web app has no SSH, and the CLI has no saved
+  machines.
+- One machine per tool call. There is no single task that runs on many machines at once, no tools of
+  their own for container platforms, and no support for Windows servers.
+- Services and journals need systemd. Packages work with apt, dnf, yum, apk, pacman and zypper.
+- Files up to 256 KB can be read or changed. `server_run` stops a command after 2 minutes unless the
+  agent asks for longer, 15 minutes at most.
+- At most 20 log watches, with up to 10 phrases each. The last 50 alerts are kept.
+- Switching a machine off hides it from the agent but does not pause its log watches.
 - A password taken out of a message is used only to save a machine; `sudo` that needs a password still
   asks the user to run that step in their terminal.
 - The detection is a set of patterns: an unusual way of writing a password can slip through, and a
-  word after "password" in a sentence about a machine can be taken out by mistake.
+  word after "password" in a sentence about a machine can be taken out by mistake. A message that
+  starts with `/` (a slash command) is not checked.
 - `server_read_file` checks the real path and then reads it in a second command; someone who can
   change links on the machine in between could swap the target.
 - A journal watch that has never had an entry starts from the time of its last good check, read by

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { DEFAULT_MODEL } from '../../../src/agent/constants.js';
 import { ConfigManager } from '../../../src/config/loader.js';
 
 describe('ConfigManager.loadFromEnv', () => {
@@ -31,7 +32,7 @@ describe('ConfigManager.loadFromEnv', () => {
     vi.stubEnv('FLEXCREW_CONTEXT_WINDOW', '');
     const config = ConfigManager.loadFromEnv(tmpDir);
     expect(config.projectRoot).toBe(path.resolve(tmpDir));
-    expect(config.model).toBe('anthropic:claude-3-5-sonnet-20241022');
+    expect(config.model).toBe(DEFAULT_MODEL);
     expect(config.temperature).toBe(0.2);
     expect(config.contextWindow).toBe(200_000);
     expect(config.autoCompact).toBe(true);

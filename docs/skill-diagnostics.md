@@ -2,7 +2,7 @@
 
 New to skills? Start with the [skills user guide](skills.md).
 
-Open **Customize → Skills** in desktop Settings, search for a skill, then select it. The report is scoped to the current agent, model and workspace. The catalog includes installed skills even when the current role cannot execute them, so the reason remains visible.
+Open **Settings → Skills** in the desktop app, search for a skill, then select it. The report is scoped to the current agent, model and workspace. The catalog includes installed skills even when the current role cannot execute them, so the reason remains visible.
 
 Opening the catalog or selecting a skill does not boot the VM. **Run checks** starts a bounded, network-isolated dependency probe in the same native guest used by skill execution. It shares no host directories, runs no bundled skill scripts and installs nothing. Checks are serialized against active tasks and settings changes. Successful reports show when dependencies were last verified; refresh or recheck after updating packages or changing the runtime.
 
@@ -16,11 +16,11 @@ Opening the catalog or selecting a skill does not boot the VM. **Run checks** st
 
 Dependency checks are per operation. For example, document creation can be ready while rendering is blocked by missing LibreOffice. Executable aliases such as `libreoffice|soffice` and complete alternative groups such as Poppler OR PyMuPDF are respected. Python checks inspect installed distribution metadata in an isolated interpreter; they do not import third-party packages or validate each package's behavior.
 
-Network approval for actual script execution remains separate. A skill declaring network access never receives network permission merely because diagnostics passed. External agent CLIs remain blocked when no private skill-content transport exists. Finance and DataHub do not gain skill execution tools through this view.
+Network approval for actual script execution remains separate. A skill declaring network access never receives network permission merely because diagnostics passed. External agent CLIs that cannot use FlexCrew's tools are shown as blocked. Finance and DataHub do not gain skill execution tools through this view.
 
 Reports expose public metadata, dependency requirements, check results and repair guidance. They never return skill bodies, bundled source or raw guest stdout/stderr over IPC.
 
-The stock native runtime can still report unavailable when guest command transport has not been implemented or installed. Diagnostics explain that blocker; they do not install or implement a VM runtime.
+The native runtime is installed separately, so a new installation reports it as unavailable. Diagnostics explain that blocker; they do not install a VM runtime. See [VM execution](vm_execution.md#build-and-install-the-native-runtime).
 
 ## Verification
 

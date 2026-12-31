@@ -5,8 +5,11 @@ export const EDIT_TOOLS = [
   'apply_search_replace',
 ] as const;
 
+/** The model used when neither settings, `.env` nor `--model` names one. */
+export const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-6';
+
 export const DEFAULT_AGENT_CONFIG = {
-  model: 'anthropic:claude-3-5-sonnet-20241022',
+  model: DEFAULT_MODEL,
   temperature: 0.2,
   projectRoot: process.cwd(),
   contextWindow: 128000,

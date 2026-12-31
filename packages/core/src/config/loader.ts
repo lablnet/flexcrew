@@ -3,6 +3,7 @@ import { normalizePermissionMode } from '../services/agent/approvalPolicy.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
+import { DEFAULT_MODEL } from '../agent/constants.js';
 import { AgentConfig, EffortLevel } from '../types/core.js';
 import { isEffortLevel } from '../services/llm/effort.js';
 import { getMcpConfigPath } from '../paths/flexcrewPaths.js';
@@ -97,7 +98,7 @@ export class ConfigManager {
     const resolvedRoot = explicitRoot ?? (primaryEnv ? path.dirname(primaryEnv) : cwd);
 
     const model =
-      getFlexCrewEnv('MODEL') || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
+      getFlexCrewEnv('MODEL') || process.env.MODEL || DEFAULT_MODEL;
 
     const effortValue = getFlexCrewEnv('EFFORT')?.toLowerCase();
     const effort: EffortLevel | undefined = isEffortLevel(effortValue) ? effortValue : undefined;

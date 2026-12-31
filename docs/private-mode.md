@@ -31,7 +31,7 @@ The desktop rail shows **Private · Offline** or **Private · Internet exception
 - Native runtime startup has a narrow trusted-process exemption: its existing validated hypervisor driver enforces guest networking. The manager rejects guest network requests while private mode forbids shell internet. User commands never receive this exemption.
 - The offline voice worker has its own network boundary and loads model files locally.
 
-Private mode is currently a desktop feature. It does not change standalone CLI or hosted web/server policies.
+Private mode is a desktop feature. It does not change standalone CLI or hosted web/server policies.
 
 ## Verification
 

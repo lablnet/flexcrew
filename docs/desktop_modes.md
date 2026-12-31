@@ -2,34 +2,52 @@
 
 The FlexCrew desktop app (built on Electron, React, and Tailwind CSS) provides a multi-mode workspace tailored for development, coworking, visual design, and background automation.
 
-## Primary Desktop Tabs & Modes
+## Desktop Modes
 
-The sidebar tab switcher and workspace navigation provide four primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces; see [Finance](finance.md) for the Finance workflow, including the Portfolio tab and Settings → Market data):
+The app has seven modes. **Chat**, **Cowork** and **Code** are in the mode menu at the top of the chat list. **Design**, **Diagram**, **DataHub** and **Finance** each have their own page, opened from the icon rail at the left edge of the window.
 
-### 1. Chat Tab (`chat`)
+### 1. Chat (`chat`)
 - **Primary Agent:** `ChatAgent`
 - **Shell Execution:** None (lightweight conversational assistant)
 - **Tool Capabilities:** Web search/fetch, conversation Q&A, and read-only general assistance
 - **Primary Purpose:** Quick questions, brainstorming, and general conversation without modifying workspace files
 
-### 2. Cowork Tab (`cowork`)
+### 2. Cowork (`cowork`)
 - **Primary Agent:** `CoworkAgent`
-- **Shell Execution:** VM / Docker container isolation
+- **Shell Execution:** Isolated, in the environment chosen in Settings → Virtual machines (native VM, Docker or Lima)
 - **Tool Capabilities:** `organize_folder`, `export_deliverable`, deliverable generation, and `delegate_to_coding`
 - **VM Status:** "VM offline" shows in the header only where it matters. Cowork shows it as soon as the VM is not ready, because its commands and skill scripts run there. Other modes show it only after a skill script in that chat was refused for lack of a VM. Hover text says what does not work, and a click opens Settings → Virtual machines.
 - **Primary Purpose:** Document generation, research synthesis, file organization, and project deliverables
 
-### 3. Code Tab (`build`)
+### 3. Code (`build`)
 - **Primary Agent:** `CodingAgent`
-- **Shell Execution:** Host environment (guarded with approval policies)
+- **Shell Execution:** Host environment (guarded with approval policies), or the other machine for a chat that works on one (see [Remote machines](remote-sessions.md))
 - **Tool Capabilities:** Filesystem, ripgrep text search, git operations, testing, linting, diff patches, and `delegate_to_cowork`
 - **Primary Purpose:** Software engineering, debugging, code refactoring, and test execution
 
-### 4. Design Tab (`design`)
+### 4. Design (`design`)
 - **Primary Agent:** `DesignAgent`
 - **Shell Execution:** None (canvas & asset workspace)
-- **Tool Capabilities:** `update_design_canvas`, `read_design_canvas`, `validate_design`, `export_design`, `place_reference_image`
-- **Primary Purpose:** Interactive visual design canvas with layers, inspector, and SVG/Figma/XD interchange export
+- **Tool Capabilities:** `update_design_canvas`, `read_design_canvas`, `validate_design`, `find_design_overlaps`, `export_design`, `place_reference_image`
+- **Primary Purpose:** Interactive visual design canvas with layers, inspector, and Figma, XD, SVG and interactive HTML export
+
+### 5. Diagram (`diagram`)
+- **Primary Agent:** `DiagramAgent`
+- **Shell Execution:** None (diagram workbook)
+- **Tool Capabilities:** Diagram tools plus read-only code search
+- **Primary Purpose:** Mermaid diagrams drawn from your code. See [Diagram Studio](diagrams.md)
+
+### 6. DataHub (`datahub`)
+- **Primary Agent:** `DatahubAgent`
+- **Shell Execution:** None
+- **Tool Capabilities:** DataHub browser, template and dataset tools, web search and URL reading
+- **Primary Purpose:** Collecting structured data from websites. See [DataHub](datahub.md)
+
+### 7. Finance (`finance`)
+- **Primary Agent:** `FinanceAgent`
+- **Shell Execution:** None
+- **Tool Capabilities:** `finance_analyze`, `finance_propose_edit`, `finance_market`
+- **Primary Purpose:** Cash analysis, budgets, scenarios and a portfolio. See [Finance](finance.md)
 
 ---
 
@@ -39,14 +57,16 @@ The desktop application shell integrates dedicated functional views:
 
 | View / Tab | Component | Description |
 |------------|-----------|-------------|
-| **Chat / Agent** | [`AgentChatPage`](../apps/desktop/src/renderer/src/pages/AgentChatPage.tsx) | Primary conversational interface with streaming markdown, diff blocks, tool activity, and subagent panels |
+| **Chat / Agent** | [`AgentChatPage`](../apps/desktop/src/renderer/src/pages/AgentChatPage.tsx) | Primary conversational interface with streaming markdown, diff blocks, tool activity, and specialist cards |
 | **Code Workspace** | [`WorkspaceDock`](../apps/desktop/src/renderer/src/components/dock/WorkspaceDock.tsx) | The panel beside the chat: files, plan, changes, terminal, tests and more, as tabs |
 | **Cowork Workspace** | [`WorkspaceDock`](../apps/desktop/src/renderer/src/components/dock/WorkspaceDock.tsx) | The same panel, with deliverables and schedules |
-| **Design Canvas** | [`DesignPage`](../apps/desktop/src/renderer/src/pages/DesignPage.tsx) | Interactive visual design canvas with layers panel, inspector, and Figma/XD/SVG export |
+| **Design Canvas** | [`DesignPage`](../apps/desktop/src/renderer/src/pages/DesignPage.tsx) | Interactive visual design canvas with layers panel, inspector, and Figma/XD/SVG/HTML export |
 | **Diagram Studio** | [`DiagramPage`](../apps/desktop/src/renderer/src/pages/DiagramPage.tsx) | Codebase-aware Mermaid diagram studio with multi-page workbooks, Monaco editor, sketch mode, history, and SVG/PNG/PDF/MMD exports |
+| **DataHub** | [`DataHubPage`](../apps/desktop/src/renderer/src/pages/DataHubPage.tsx) | Browser, extraction templates and collected datasets |
+| **Finance** | [`FinancePage`](../apps/desktop/src/renderer/src/pages/FinancePage.tsx) | Cash, budget and portfolio workspace |
 | **Cowork Projects** | [`ProjectsPage`](../apps/desktop/src/renderer/src/pages/ProjectsPage.tsx) | Dedicated dashboard to create, switch, and manage isolated Cowork project workspaces |
 | **Schedules** | [`SchedulePage`](../apps/desktop/src/renderer/src/pages/SchedulePage.tsx) & [`ScheduleDetailPage`](../apps/desktop/src/renderer/src/pages/ScheduleDetailPage.tsx) | Cron and recurring background schedule configuration, run history, and live output inspection |
-| **Side Chat Panel** | [`SideChatPanel`](../apps/desktop/src/renderer/src/components/sideChat/SideChatPanel.tsx) | Multi-tab scratchpad and conversational branch for quick questions without polluting the main history |
+| **Side Chat Panel** | [`SideChatPanel`](../apps/desktop/src/renderer/src/components/sideChat/SideChatPanel.tsx) | Multi-tab scratchpad and conversational branch for quick questions without polluting the main history. A tab of the panel beside the chat in Code and Cowork, a column of its own in the other modes. Chat has no Side Chat |
 
 ---
 
@@ -54,9 +74,11 @@ The desktop application shell integrates dedicated functional views:
 
 | UI Control | Target Scope | Shell CWD | Agent File Scope |
 |------------|--------------|-----------|------------------|
-| **Sidebar Footer** (folder name) | **Project Root** — workspace anchor, SQLite session store `~/.flexcrew/projects/<slug>/flexcrew.db` | Yes | Primary tree |
-| **Header “+ connect folder”** | **Connected Folders** — additional absolute folder paths for multi-repo or asset access | No (stays on project root) | Read/write via absolute paths; injected into system prompt |
-| **Cowork / Code Workspace Pickers** | **Mode-specific root folder** | Yes | Scoped to active mode workspace |
+| **Folder button in the composer** (Cowork, Code, Design, Diagram) | **Workspace folder** of that mode | Yes, in Cowork and Code (the other two have no shell) | Primary tree |
+| **Add workspace folders** (Cowork, in the composer's **+** menu) | **Connected folders**: more folders beside the primary one. The star on a folder in the **Files** pane makes it the primary one | No (stays on the primary folder) | Read/write via absolute paths |
+| **Settings → Permissions & workspace** | **Default connected folders** (used when a workspace opens without its own folder selection) and **Additional allowed directories** | No | Applies to newly opened chats |
+
+Desktop chats are not stored in the workspace folder. They share one SQLite database under `~/.flexcrew/projects/<slug>/flexcrew.db`, whose slug stands for the app's own data folder (`~/.flexcrew/desktop/app`).
 
 ---
 
@@ -64,10 +86,10 @@ The desktop application shell integrates dedicated functional views:
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| `ChatHeader` | `ChatHeader.tsx` | Active mode header, model picker, context token progress, connected folder manager |
+| `ChatHeader` | `ChatHeader.tsx` | Chat title (click to rename), incognito, VM status, context usage ring, and the button that opens the panel beside the chat. In modes without that panel, the Side Chat and Deliverables buttons are here where they apply |
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
 | `TurnStatusLine` | `@flexcrew/ui` `TurnStatusLine.tsx` | Running turn time under the transcript ("Working... · 1m 05s"), then "Took 1m 05s" until the next turn. See "Turn timer" below |
-| `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
+| `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`), workspace folder, approval mode and model picker |
 | `InlineApprovalCard` | `InlineApprovalCard.tsx` | Permission request (*Allow once*, *Always allow*, *Deny*) drawn at the end of the conversation that asked. See "Approvals and questions in the chat" below |
 | `InlineQuestionCard` | `InlineQuestionCard.tsx` | The agent's multiple-choice questions (and plan review), one at a time, at the end of the conversation |
 | `ApprovalModal` / `QAModal` | `ApprovalModal.tsx`, `QAModal.tsx` | Dialog fallback, used only when the conversation that asked is not on screen |
@@ -75,7 +97,7 @@ The desktop application shell integrates dedicated functional views:
 | `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
 | `DesignCanvas` | `DesignCanvas.tsx` | Vector canvas renderer supporting agent patches, layer tree, and artboards |
-| `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, Rough.js sketch styling, 50-snapshot history, and full-bounds exports |
+| `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, hand-drawn sketch look, up to 30 revisions per page, and full-bounds exports |
 
 ---
 
@@ -96,7 +118,7 @@ Research makes a chat answer like a careful researcher, the way Claude's Researc
 - While it is on, every turn of that chat is answered as a research task. The agent asks one clarifying question if the request is too vague, starts with a short plan, searches the web broadly and then narrowly, reads the best pages in full, checks important claims against a second source, and writes a report: a direct answer first, sections, a table when comparing, what is uncertain, numbered citations and a **Sources** list. It cites only pages it found or opened in that turn.
 - In Code and Cowork the agent sends `research` specialists for independent parts at the same time (two to four is usual). Chat has no specialists and works through the parts itself.
 - Nothing else changes: the same tools, approvals and spending limits apply, and the instructions are sent for each turn only, never saved into the conversation. A research turn can take a few minutes and uses more of your model's quota.
-- With an installed CLI agent (Claude Code, Codex and others) the instructions are sent with the turn as well (they are the per-turn context, which now reaches CLI agents too), but the CLI writes in its own style; Claude Code, for example, ends with a Sources list without numbered markers.
+- With an installed CLI agent (Claude Code, Codex and others) the instructions are sent with the turn as well (they are part of the per-turn context), but the CLI writes in its own style; Claude Code, for example, ends with a Sources list without numbered markers.
 
 Rules: core `services/research/researchMode.ts` (`canResearch`, `researchNoteFor`: only the chat's own agent, only with `web_search`) and the text in `prompts/research/researchMode.ts`, added to the turn's context in `invoke.ts`. `AgentConfig.research` is set by the host (`setResearch` and `researchChats` in `main/agentHost.ts`, IPC `agent:set-research` for the open chat only). The window side is `lib/research.ts`, `useResearchMode`, `ResearchContext`, the item in `AddAttachmentMenu` and `ResearchChip`. Real-app group: `research`.
 
@@ -104,7 +126,7 @@ Rules: core `services/research/researchMode.ts` (`canResearch`, `researchNoteFor
 
 The toolbar under a reply in the main chat (every mode) offers, besides Copy, Read aloud and Retry:
 - **Fork.** A new chat starts with this chat's conversation up to that reply, in the same mode and folder, and is listed under the chat it came from with the title "… (fork)". The original chat is not changed. Host rules are in `main/sessions/chatFork.ts` (`conversationUpTo`, `createChatForker`; IPC `chat:fork`, open chat only, refused while it works, for chats on another machine and for incognito chats, whose copy would be saved). A Code chat's Timeline still has "Fork from here", which adds a worktree with the files as they were.
-- **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it.
+- **Ask in side chat.** Opens Side Chat with the reply quoted in its box (`quoteForSideChat`, the `ask-in-side-chat` app command). Nothing is sent until you send it. Plain Chat has no Side Chat to open.
 - **Rewind.** On an earlier reply, it opens your next message for editing. Sending it continues the chat from that reply, and what came after is kept as another version ("‹ 1 / 2 ›"), as with any edit. The reply that ends the chat has no Rewind. Which message follows each reply is `userMessageAfterReplies` in `packages/ui/src/chat/lib/messageEditing.ts`.
 
 The buttons are added only around the main chat's transcript (`WithReplyActions` in `ChatView`), because they act on the open chat. Side Chat and chats beside the open one keep their own buttons.
@@ -143,17 +165,11 @@ Text must fit where it is drawn, in every panel and at every window size the app
 - **Centred start screens use `m-auto`, not `items-center`.** When such a block is taller than its pane, `items-center`
   pushes its top out of reach.
 - **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
-  `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
-  the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and
-  then closes, since its Plan and Tasks can be docked. Then the chat list closes, and its rail toggle brings it back
-  once there is room (or closes Side Chat to make room). Last, when Side Chat and the dock still do not both fit,
-  the dock steps aside while Side Chat is open and comes back when it closes. The dock and Side Chat are what you
-  opened, so they win. Each panel's minimum is part of the row's own minimum width, so the dock shrinks before
-  anything is painted under it. A dock that steps aside, or whose chat is behind another page (Schedule,
-  Projects), is hidden and never unmounted (`WorkspaceDock` `hidden`), so its panes keep what they hold, such
-  as a docked file's unsaved text. While the browser is open in the right sidebar, the sidebar counts as part
-  of the chat: the chat list and the dock (beside Side Chat) give way for it, and it closes only when it still
-  does not fit (`sidebarBrowserOpen`).
+  `lib/layout/sidePanels.ts`), and the panel beside it (the dock) never narrower than 300px (`DOCK_MIN_WIDTH`).
+  `sidePanelLayout` decides from the window's width what fits: the chat list closes first, and its rail toggle then
+  opens it over the page. Side Chat does not compete with the dock, because in Code and Cowork it is a tab of it.
+  A dock whose chat is behind another page (Schedule, Projects) is hidden and never unmounted (`WorkspaceDock`
+  `hidden`), so its panes keep what they hold, such as a docked file's unsaved text.
 - **Headers answer to their own width.** The chat header (`.chat-header`, below 760px) and the header of every
   docked or popped-out pane (`.pane-header`, below 520px) are CSS size containers in `index.css`. When narrow,
   their buttons drop their labels (`.chat-header-wide`, `.pane-header-label`) and keep their icons, tooltips and
@@ -168,9 +184,9 @@ Text must fit where it is drawn, in every panel and at every window size the app
   off by any box that clips it without an ellipsis, runs off the window, or sits under another panel. Scrolling
   areas (per axis), deliberate truncation, editors, terminals, hidden, inert and screen-reader-only text, closed
   `<details>`, and popovers, menus and dialogs are skipped. The `text-fit` group of `test-code-workspace.mjs`
-  plants two problems to prove the probe sees them. It then probes Code, Cowork and Chat, the right sidebar, Side
-  Chat, the dock, Side Chat with the dock, and every Settings section at 900×600, 1280×820 and 1440×900, and fails
-  on any finding. With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and
+  plants two problems to prove the probe sees them. It then probes Code, Cowork and Chat, the empty dock, Side Chat
+  in the dock, the dock with Plan and Tasks (with and without Side Chat), and every Settings section at 900×600,
+  1280×820 and 1440×900, and fails on any finding. With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and
   the findings are written to that file. `FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY=1` lists the `text-fit` group's
   findings instead of failing, for a first look after changing a panel.
 
@@ -184,5 +200,5 @@ The Desktop UI communicates with the Node.js agent host via typed Electron IPC b
 - **Streaming & Events:** `agent:stream-token`, `agent:tool-start`, `agent:tool-end`, `agent:state`
 - **Permissions & QA:** `agent:approval-needed`, `agent:approve`, `agent:qa-needed`, `agent:qa-submit`
 - **Design Canvas:** `design:get-document`, `design:patch-canvas`, `design:export`
-- **Diagram Studio:** `diagram:get-document`, `diagram:patch-document`, `diagram:restore-history`, `diagram:export`, `diagram:copy-png`
+- **Diagram Studio:** `diagram:get-document`, `diagram:patch-document`, `diagram:restore-revision`, `diagram:export`, `diagram:copy-png`
 - **Cowork Projects & Schedules:** `agent:select-cowork-project`, `agent:create-cowork-project`, `agent:save-schedule`, `agent:run-schedule`

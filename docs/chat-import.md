@@ -1,7 +1,7 @@
 # Import chats from ChatGPT and Claude
 
 Bring your conversations from ChatGPT or Claude into FlexCrew. Imported chats appear in the
-**Chat** tab with their original titles and dates. You can read them, search them and continue
+**Chat** mode with their original titles and dates. You can read them, search them and continue
 them with any model.
 
 The export file is read on your computer. Nothing is uploaded, and no model is used during the
@@ -53,7 +53,7 @@ you gave them.
 Messages over 50,000 characters are shortened, and chats with no visible messages are left out.
 Limits are 20,000 chats per import and 5,000 messages per chat (older messages beyond that are
 replaced by a short note). Files over 1 GB are refused; extract `conversations.json` from the
-zip and import that file instead.
+zip and import that file instead. A conversations file over 400 MB is refused either way.
 
 ### Continuing an imported chat
 

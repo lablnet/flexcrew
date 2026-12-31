@@ -9,7 +9,7 @@ This guide details how to configure, set up, and run `flexcrew` across both the 
 - **Node.js**: `v22.x` (the version CI uses)
 - **pnpm**: `v10.x` or higher (`npm install -g pnpm`)
 - **Git**: Installed and available in PATH
-- **Model Access**: Either an API key (Anthropic, OpenAI, Gemini, Groq) or a local LLM runner (Ollama, vLLM, LM Studio)
+- **Model Access**: Either an API key (Anthropic, OpenAI, Gemini) or a local LLM runner (Ollama, vLLM, LM Studio)
 
 ---
 
@@ -21,7 +21,7 @@ Clone and install dependencies from the monorepo root:
 # 1. Install workspace dependencies
 pnpm install
 
-# 2. Build core runtime, client hooks, TUI, CLI, and desktop packages
+# 2. Build all packages and apps
 pnpm build
 ```
 
@@ -62,7 +62,7 @@ pnpm build
 
 ## 3. Environment Configuration (`.env`)
 
-FlexCrew loads its configuration from `.env` in the root of the project or your working directory (via `dotenv`).
+The CLI loads its configuration with `dotenv` from the nearest `.env` file, looking in your working directory and then in its parent folders. With `--project`, that project's `.env` is loaded as well and wins. Values in `.env` override variables already set in your shell.
 
 The desktop app does not need this file: it asks for a provider on first launch and keeps keys in its own encrypted settings. For the CLI, create a `.env` file with the settings below. Git ignores it.
 
@@ -83,7 +83,6 @@ FLEXCREW_TEMPERATURE=0.2
 ANTHROPIC_API_KEY=sk-ant-...
 # OPENAI_API_KEY=sk-...
 # GOOGLE_API_KEY=AIzaSy...
-# GROQ_API_KEY=gsk_...
 ```
 
 ---
@@ -113,7 +112,7 @@ ANTHROPIC_API_KEY=sk-ant-api03-...
 
 For standard OpenAI:
 ```env
-FLEXCREW_MODEL=openai:gpt-4o
+FLEXCREW_MODEL=openai:gpt-5.4-nano
 OPENAI_API_KEY=sk-proj-...
 ```
 
@@ -128,7 +127,7 @@ OPENAI_API_KEY=dummy
 ### D. Google Gemini
 
 ```env
-FLEXCREW_MODEL=google_genai:gemini-1.5-pro
+FLEXCREW_MODEL=google:gemini-3.5-flash-lite
 GOOGLE_API_KEY=AIzaSy...
 ```
 
@@ -140,7 +139,7 @@ You can customize execution behavior and limits in `.env`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FLEXCREW_HOME` | `~/.flexcrew` | Base path for global sessions SQLite DB, checkpoints, and permissions |
+| `FLEXCREW_HOME` | `~/.flexcrew` | Base folder for everything FlexCrew stores: sessions, checkpoints, permissions, skills and more (see [storage.md](storage.md)) |
 | `FLEXCREW_AUTO_APPROVE_SHELL` | `false` | When `true`, automatically executes shell commands without prompting |
 | `FLEXCREW_AUTO_APPROVE_EDITS` | `false` | When `true`, automatically writes file edits without approval |
 | `FLEXCREW_STREAM` | `true` | Enable real-time token streaming |
@@ -161,7 +160,7 @@ Interactive full-screen React Ink interface:
 pnpm start
 
 # With explicit model override:
-pnpm start -- -m openai:gpt-4o
+pnpm start -- -m openai:gpt-5.4-nano
 
 # Continue last session:
 pnpm start -- -c
@@ -175,7 +174,7 @@ pnpm start -- -p "Summarize src/index.ts"
 
 ### 2. Desktop UI (Electron App)
 
-Launch the full desktop app (Chat, Cowork, Code, and Design workspaces):
+Launch the full desktop app (Chat, Cowork, Code, Design, Diagram, DataHub, and Finance):
 
 ```bash
 # Start Electron in development mode (with Vite HMR)
@@ -197,7 +196,7 @@ pnpm start:desktop
 - **Permission errors on tools**:
   Inspect or reset permission policies in `~/.flexcrew/projects/<slug>/permissions.json` or use `/permissions` inside the agent.
 - **Model not recognized**:
-  Ensure the prefix format is exact: `provider:model` (e.g. `anthropic:...`, `openai:...`, `ollama:...`, `google_genai:...`).
+  Ensure the prefix format is exact: `provider:model` (e.g. `anthropic:...`, `openai:...`, `ollama:...`, `google:...`).
 
 ### Repairing the desktop runtime
 

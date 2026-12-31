@@ -1,7 +1,7 @@
 /**
  * Code-workspace features in the real desktop app, against a local OpenAI-compatible fixture
  * (no cloud calls, no real credentials, a throwaway FLEXCREW_HOME).
- * Each feature of docs/desktop-parity-plan.md adds its checks here as it ships.
+ * Each code-workspace feature adds its checks here as it ships.
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve, join } from 'node:path';

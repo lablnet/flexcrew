@@ -16,8 +16,9 @@ flowchart TD
 
 ### 1. Mode / role
 
-- Desktop **Build** tab → `CodingAgent`, `agentMode: build`
-- Desktop **Cowork** tab → `CoworkAgent`, `agentMode: cowork`
+- Desktop **Code** mode → `CodingAgent`, `agentMode: build`
+- Desktop **Cowork** mode → `CoworkAgent`, `agentMode: cowork`
+- Chat, Design, Diagram, DataHub and Finance each have their own agent and a fixed list of tools
 - CLI defaults to Build (`FLEXCREW_MODE=build`)
 
 ### 2. Tool allowlist
@@ -26,13 +27,14 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 
 - **Cowork** — no git, no code edits, no host `run_shell`
 - **Research** — web + read only
-- **Review** — read + search only
-- **Coding** — full dev toolkit; no `delegate_to_coding`
+- **Explore** and **Review** — read + search only
+- **Chat** — read-only tools and the web; no shell, edits or specialists
+- **Coding** — full dev toolkit; no design, diagram or DataHub tools
 - **Remote machines** — Code and Cowork use the server tools on saved machines only; every change and every `server_run` asks through the sensitive `server_change` approval, and machine passwords and private keys are taken out of messages before the model sees them ([Remote machines in Code and Cowork](server-agent.md))
 
 ### 3. Path scope
 
-`Workspace` root + optional `connectedDirs` (Cowork). Files outside scope return errors.
+`Workspace` root + optional `connectedDirs` (Cowork). Files outside scope return errors. Cowork can ask for one more path, which needs approval.
 
 ### 4. Command policy
 
@@ -40,17 +42,27 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 
 ### 5. User approval
 
-- `permissionMode: ask` — approval modal for shell/edits (default)
-- `permissionMode: act` — auto-approve except `file_delete`
-- `permissions.json` allow/deny patterns per project
+| `permissionMode` | What happens |
+|------|----------------|
+| `ask` (default) | Asks before each file change and command |
+| `accept-edits` | File edits, new folders and moves go ahead; commands and deletions ask |
+| `plan` | File changes, commands and server changes are blocked until you approve a plan |
+| `auto` | Edits go ahead; each command is checked by rules and then a safety-check model, and anything unclear asks |
+| `act` | Goes ahead without asking, except for the kinds below |
+
+- **Always asked, in every mode** (Plan blocks server changes outright): network access from the VM, connected-app actions, paths outside the workspace, launching an app, the background browser, and changes on a server. These are never remembered.
+- **Act mode also asks** before deleting files and controlling desktop apps.
+- `permissions.json` holds allow and deny patterns per project. A deny rule wins in every mode, and an allow rule cannot get past Plan mode.
+
+The rules live in `packages/core/src/services/agent/approvalPolicy.ts`; an approval kind it does not know is treated as sensitive.
 
 ### 6. Execution tier
 
 | Mode | Shell runs in |
 |------|----------------|
-| Build | Host (after approval) |
-| Cowork | VM (Docker fallback on desktop) |
-| `sandboxed_run` | Docker |
+| Code | Host (after approval), or the chat's SSH/WSL machine |
+| Cowork | The VM provider chosen in settings; never the host |
+| `sandboxed_run` | The VM, unless `executionTier` says otherwise |
 
 See [vm_execution.md](vm_execution.md).
 
@@ -58,5 +70,5 @@ See [vm_execution.md](vm_execution.md).
 
 ```bash
 FLEXCREW_MODE=build|cowork
-FLEXCREW_PERMISSION_MODE=ask|act
+FLEXCREW_PERMISSION_MODE=ask|accept-edits|plan|auto|act
 ```

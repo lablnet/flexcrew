@@ -17,7 +17,8 @@ sandbox runner only when you want agents to run shell commands.
 
 1. Create a project. Note the project URL, the **publishable** key (browser) and the **secret** key (server only).
 2. Apply the schema from your machine: `cd apps/server && supabase link --project-ref <ref> && supabase db push`.
-   The migrations create the tables, row-level security and the private `workspaces` storage bucket.
+   The migrations create the tables, row-level security and the private `workspaces` storage bucket, and block direct
+   browser access to the tables (only the API reads them).
 3. Authentication → URL configuration: set the **Site URL** to your web origin and add it to the redirect allow-list
    (password-reset links return there).
 4. Authentication → Providers → Email: keep "Confirm email" on, and configure a real SMTP provider (the built-in mailer is rate-limited).
@@ -94,9 +95,12 @@ with a fallback of all unknown paths to `index.html`.
 - [ ] `SECRETS_MASTER_KEY` and the Supabase secret key live in a secret manager, not in the repo or image.
 - [ ] Backups: enable Supabase point-in-time recovery; object storage is not covered by it (use bucket versioning / replication if files matter).
 - [ ] Alerts on `/health/ready`, 5xx rate, and the runner's `/health`.
-- [ ] Decide quotas: `WORKSPACE_*`, `ATTACHMENT_*`, `RUN_MAX_CONCURRENT_PER_USER`, `API_RATE_LIMIT_PER_MINUTE`, `RUN_START_RATE_LIMIT_PER_MINUTE`.
+- [ ] Decide quotas: `WORKSPACE_*`, `ATTACHMENT_*`, `RUN_MAX_CONCURRENT_PER_USER`, `SANDBOX_MAX_CONCURRENT_PER_USER`, `API_RATE_LIMIT_PER_MINUTE`, `RUN_START_RATE_LIMIT_PER_MINUTE`.
 
-## Not built yet
+## Current limitations
 
-Managed (non-BYOK) model access with billing/metering, desktop ↔ web chat sync, key rotation for `SECRETS_MASTER_KEY`, and a
-shared (Redis) rate limiter. See `docs/web-app.md`.
+- There is no managed (non-BYOK) model access or billing, and chats do not sync between desktop and web.
+- `SECRETS_MASTER_KEY` cannot be rotated without users entering their API keys again.
+- Rate limits are counted per API instance, not across instances.
+
+See also [web-app.md](web-app.md).

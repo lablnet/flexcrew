@@ -9,7 +9,7 @@ Full documentation with every command, flag, and expected result:
 
 ```bash
 pnpm install && pnpm build
-cp .env.example .env    # set FLEXCREW_MODEL + API key
+# create .env with FLEXCREW_MODEL and your API key
 pnpm test               # expect 19 pass
 pnpm start -- doctor
 ```

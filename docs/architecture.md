@@ -11,8 +11,15 @@ graph TD
     CLI[apps/cli] -->|Depends on| CORE[packages/core]
     TUI[packages/tui] -->|Depends on| CLIENT[packages/client]
     TUI -->|Depends on| CORE
+    CLI -->|Depends on| CLIENT
+    CLI -->|Depends on| TUI
     DESKTOP[apps/desktop] -->|Depends on| CLIENT
     DESKTOP -->|Depends on| CORE
+    DESKTOP -->|Depends on| UI[packages/ui]
+    WEB[apps/web] -->|Depends on| UI
+    WEB -->|HTTP| SERVER[apps/server]
+    UI -->|Depends on| CLIENT
+    UI -->|Depends on| CORE
     CLIENT -->|Depends on| CORE
 ```
 
@@ -22,7 +29,7 @@ graph TD
    * The runtime engine of the agent.
    * Built on top of **LangGraph**, it coordinates tool registration, model interaction, system prompt building, history loading, checkpointer persistence, and token budget management.
    * [BaseAgent](../packages/core/src/agent/BaseAgent.ts) — core engine.
-   * [CodingAgent](../packages/core/src/agent/CodingAgent.ts) (Code / `build`) and [CoworkAgent](../packages/core/src/agent/CoworkAgent.ts) (Cowork) extend BaseAgent.
+   * One class per mode extends BaseAgent: [CodingAgent](../packages/core/src/agent/CodingAgent.ts) (Code / `build`), [CoworkAgent](../packages/core/src/agent/CoworkAgent.ts), and the Chat, Design, Diagram, DataHub and Finance agents beside them.
    * Factory: [createAgent()](../packages/core/src/agent/factory.ts). See [multi_agent.md](multi_agent.md).
 
 2. **[client](../packages/client)**:
@@ -43,7 +50,13 @@ graph TD
 
 5. **[desktop](../apps/desktop)**:
    * Desktop application shell built using Electron-Vite, React, and TailwindCSS.
-   * Features four primary desktop tabs (**Chat**, **Cowork**, **Code**, **Design**), plus dedicated **Projects**, **Schedule**, **Diagram**, **DataHub**, and **Finance** views, interactive approval/QA modals, and an integrated vector design canvas. See [desktop_modes.md](desktop_modes.md).
+   * Has seven modes (**Chat**, **Cowork**, **Code**, **Design**, **Diagram**, **DataHub**, **Finance**), approvals and questions inside the conversation, and an integrated design canvas. See [desktop_modes.md](desktop_modes.md).
+
+6. **[ui](../packages/ui)**:
+   * The design system and chat components shared by the desktop and web apps. It ships TypeScript source and has no build step.
+
+7. **[web](../apps/web)** and **[server](../apps/server)** (in progress):
+   * A React web app and its Express API. The server has its own small agent loop and does not use `@flexcrew/core`. See [web-app.md](web-app.md) and [server-plan.md](server-plan.md).
 
 ---
 
@@ -51,7 +64,7 @@ graph TD
 
 ```mermaid
 flowchart LR
-    User --> Mode["Chat / Cowork / Code / Design"]
+    User --> Mode["Agent mode"]
     Mode --> Primary["Primary Agent"]
     Primary --> Tools["Tools + guardrails"]
     Tools --> Files["Host file I/O + web + MCP"]
@@ -61,6 +74,7 @@ flowchart LR
     Exec --> HostShell["hostExecutor"]
     Exec --> VMShell["vmExecutor"]
     Exec --> DockerShell["dockerExecutor"]
+    Exec --> RemoteShell["remoteExecutor (SSH / WSL)"]
     Primary --> Spawn["spawn_subagent / delegate"]
     Spawn --> Specialist["Specialist agents"]
 ```
@@ -68,7 +82,7 @@ flowchart LR
 All shell-capable tools (`run_shell`, `sandboxed_run`, `run_tests`, `lint`, `typecheck`, `run_project_script`, `dependency_audit`, `parse_diagnostics`) route through `packages/core/src/execution/`. See [tool_execution.md](tool_execution.md) and [vm_execution.md](vm_execution.md).
 
 * **Primary Agent** — one per session; user-facing.
-* **Specialist agents** — spawned children with isolated sessions.
+* **Specialist agents** — spawned children with isolated sessions. See [multi_agent.md](multi_agent.md).
 * **Guardrails** — [guardrails.md](guardrails.md)
 * **VM execution** — [vm_execution.md](vm_execution.md)
 
@@ -104,6 +118,7 @@ graph TD
         HE[hostExecutor.ts]
         VE[vmExecutor.ts]
         DE[dockerExecutor.ts]
+        RE[remoteExecutor.ts]
     end
     subgraph tools["tools/"]
         Shell[shell/runShell.ts]
@@ -127,6 +142,7 @@ graph TD
     ER --> HE
     ER --> VE
     ER --> DE
+    ER --> RE
     Factory --> Graph
     Graph --> Tools
     Prompt --> prompts
@@ -135,14 +151,14 @@ graph TD
 | Area | Responsibility |
 |------|----------------|
 | `agent/` | LangGraph graph, roles, lifecycle, parent context for subagents |
-| `execution/` | Single shell pipeline: policy → tier → host / VM / Docker |
+| `execution/` | Single shell pipeline: policy → tier → host / VM / Docker / remote machine |
 | `tools/` | LangChain tool definitions; shell tools call `executeToolCommand()` |
 | `types/` | Shared TypeScript contracts (`CommandResult`, `AgentConfig`, `CoworkProject`, …) |
 | `prompts/` | Role and tool-description text; `prompts/tools/` holds per-tool prompt fragments |
-| `services/` | Sessions, permissions, MCP, cowork projects, schedules |
+| `services/` | Domain services, one folder each: sessions, approvals, MCP, skills, code index, Git and pull requests, worktrees, finance, DataHub, voice and more |
 | `workspace/` | Project root resolution and path helpers |
 
-Cross-package types: `packages/client/types/` and `apps/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@flexcrew/core`.
+Cross-package types: `packages/client/src/types/` and `apps/desktop/src/shared/types/` mirror UI-facing shapes; runtime truth lives in `@flexcrew/core`.
 
 ---
 
@@ -155,12 +171,12 @@ Cross-package types: `packages/client/types/` and `apps/desktop/shared/types/` m
 | `commandPolicy.ts` | Blocks dangerous commands before spawn |
 | `hostExecutor.ts` | `spawn` on project cwd (Build / coding default) |
 | `vmExecutor.ts` | Delegates to desktop `VmBridge` when tier is `vm` |
-| `dockerExecutor.ts` | `docker run --network none` for `sandboxed_run` |
-| `nativeVmExecutor.ts` | Lima → WSL2 → Docker fallback chain (desktop) |
+| `dockerExecutor.ts` | `docker run --network none` for the `docker` tier |
+| `remoteExecutor.ts` | Runs the command on the chat's SSH or WSL machine |
+| `nativeVmExecutor.ts` | Status of the chosen VM provider (`native`, `docker`, `lima` or `auto`) and its container-backed execution |
+| `protectedCommand.ts` | Wraps host commands in an operating-system sandbox that hides private skill folders |
 
-Tier resolution: explicit `config.executionTier` → Cowork mode/role → `vm`; otherwise → `host`. `sandboxed_run` overrides to `docker` when unset.
-
-The legacy `utils/runCommand.ts` direct `spawnSync` path was removed; workflow tools now use the same router as `run_shell`.
+Tier resolution: a chat on another machine → `ssh`; explicit `config.executionTier`; Cowork mode/role → `vm`; otherwise → `host`. `sandboxed_run` uses `vm` when `config.executionTier` is unset. A provider that is not available reports an error; a command never falls back to the host.
 
 ---
 

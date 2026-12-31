@@ -22,18 +22,11 @@ export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
     detail: projectRoot,
   });
 
-  const distIndex = path.join(projectRoot, 'dist', 'index.js');
-  checks.push({
-    name: 'Build output',
-    ok: fs.existsSync(distIndex),
-    detail: fs.existsSync(distIndex) ? 'dist/index.js found' : 'Run pnpm build',
-  });
-
   const envPath = path.join(projectRoot, '.env');
   checks.push({
-    name: '.env file',
+    name: '.env file (optional)',
     ok: fs.existsSync(envPath),
-    detail: fs.existsSync(envPath) ? envPath : 'Optional — copy from .env.example',
+    detail: fs.existsSync(envPath) ? envPath : 'not found; create one with FLEXCREW_MODEL and your provider key, or set them in the environment',
   });
 
   const auth = getAuthStatus(model);

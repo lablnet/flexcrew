@@ -52,7 +52,7 @@ echo "What does src/index.ts do?" | flexcrew -p
 | `--auto-approve-edits` | Do not ask before file edits |
 | `-y, --yes` | Approve everything. Use it only where a mistake costs nothing |
 | `--headless` | Run without the full-screen view |
-| `--no-stream`, `--verbose`, `--supervisor` | Streaming off, detailed output, automatic delegation |
+| `--verbose`, `--supervisor` | Detailed output, automatic delegation. To turn streaming off, set `FLEXCREW_STREAM=false` |
 
 Commands: `flexcrew doctor`, `flexcrew auth status`, `flexcrew connector` (also `mcp`), `flexcrew vm`, `flexcrew datahub`. Add `--help` to any of them.
 

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
 
 /**
  * Privacy policy for the FlexCrew Browser Bridge Chrome extension (Chrome Web Store
@@ -200,7 +201,7 @@ const sections = [
         <section id="contact" class="feature-copy">
           <h2>Contact</h2>
           <p>
-            Questions about this policy or the extension can be raised on the
+            Questions about this policy or the extension can be raised on the{' '}
             <a href="https://github.com/lablnet/flexcrew/issues" target="_blank" rel="noopener noreferrer">FlexCrew GitHub project</a>.
           </p>
         </section>
@@ -208,12 +209,5 @@ const sections = [
     </div>
   </main>
 
-  <footer class="feature-footer wrap">
-    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
-    <p>Your models. Your tools. Your crew.</p>
-    <div>
-      <a href="/features/browser/">Agent browser & Chrome bridge</a>
-      <a href="/features/">All features</a>
-    </div>
-  </footer>
+  <SiteFooter />
 </BaseLayout>

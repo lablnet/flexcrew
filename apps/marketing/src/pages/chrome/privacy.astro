@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 
 /**
@@ -30,19 +31,7 @@ const sections = [
   type="article"
   bodyClass="feature-site"
 >
-  <header class="feature-header">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="FlexCrew home">
-        <img src="/assets/logo.png" width="36" height="36" alt="" />
-        FlexCrew<span class="brand-dot">.</span>
-      </a>
-      <nav aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/features/">Features</a>
-        <a href="/features/browser/">Browser & Chrome bridge</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main id="main">
     <section class="feature-detail-hero wrap">
